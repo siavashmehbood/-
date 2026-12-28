@@ -123,7 +123,7 @@ class CognitiveSystem:
         routed = getattr(getattr(self.runtime, "orchestrator", None), "router", None)
         if routed is not None:
             tool_name, arguments = routed.choose(clean_text)
-            if tool_name and tool_name in {"open_application","screenshot","set_volume","get_battery"}:
+            if tool_name and tool_name in {"open_application","screenshot","set_volume","create_folder"}:
                 # Phase 2: Phase-1 semantics become a Soar candidate evaluation.
                 # CognitiveSystem still owns the allow/deny decision and Jarvis
                 # remains a subordinate executor.
@@ -256,7 +256,8 @@ class CognitiveSystem:
                     getattr(cycle,"impasse",False) or
                     getattr(cycle,"selected_operator","") in {"decompose-goal","retrieve-semantic-memory"}):
                 proposal=self.cognitive_engine.propose_learning(
-                    cycle, verified=bool(checked.accepted), outcome=str(answer))
+                    cycle, verified=self._verified_learning_outcome(text, answer, checked, self.last_trace),
+                    outcome=str(answer))
                 if proposal:
                     self.runtime.events.emit("soar_learning_candidate",{
                         "proposal_id":proposal.get("proposal_id"),
@@ -264,9 +265,21 @@ class CognitiveSystem:
         except Exception:
             pass
         self._post_turn_learning(text, answer, self.last_trace)
-        self.runtime.observe_knowledge_use(text, answer)
+        if getattr(self.last_trace, "answer_status", "") not in {"TOOL_ERROR", "TOOL_OBSERVATION", "FEEDBACK"}:
+            self.runtime.observe_knowledge_use(text, answer)
         self.last_output = self.unified_output()
         return answer
+
+    @staticmethod
+    def _verified_learning_outcome(text, answer, checked, trace):
+        """A calibrated UNKNOWN or a receipt of failure is not learned success."""
+        return bool(
+            trace is not None and str(getattr(trace, "user_text", "")).strip() == str(text).strip()
+            and getattr(checked, "accepted", False) and getattr(checked, "status", "") == "PASS"
+            and getattr(trace, "verification_status", "") == "PASS"
+            and getattr(trace, "answer_status", "") not in {"UNKNOWN", "TOOL_ERROR", "TOOL_OBSERVATION", "FEEDBACK"}
+            and not str(answer).startswith("UNKNOWN:")
+        )
 
     def _post_turn_learning(self, text: str, answer: str, trace: Any) -> dict:
         """Evaluate meaningful learning opportunities after every canonical turn."""
@@ -276,6 +289,8 @@ class CognitiveSystem:
             return {}
         try:
             intent = getattr(trace, "intent", "general") or "general"
+            if getattr(trace, "answer_status", "") in {"TOOL_ERROR", "TOOL_OBSERVATION"}:
+                return {"action": "tool_receipt_only", "effect_learning_recorded": False}
             feedback_turn = getattr(trace, "answer_status", "") == "FEEDBACK"
             if feedback_turn:
                 # User sentiment is a correction/preference signal, not independent

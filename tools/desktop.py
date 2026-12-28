@@ -44,14 +44,48 @@ class DesktopTools:
         if os.name=="nt": os.startfile(str(p))
         else: subprocess.Popen(["xdg-open",str(p)])
         return {"path":str(p),"opened":True}
+    @staticmethod
+    def _decode_windows_battery(flag, percent, ac_status):
+        # Windows uses 255 for unknown fields and bit 7 for no battery.
+        if flag == 255 or flag & 128 or not 0 <= percent <= 100:
+            return {"available":False,"percent":None,"plugged":None}
+        return {"available":True,"percent":percent,
+                "plugged":bool(ac_status) if ac_status in (0,1) else None}
+
+    @classmethod
+    def _windows_battery(cls):
+        import ctypes
+        from ctypes import wintypes
+
+        class SystemPowerStatus(ctypes.Structure):
+            _fields_ = [
+                ("ACLineStatus", wintypes.BYTE), ("BatteryFlag", wintypes.BYTE),
+                ("BatteryLifePercent", wintypes.BYTE), ("SystemStatusFlag", wintypes.BYTE),
+                ("BatteryLifeTime", wintypes.DWORD), ("BatteryFullLifeTime", wintypes.DWORD),
+            ]
+
+        read = ctypes.WinDLL("kernel32", use_last_error=True).GetSystemPowerStatus
+        read.argtypes = [ctypes.POINTER(SystemPowerStatus)]
+        read.restype = wintypes.BOOL
+        status = SystemPowerStatus()
+        if not read(ctypes.byref(status)):
+            return {"available":False,"percent":None,"plugged":None}
+        return cls._decode_windows_battery(status.BatteryFlag, status.BatteryLifePercent, status.ACLineStatus)
+
     def battery(self):
         try:
             import psutil
             value=psutil.sensors_battery()
-        except ImportError:
+        except (ImportError,OSError,AttributeError,NotImplementedError):
             value=None
-        return {"available":value is not None,"percent":None if value is None else value.percent,
-                "plugged":None if value is None else value.power_plugged}
+        if value is not None:
+            return {"available":True,"percent":value.percent,"plugged":value.power_plugged}
+        if os.name=="nt":
+            try:
+                return self._windows_battery()
+            except (OSError,AttributeError):
+                pass
+        return {"available":False,"percent":None,"plugged":None}
     def volume(self):
         if os.name!="nt": raise OSError("volume control requires Windows")
         import ctypes

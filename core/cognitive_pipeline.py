@@ -401,6 +401,7 @@ class CognitivePipeline:
         content_preserving_types = {
             "MEMORY", "MEMORY_RECALL", "DIRECT_FACT", "FACT", "GROUNDED",
             "SEMANTIC_FACT", "PROJECT_FACT", "MULTI_INTENT", "REEXPLAIN", "EXAMPLE",
+            "TOOL_OBSERVATION", "TOOL_ERROR",
         }
         if "no_repeat" in styles and user_text and answer_type not in content_preserving_types:
             history = list(self.engine.state.references.get("recent_non_style_answers", []) or [])
@@ -541,7 +542,8 @@ class CognitivePipeline:
         read_only_types = {
             "MEMORY", "MEMORY_RECALL", "REFERENCE", "CONSTRAINT",
             "PROJECT_FACT", "DIRECT_FACT", "UNKNOWN", "FOLLOW_UP", "EXAMPLE",
-            "STYLE", "REEXPLAIN", "CONTINUATION", "META", "SOCIAL", "CORRECTION", "FEEDBACK"
+            "STYLE", "REEXPLAIN", "CONTINUATION", "META", "SOCIAL", "CORRECTION", "FEEDBACK",
+            "TOOL_OBSERVATION", "TOOL_ERROR",
         }
         state_parsed = {
             "intent": "question"
@@ -827,7 +829,7 @@ class CognitivePipeline:
     def _remember_substantive_turn(self, text, answer, answer_type):
         non_substantive = {
             "UNKNOWN", "SOCIAL", "STYLE", "META", "FOLLOW_UP", "REFERENCE",
-            "CORRECTION", "REEXPLAIN", "EXAMPLE", "CONTINUATION", "MEMORY_RECALL", "FEEDBACK"
+            "CORRECTION", "REEXPLAIN", "EXAMPLE", "CONTINUATION", "MEMORY_RECALL", "FEEDBACK", "TOOL_ERROR"
         }
         if answer_type in non_substantive or not str(answer).strip() or str(answer).startswith("UNKNOWN"):
             return
@@ -1943,20 +1945,30 @@ class CognitivePipeline:
         except Exception:
             pass
         try:
-            tool = self.runtime.orchestrator._auto_tool(text)
-            if tool is not None:
-                self.runtime.memory.add("tool_result", tool, .78)
-                tool_name, tool_args = self.runtime.orchestrator.router.choose(text)
-                if tool_name == "calculate":
-                    return self._persist_answer(text, tool, "DIRECT_FACT", .99, evidence=[{
-                        "subject": tool_args.get("expression", text),
-                        "predicate": "calculation_result", "object": str(tool),
-                        "source": "local_calculate_tool", "resolved": True,
-                    }])
-                self._emit("response_generated", {"goal": text, "route": "tool", "mode": "TOOL", "verified": True})
-                return tool
+            receipt = self.runtime.orchestrator._auto_tool_outcome(text)
         except Exception:
-            pass
+            # A failed read/calculation is not a successful tool result or a
+            # reason to fall through to an unrelated generated answer.
+            receipt = {"name": "local_tool", "arguments": {},
+                       "answer": "اجرای ابزار محلی با خطا متوقف شد.", "success": False}
+        if receipt is not None:
+            tool_name, tool_args = receipt["name"], receipt["arguments"]
+            tool_answer = receipt["answer"]
+            succeeded = receipt["success"]
+            calculation = tool_name == "calculate"
+            if succeeded:
+                try:
+                    self.runtime.memory.add("tool_result", tool_answer, .78)
+                except Exception:
+                    pass
+            answer_type = ("DIRECT_FACT" if calculation else "TOOL_OBSERVATION") if succeeded else "TOOL_ERROR"
+            predicate = ("calculation_result" if calculation else "observed_output") if succeeded else "execution_error"
+            return self._persist_answer(text, tool_answer, answer_type, .99, evidence=[{
+                "subject": tool_args.get("expression", tool_name),
+                "predicate": predicate, "object": str(tool_answer),
+                "source": "local_calculate_tool" if calculation else "local_tool_observation",
+                "resolved": True,
+            }])
 
         # Compound Persian questions are realized before generic synthesis so the verified
         # answer and the persisted answer are identical (legacy v41c/v41d mutated them later).

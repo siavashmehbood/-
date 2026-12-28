@@ -105,21 +105,33 @@ class Orchestrator:
                 f"reason={verified.get('reason','unknown')}; "
                 f"task_id={task.get('task_id','unknown') if isinstance(task,dict) else 'unknown'}")
 
-    def _auto_tool(self,text):
+    def _auto_tool_outcome(self,text):
+        """Return a typed receipt; action execution stays with ComputerUse."""
         name,kwargs=self.router.choose(text)
-        if not name:return None
+        if name not in {"calculate","time_now","system_info","project_summary","project_files","memory_search","get_battery"}:
+            return None
         try:
             result=self.run_tool(name,**kwargs)
         except (ZeroDivisionError, ValueError) as exc:
-            if name == 'calculate':
-                if isinstance(exc, ZeroDivisionError) or 'تقسیم بر صفر' in str(exc):
-                    return 'تقسیم بر صفر تعریف نشده است؛ نتیجه عددی ندارد.'
-                return f'محاسبه انجام نشد: {exc}'
-            raise
-        if name == 'calculate':
-            return str(result)
-        labels={'time_now':'زمان سیستم','project_summary':'خلاصه پروژه','system_info':'مشخصات سیستم','project_files':'فایل‌های پروژه','memory_search':'حافظه مرتبط'}
-        return f"{labels.get(name,name)}: {result}"
+            if name != 'calculate':
+                raise
+            if isinstance(exc, ZeroDivisionError) or 'تقسیم بر صفر' in str(exc):
+                answer='تقسیم بر صفر تعریف نشده است؛ نتیجه عددی ندارد.'
+            else:
+                answer=f'محاسبه انجام نشد: {exc}'
+            return {"name":name,"arguments":kwargs,"answer":answer,"success":False}
+        labels={'time_now':'زمان سیستم','project_summary':'خلاصه پروژه','system_info':'مشخصات سیستم',
+                'project_files':'فایل‌های پروژه','memory_search':'حافظه مرتبط','get_battery':'وضعیت باتری'}
+        if name == "get_battery" and isinstance(result,dict) and not result.get("available"):
+            answer="وضعیت باتری: اطلاعات باتری در دسترس قرار نگرفت."
+        else:
+            answer=str(result) if name == "calculate" else f"{labels[name]}: {result}"
+        return {"name":name,"arguments":kwargs,"answer":answer,"success":True}
+
+    def _auto_tool(self,text):
+        """Legacy presentation adapter without execution authority of its own."""
+        receipt=Orchestrator._auto_tool_outcome(self,text)
+        return receipt["answer"] if receipt is not None else None
 
     def execute_plan(self,plan):
         for step in plan.steps: step.status='done'; step.result='locally acknowledged'
