@@ -101,7 +101,7 @@ class UserModel:
                 and not first_person_verb
             ):
                 candidate = token[:-1]
-                if candidate and candidate not in {"هست", "خوب", "آماده"}:
+                if candidate and candidate not in {"هست", "خوب", "آماده"} and not self._self_description(candidate):
                     facts.append(self._fact("name", candidate, .98))
 
         man="من"
@@ -116,7 +116,7 @@ class UserModel:
         if m_name:
             name=m_name.group(1).strip(" ،,.-–—")
             role_text=m_name.group(2).strip(" ،,.-–—")
-            if name and not re.fullmatch(creator+r"(?:\s+.+)?",name,re.I):
+            if name and not self._self_description(name) and not re.fullmatch(creator+r"(?:\s+.+)?",name,re.I):
                 facts.append(self._fact("name",name,.98))
             if re.search(
                 r"(?:سازنده|خالق|توسعه[-\s]?دهنده|برنامه[-\s]?نویس|مالک)",
@@ -128,7 +128,7 @@ class UserModel:
             if m_name:
                 value=m_name.group(1).strip(" ،,")
                 creator_match=re.fullmatch(creator+r"(?:\s+.+)?",value,re.I)
-                if value and not creator_match and not re.fullmatch(role_words,value,re.I):
+                if value and not self._self_description(value) and not creator_match and not re.fullmatch(role_words,value,re.I):
                     facts.append(self._fact("name",value,.98))
 
         if (
@@ -220,6 +220,126 @@ class UserModel:
             ):
                 facts.append(fact)
         return facts
+
+    # Structured personal attributes use the same durable UserModel store as
+    # owned names; no raw-history candidate is authoritative for these slots.
+    OWNED_PROPERTIES = {
+        "رنگ": "رنگ", "مدل": "مدل", "جنس": "جنس", "وزن": "وزن",
+        "اندازه": "اندازه", "ظرفیت": "ظرفیت", "محل": "محل",
+        "مکان": "محل", "شهر": "شهر", "سن": "سن", "قیمت": "قیمت",
+    }
+    PROPERTY_RETRACTED = "نامشخص (پس گرفته شده)"
+    # Unseparated م/ام is morphologically ambiguous (e.g. بادام، گندم).
+    # Recognize common possession nouns; arbitrary entities may use «من»
+    # or an explicitly separated suffix, rather than guessing ownership.
+    ATTACHED_POSSESSIVE_NOUNS = {
+        "ماشین", "خودرو", "دوچرخه", "موتور", "گوشی", "تبلت", "تاپ",
+        "رایانه", "سیستم", "کامپیوتر", "کیف", "لباس", "کفش", "توپ",
+        "گلدان", "گربه", "سگ", "خانه", "اتاق", "میز", "صندلی", "کتاب",
+        "ساز", "پروژه", "کمد", "ساعت", "عینک", "یخچال", "تلویزیون",
+        "همکار", "دوست", "دختر", "پسر",
+    }
+
+    @classmethod
+    def parse_owned_property(cls, text, active_entity=""):
+        raw = str(text or "").replace("ي", "ی").replace("ى", "ی").replace("ك", "ک")
+        raw = re.sub(r"[\u064b-\u065f\u0670]", "", raw).replace("\u200c", " ")
+        raw = re.sub(r"\s+", " ", raw).strip()
+        question_mark = raw.endswith(("؟", "?"))
+        correction = bool(re.match(r"^نه(?:[،,]\s*|\s+)", raw))
+        raw = re.sub(r"^نه(?:[،,]\s*|\s+)", "", raw).rstrip(".!?؟").strip()
+        attrs = "|".join(cls.OWNED_PROPERTIES)
+        term = r"[^\W\d_][\w-]{0,35}"
+        # One to three entity words; ownership markers must be explicit.
+        entity = rf"{term}(?:\s+{term}){{0,2}}"
+        direct = re.fullmatch(
+            rf"(?P<attribute>{attrs})\s+(?P<entity>{entity}?)"
+            r"(?:\s+من|\s+(?:ام|م)|(?P<attached>ام|م))\s+(?P<tail>.+)", raw)
+        pronoun = re.fullmatch(rf"(?P<attribute>{attrs})\s*ش\s+(?P<tail>.+)", raw)
+        if not direct and not pronoun:
+            return None
+        match = direct or pronoun
+        attribute = cls.OWNED_PROPERTIES[match.group("attribute")]
+        target = cls._owned_entity_key(direct.group("entity")) if direct else str(active_entity or "")
+        tail = match.group("tail").strip()
+        if direct and direct.group("attached") and target:
+            if target not in cls.ATTACHED_POSSESSIVE_NOUNS and not any(
+                    word in cls.ATTACHED_POSSESSIVE_NOUNS for word in target.split()):
+                return None
+        if not target:
+            return {"mode": "ambiguous", "attribute": attribute, "entity": ""}
+        if re.fullmatch(r"(?:چی|چیه|چیست|چه|کدام|کدوم)(?:\s+(?:بود|است|هست|بوده))?", tail):
+            return {"mode": "query", "attribute": attribute, "entity": target}
+        value_match = re.fullmatch(r"(?P<value>.+?)\s+(?P<copula>است|هست|بود|نیست|نبود)", tail)
+        if not value_match:
+            # A few common colloquial forms: آبیه/قرمزه/سبزه. Do not guess
+            # unmarked values, conditional claims, or partial questions.
+            color_forms = {"آبی", "قرمز", "سبز", "زرد", "سفید", "سیاه", "مشکی", "بنفش",
+                           "نارنجی", "صورتی", "طوسی", "خاکستری", "قهوه ای", "نقره ای"}
+            if attribute == "رنگ" and tail.endswith("ه") and tail[:-1] in color_forms:
+                value = tail[:-1]
+                copula = "است"
+            else:
+                return None
+        else:
+            value, copula = value_match.group("value"), value_match.group("copula")
+        value = value.strip(" «»")
+        if (not value or len(value) > 100 or len(value.split()) > 8
+                or re.search(r"(?:^|\s)(?:شاید|اگر|احتمالا|احتمالاً|فکر|نمی|چی|چه|کدام|است|هست|بود|نیست)(?:\s|$)|[؟?؛،,.;:]", value)):
+            return {"mode": "uncertain", "attribute": attribute, "entity": target}
+        if copula == "بود" and not correction and not question_mark:
+            return {"mode": "uncertain", "attribute": attribute, "entity": target}
+        return {"mode": "check" if question_mark else "retract" if copula in {"نیست", "نبود"} else "store",
+                "attribute": attribute, "entity": target, "value": value,
+                "correction": correction, "negative": copula in {"نیست", "نبود"}}
+
+    @staticmethod
+    def owned_property_key(attribute, entity):
+        return f"owned_property:{attribute}:{entity}"
+
+    def owned_property(self, attribute, entity):
+        # Query exactly one scoped key; a missing property may not retrieve
+        # another object's value or a raw similar sentence.
+        rows = self.facts(predicate=self.owned_property_key(attribute, entity), limit=1000)
+        rows = [row for row in rows if row.get("source") in
+                {"explicit_user_statement", "explicit_user_correction"}]
+        if not rows or rows[0].get("object") == self.PROPERTY_RETRACTED:
+            return None
+        return rows[0]
+
+    def apply_owned_property(self, parsed):
+        attribute, entity, mode = parsed["attribute"], parsed["entity"], parsed["mode"]
+        label = f"{attribute} {entity} شما"
+        if mode == "ambiguous":
+            return "منظورت کدام وسیله یا مورد است؟", [], "CLARIFY"
+        if mode == "uncertain":
+            return "مقدار قطعی را مشخص کن تا اشتباه در حافظه ثبت نکنم.", [], "CLARIFY"
+        current = self.owned_property(attribute, entity)
+        if mode in {"query", "check"}:
+            if not current:
+                return f"UNKNOWN: {label} را هنوز نمی‌دانم.", [], "UNKNOWN"
+            answer = f"{label} «{current['object']}» است."
+            if mode == "check":
+                # A distinct string may describe a composite attribute, so
+                # only affirm/refute an exact match and otherwise quote the
+                # current explicit value instead of inventing a negation.
+                if current["object"] == parsed["value"]:
+                    answer = ("نه، " if parsed.get("negative") else "بله، ") + "طبق گفتهٔ قبلی تو " + answer
+                else:
+                    answer = "طبق گفتهٔ قبلی تو " + answer
+            return answer, [{**current, "resolved": True}], "MEMORY_RECALL"
+        if mode == "retract":
+            if current and current["object"] == parsed["value"]:
+                fact = self._fact(self.owned_property_key(attribute, entity), self.PROPERTY_RETRACTED, .99)
+                fact["source"] = "explicit_user_correction"
+                self.record_from_facts([fact])
+                return f"باشه؛ مقدار قبلی {label} را پس گرفتم. مقدار جدید را هنوز نمی‌دانم.", [], "META"
+            return "متوجه شدم؛ بدون مقدار جدید، واقعیت تازه‌ای ثبت نکردم.", [], "META"
+        fact = self._fact(self.owned_property_key(attribute, entity), parsed["value"], .99)
+        if parsed.get("correction"):
+            fact["source"] = "explicit_user_correction"
+        self.record_from_facts([fact])
+        return f"باشه، {label} «{parsed['value']}» است.", [{**fact, "resolved": True}], "MEMORY_RECALL"
 
     def record(self, text):
         facts=self.extract_explicit_facts(text)
@@ -344,6 +464,18 @@ class UserModel:
         q = re.sub(r"\s+", " ", str(value).replace("\u200c", " ")).strip()
         return bool(q) and not re.search(
             r"(?:^|\s)(?:کی|چی|چه|رو|را|یادت|یادته|منو|خودم|هستم|ام|دارم|منظورم)(?:\s|$)|[؟?]", q)
+
+    @staticmethod
+    def _self_description(value):
+        q = re.sub(r"\s+", " ", str(value).replace("\u200c", " ")).strip()
+        # Clear states, role descriptions and locations do not establish an
+        # implicit name. Explicit "اسم من ..." can still name anyone.
+        if re.match(r"^(?:خیلی|کمی|یه کم|یک کم|الان|امروز|فعلا|فعلاً|در|داخل|خارج|کنار|روی|از|توی|دانشجوی|کارمند|مهندس)\s+", q):
+            return True
+        states = {"خسته", "خست", "خوب", "آماده", "بیمار", "مریض", "ناراحت", "خوشحال",
+                  "گرسنه", "تشنه", "نگران", "عصبانی", "تنها", "مشغول", "بیدار", "خواب",
+                  "شاد", "غمگین", "بی حوصله", "بیحوصله", "کنجکاو", "سرد", "گرم"}
+        return q in states
 
     def answer_identity(self, text):
         query=self._clean(text)

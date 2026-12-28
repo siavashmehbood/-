@@ -1062,6 +1062,22 @@ class CognitivePipeline:
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
 
+        prior_owned_entity = e.state.references.pop("active_owned_property_entity", "")
+        property_turn = self.runtime.user_model.parse_owned_property(text, prior_owned_entity)
+        if property_turn is not None:
+            entity = property_turn.get("entity")
+            if entity:
+                e.state.references["active_owned_property_entity"] = entity
+            # Property routes are read/explicit personal facts only; stale
+            # cross-topic hypothetical and schedule scopes must not survive.
+            e.state.references.pop("premise_context", None)
+            e.state.references.pop("constraint_schedule", None)
+            answer, evidence, answer_type = self.runtime.user_model.apply_owned_property(property_turn)
+            self._emit("owned_property_resolved", {"entity": entity, "attribute": property_turn["attribute"],
+                      "mode": property_turn["mode"], "canonical": True})
+            return self._persist_answer(text, answer, "META" if answer_type == "CLARIFY" else answer_type,
+                                        .99 if evidence else .65, evidence=evidence, realize=False)
+
         prior_schedule = e.state.references.pop("constraint_schedule", None)
         scheduled = self.reasoning_planning.schedule_tasks(text, prior_schedule)
         if scheduled is not None:
