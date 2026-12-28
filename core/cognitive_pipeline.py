@@ -49,6 +49,7 @@ class CognitivePipeline:
         self.semantic_intelligence = SemanticIntelligence(self.runtime.memory)
         self.last_semantic_turn = None
         self.last_cognitive_cycle = None
+        self.last_feedback_target = None
 
     @staticmethod
     def _conversation_echo(question, answer):
@@ -540,7 +541,7 @@ class CognitivePipeline:
         read_only_types = {
             "MEMORY", "MEMORY_RECALL", "REFERENCE", "CONSTRAINT",
             "PROJECT_FACT", "DIRECT_FACT", "UNKNOWN", "FOLLOW_UP", "EXAMPLE",
-            "STYLE", "REEXPLAIN", "CONTINUATION", "META", "SOCIAL", "CORRECTION"
+            "STYLE", "REEXPLAIN", "CONTINUATION", "META", "SOCIAL", "CORRECTION", "FEEDBACK"
         }
         state_parsed = {
             "intent": "question"
@@ -826,7 +827,7 @@ class CognitivePipeline:
     def _remember_substantive_turn(self, text, answer, answer_type):
         non_substantive = {
             "UNKNOWN", "SOCIAL", "STYLE", "META", "FOLLOW_UP", "REFERENCE",
-            "CORRECTION", "REEXPLAIN", "EXAMPLE", "CONTINUATION", "MEMORY_RECALL"
+            "CORRECTION", "REEXPLAIN", "EXAMPLE", "CONTINUATION", "MEMORY_RECALL", "FEEDBACK"
         }
         if answer_type in non_substantive or not str(answer).strip() or str(answer).startswith("UNKNOWN"):
             return
@@ -1027,6 +1028,11 @@ class CognitivePipeline:
         # Verification evidence is turn-local. Never let an early-route packet
         # leak into the next full cognitive turn.
         self.last_verification_evidence = None
+        self.last_semantic_turn = None
+        self.last_cognitive_cycle = None
+        self.last_feedback_target = None
+        e.last_semantic_trace = {}
+        e.last_cognitive_trace = {}
         try:
             self.runtime.events.begin_turn()
         except Exception:
@@ -1046,6 +1052,28 @@ class CognitivePipeline:
         foundation_parsed.update(e.analyzer.analyze(text, foundation_parsed))
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
+
+        # Bare evaluative feedback is not a factual correction or question.
+        # Recognize it before generic correction and reasoning routes.
+        feedback_phrase = r"(?:درست بود|درسته|عالی بود|غلط بود|اشتباه بود|بد بود|ضعیف بود)"
+        if re.fullmatch(
+            r"(?:نه[،,\s]+)?(?:(?:این|اون|آن)\s+)?"
+            r"(?:(?:جواب|پاسخ)(?:ت| شما| قبلی)?\s+)?"
+            + feedback_phrase
+            + r"(?:[،,]?\s+(?:ولی|اما)\s+" + feedback_phrase + r")?[.!]*",
+            text,
+        ):
+            previous_question = getattr(e.state, "last_user_message", "")
+            previous_answer = getattr(e.state, "last_assistant_answer", "")
+            if (previous_question and previous_answer
+                    and getattr(e.state, "last_answer_type", "") != "FEEDBACK"):
+                self.last_feedback_target = previous_question
+                self.self_correction.record_feedback(previous_question, previous_answer, text)
+            self._emit("learning_update", {"feedback": text, "canonical": True})
+            return self._persist_answer(
+                text, "متوجه بازخوردت شدم؛ آن را به‌عنوان بازخورد در نظر می‌گیرم.",
+                "FEEDBACK", .98, evidence=[]
+            )
 
         if re.fullmatch(r"چرا[؟?!.]*", text):
             answer_type = getattr(e.state, "last_answer_type", "")
@@ -1906,17 +1934,6 @@ class CognitivePipeline:
                     return self._persist_answer(text, f"طبق آخرین واقعیت صریحی که ثبت کرده‌ای، الان روی «{facts[0]['object']}» کار می‌کنی.", "MEMORY", .98)
             except Exception:
                 pass
-
-        # Feedback is a learning signal, not a normal question.
-        if any(x in low for x in ("درست بود", "درسته", "عالی بود", "غلط بود", "اشتباه بود", "بد بود", "ضعیف بود")):
-            try:
-                target = getattr(self.runtime.provider, "frame", {}).get("topic") or "آخرین پاسخ"
-                self.runtime.learning.update_from_feedback(target, text, "feedback", "conversation")
-            except Exception:
-                pass
-            answer = "بازخورد شما ثبت شد و برای انتخاب راهبرد پاسخ‌های بعدی استفاده می‌شود."
-            self._emit("learning_update", {"feedback": text, "canonical": True})
-            return self._persist_answer(text, answer, "FEEDBACK", .98)
 
         # Safe local special/tool routes remain inside the same canonical pipeline.
         try:
