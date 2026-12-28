@@ -1055,7 +1055,14 @@ class CognitivePipeline:
 
         # Bare evaluative feedback is not a factual correction or question.
         # Recognize it before generic correction and reasoning routes.
-        if re.fullmatch(r"(?:نه[،,\s]+)?(?:(?:جواب|پاسخ)(?:ت| شما)?\s+)?(?:درست بود|درسته|عالی بود|غلط بود|اشتباه بود|بد بود|ضعیف بود)[.!]*", text):
+        feedback_phrase = r"(?:درست بود|درسته|عالی بود|غلط بود|اشتباه بود|بد بود|ضعیف بود)"
+        if re.fullmatch(
+            r"(?:نه[،,\s]+)?(?:(?:این|اون|آن)\s+)?"
+            r"(?:(?:جواب|پاسخ)(?:ت| شما| قبلی)?\s+)?"
+            + feedback_phrase
+            + r"(?:[،,]?\s+(?:ولی|اما)\s+" + feedback_phrase + r")?[.!]*",
+            text,
+        ):
             previous_question = getattr(e.state, "last_user_message", "")
             previous_answer = getattr(e.state, "last_assistant_answer", "")
             if (previous_question and previous_answer

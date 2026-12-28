@@ -72,7 +72,10 @@ def test_turn_ingress_clears_previous_semantic_and_cognitive_authority():
     assert engine.last_semantic_trace == engine.last_cognitive_trace == {}
 
 
-@pytest.mark.parametrize("feedback,expected_score", [("اشتباه بود", .18), ("درست بود", .92)])
+@pytest.mark.parametrize("feedback,expected_score", [("اشتباه بود", .18), ("درست بود", .92),
+    ("این پاسخ درست بود.", .92), ("نه، این پاسخ اشتباه بود.", .18),
+    ("عالی بود ولی اشتباه بود", .18),
+])
 def test_public_runtime_feedback_remains_pending_and_unverified(tmp_path, feedback, expected_score):
     import json
     from pathlib import Path
