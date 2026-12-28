@@ -13,7 +13,7 @@ from pathlib import Path
 import json
 import re
 from urllib.parse import urlparse
-from core.premise_reasoning import parse_premise
+from core.premise_reasoning import parse_premise, is_explicit_categorical
 
 _STOP = {
     "the", "and", "or", "of", "to", "in", "on", "for", "a", "an", "is", "are", "was", "were",
@@ -54,7 +54,7 @@ def _domain(url: str) -> str:
 def _categorical(text):
     clean = str(text).strip().replace("ي", "ی").replace("ك", "ک").rstrip(".؛")
     # Support explicit categorical syntax, not arbitrary short navigation.
-    if not (clean.startswith(("هر ", "هیچ ")) or " یک " in clean):
+    if not is_explicit_categorical(clean):
         return None
     return parse_premise(clean)
 
@@ -81,6 +81,9 @@ def _categorical_compatible(a, b):
 
 
 def _similar(a: str, b: str) -> float:
+    left, right = _categorical(a), _categorical(b)
+    if left is not None and left == right:
+        return 1.0
     x, y = _tokens(a), _tokens(b)
     return len(x & y) / max(1, len(x | y))
 
@@ -166,7 +169,12 @@ class TrustedKnowledgeBootstrap:
                         if _similar(a, b) < .45: continue
                         neg = lambda t: bool(re.search(r"\b(not|never|false)\b|نیست|نمی", t.lower()))
                         numbers = lambda t: set(re.findall(r"\d+(?:[.,]\d+)?", t))
-                        if neg(a) != neg(b) or (numbers(a) and numbers(b) and numbers(a) != numbers(b)):
+                        pa, pb = _categorical(a), _categorical(b)
+                        # Equivalent explicit clauses may use different negative copulas.
+                        # Keep old conservative conflict checks for non-equivalent claims.
+                        neg_conflict = False if pa is not None and pa == pb else (
+                            neg(a) != neg(b) or bool(pa and pb and pa[:3] == pb[:3] and pa[3] != pb[3]))
+                        if neg_conflict or (numbers(a) and numbers(b) and numbers(a) != numbers(b)):
                             conflicts.append({"left": a, "right": b, "sources": [left.source_id,right.source_id], "reason": "potential_numeric_or_negation_conflict"})
         clusters: list[dict] = []
         for e in usable:
