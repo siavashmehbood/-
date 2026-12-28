@@ -27,11 +27,11 @@ traversed related edge as a proof of an arbitrary transitive relation.
 - Fresh IranRuntime (symbolic mode, local language backend disabled) before/after
   examples are tested using invented categories and people; no network or model.
 - 250 deterministic randomized sets of implications and premises compared to an
-  independent exhaustive Boolean-valuation oracle. Definite answers must be
-  sound, with no claim when the oracle cannot decide; proof lines must all be
-  among the premises. Unknown is allowed for cases requiring reasoning beyond
-  this proof procedure. This is a limited-domain check, not 250 human-rated
-  conversations or comprehensive intelligence.
+  independent exhaustive Boolean-valuation oracle. Exact agreement on all 250:
+  43 entailed, 86 refuted, 56 conflicting, 65 unknown. Proof lines must all be
+  among the premises. The test requires exact agreement, not just abstention.
+  This is a limited-domain check, not 250 human-rated conversations or
+  comprehensive intelligence.
 - Specific cases cover positive/negative queries, invalid converse, contradictions,
   cycles, alternate chains, punctuation, scope and restart.
 - General graph tests cover confidence decoys, incomplete subject matching,

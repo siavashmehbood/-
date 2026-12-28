@@ -62,8 +62,8 @@ def test_generated_queries_against_exhaustive_truth_assignments():
     """Independent oracle enumerates all truth valuations for one individual.
 
     Direction, cycles, distractor rules and inconsistent premises vary.
-    Only definite answers are checked for soundness; an UNKNOWN is permitted
-    for the incomplete proof language, but all these Horn cases should resolve.
+    Require exact agreement for this fixed generated corpus, including
+    unknown and conflicting cases; do not pass by abstaining on every query.
     """
     rng = random.Random(7219)
     labels = ["نوعر", "نوعس", "نوعت", "نوعش"]
@@ -86,10 +86,9 @@ def test_generated_queries_against_exhaustive_truth_assignments():
         assert result is not None
         if models:
             expected = "ENTAILED" if all(models) else "REFUTED" if not any(models) else "UNKNOWN"
-            # The proof system is sound but does not infer by case splitting.
-            assert result.status in {expected, "UNKNOWN"}, (constraints, result, expected)
+            assert result.status == expected, (constraints, result, expected)
         else:
-            assert result.status in {"CONFLICT", "UNKNOWN"}, (constraints, result)
+            assert result.status == "CONFLICT", (constraints, result)
         assert all(p in constraints for p in result.proof)
         outcomes.add(result.status)
     assert outcomes == {"ENTAILED", "REFUTED", "UNKNOWN", "CONFLICT"}
