@@ -165,8 +165,8 @@ class AutonomousSupervisorTests(unittest.TestCase):
                 calls = []
                 supervisor.monitor.observe_changes = lambda: [EnvironmentSignal("files_changed", ["same.txt"], novelty=1.0)]
                 supervisor._choose_action = lambda selected: "project_files"
-                runtime.registry.run = lambda action: {"changed": ["same.txt"]}
-                result_text = json.dumps({"changed": ["same.txt"]}, ensure_ascii=False, sort_keys=True, default=str)[:1200]
+                runtime.registry.run = lambda action: ["same.txt"]
+                result_text = json.dumps(["same.txt"], ensure_ascii=False, sort_keys=True, default=str)[:1200]
                 runtime.learning.lessons = lambda objective, limit: [{"action": "project_files", "result": result_text}]
                 runtime.learning.record = lambda *args, **kwargs: calls.append((args, kwargs))
                 supervisor.self_awareness.control_next_action = lambda candidates: {"preferred_action": "project_files", "reason": "known", "expected_effect": "understand project change"}
@@ -256,7 +256,7 @@ class AutonomousSupervisorTests(unittest.TestCase):
                 calls = []
                 supervisor.monitor.observe_changes = lambda: [EnvironmentSignal("files_changed", ["novel.txt"], novelty=1.0)]
                 supervisor._choose_action = lambda selected: "project_files"
-                runtime.registry.run = lambda action: {"changed": ["novel.txt"]}
+                runtime.registry.run = lambda action: ["novel.txt"]
                 runtime.learning.lessons = lambda objective, limit: []
                 runtime.learning.record = lambda *args, **kwargs: calls.append((args, kwargs)) or {"pending_approval": True}
                 supervisor.self_awareness.control_next_action = lambda candidates: {"preferred_action": "project_files", "reason": "novel evidence", "expected_effect": "understand project change"}

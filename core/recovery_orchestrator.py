@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from core.verification import run_verified_read
 
 
 class RecoveryOrchestrator:
@@ -42,9 +43,9 @@ class RecoveryOrchestrator:
         observation = None
         for index, action in enumerate(candidates):
             try:
-                result = self.runtime.registry.run(action)
-                verified = result is not None
-                error = ""
+                receipt = run_verified_read(self.runtime, action, query=goal.get("title", ""))
+                result, verified = receipt["result"], receipt["verified"]
+                error = "" if verified else receipt["reason"]
             except Exception as exc:
                 result = None
                 verified = False

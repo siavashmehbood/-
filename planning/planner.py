@@ -19,6 +19,22 @@ class Planner:
         else:titles=['فهم درخواست','بازیابی زمینه','جمع‌آوری شواهد','اقدام امن','ارزیابی نتیجه']
         steps=[PlanStep(i+1,title,risk=min(.75,.08+.07*i),depends_on=[i] if i>0 else [],success_criteria='نتیجه قابل مشاهده و قابل ارزیابی') for i,title in enumerate(titles)]
         return Plan(clean,steps,'ready',[],'evidence-first',1)
+    def build_inspection(self, goal):
+        titles = [
+            "گردآوری فهرست واقعی فایل‌ها",
+            "دریافت شمارش مستقل پسوندها",
+            "تطبیق فهرست و خلاصه",
+            "بازبینی تازه و تشخیص تغییر",
+            "گزارش مستند ساختار پروژه",
+        ]
+        criteria = ["فهرست معتبر مسیرهای نسبی", "مجموع شمارش صحیح",
+                    "تطابق دو مشاهده", "تطابق مشاهده تازه و مقایسه با قبلی",
+                    "گزارش مستند از شواهد تأییدشده"]
+        return Plan(str(goal), [PlanStep(i+1, title, depends_on=[i] if i else [],
+                                         success_criteria=criteria[i])
+                                for i,title in enumerate(titles)],
+                    "ready", [], "verified-read-only-inspection", 2)
+
     def next_ready(self,plan):
         done={s.id for s in plan.steps if s.status=='done'};return [s for s in plan.steps if s.status=='pending' and all(d in done for d in s.depends_on)]
     def complete(self,plan,step_id,result,success=True):

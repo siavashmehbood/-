@@ -1532,6 +1532,29 @@ class IranRuntime:
         return self.autonomous_supervisor.step()
 
     @serialized
+    def inspect_project_verified(self):
+        """Explicit user-requested, bounded read-only inspection, not autonomy start."""
+        title = "بررسی ساختار پروژه"
+        goal = next((row for row in self.goals.list(status="active") if row.get("title") == title), None)
+        if goal is None:
+            goal = self.goals.add(title)
+        runner = self.autonomous_supervisor.goal_runner
+        plan = self.orchestrator.planner.build_inspection(title)
+        state = {}
+        for _ in range(len(plan.steps)):
+            state, _ = runner.advance(goal, plan)
+            if state.get("status") != "running":
+                break
+        completed = state.get("status") == "completed" and bool(state.get("report", {}).get("verified"))
+        if completed:
+            self.goals.complete(goal["id"])
+        result = {"goal_id": goal["id"], "status": state.get("status"),
+                  "step": state.get("step", 0), "verified": completed,
+                  "report": state.get("report"), "last": state.get("last")}
+        self.events.emit("verified_project_inspection", result)
+        return result
+
+    @serialized
     def autonomous_supervisor_run(self, cycles=1):
         return self.autonomous_supervisor.run(cycles)
 
@@ -1618,6 +1641,8 @@ class IranRuntime:
                 result=self.approve_learning(parts[2], human_confirmed=True, source="command") if parts[1]=="approve" else self.reject_learning(parts[2])
                 return json.dumps(result,ensure_ascii=False)
             return "usage=/learn pending | /learn approve <proposal_id> | /learn reject <proposal_id>"
+        if parts[0] == "/inspect-project":
+            return json.dumps(self.inspect_project_verified(), ensure_ascii=False)
         if parts[0] == "/run":
             try:
                 tool = parts[parts.index("--tool") + 1]
