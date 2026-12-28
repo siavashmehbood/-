@@ -13,6 +13,7 @@ from pathlib import Path
 import json
 import re
 from urllib.parse import urlparse
+from core.premise_reasoning import parse_premise
 
 _STOP = {
     "the", "and", "or", "of", "to", "in", "on", "for", "a", "an", "is", "are", "was", "were",
@@ -50,17 +51,33 @@ def _domain(url: str) -> str:
         return ""
 
 
+def _categorical(text):
+    clean = str(text).strip().replace("ي", "ی").replace("ك", "ک").rstrip(".؛")
+    # Support explicit categorical syntax, not arbitrary short navigation.
+    if not (clean.startswith(("هر ", "هیچ ")) or " یک " in clean):
+        return None
+    return parse_premise(clean)
+
+
 def _sentences(text: str) -> list[str]:
     text = re.sub(r"\s+", " ", str(text)).strip()
     if not text:
         return []
     # Keep sentence boundaries but reject navigation-only fragments.
     rows = re.split(r"(?<=[.!?؟؛])\s+|\n+", text)
-    return [x.strip(" -–—|•") for x in rows if len(x.strip()) >= 25]
+    return [x.strip(" -–—|•") for x in rows if len(x.strip()) >= 25 or _categorical(x)]
 
 
 def _claim_key(text: str) -> str:
     return " ".join(sorted(_tokens(text)))
+
+
+def _categorical_compatible(a, b):
+    left, right = _categorical(a), _categorical(b)
+    if left or right:
+        # Bag-of-words similarity cannot distinguish A -> B from B -> A.
+        return left is not None and left == right
+    return True
 
 
 def _similar(a: str, b: str) -> float:
@@ -74,7 +91,7 @@ def _looks_broken(text: str) -> bool:
         return True
     # A navigation tail such as "history, edit, and" is not a claim.
     words = re.findall(r"[\w\u0600-\u06ff]+", t)
-    if len(words) < 5:
+    if len(words) < 5 and not _categorical(t):
         return True
     if t.lower().rstrip(".,;:،") in {"history edit and", "history edit"}:
         return True
@@ -155,7 +172,7 @@ class TrustedKnowledgeBootstrap:
         for e in usable:
             for claim in e.claims or []:
                 # Web sources often paraphrase the same fact. Use a conservative token-overlap threshold.
-                match = next((c for c in clusters if _similar(claim, c["representative"]) >= .35), None)
+                match = next((c for c in clusters if _categorical_compatible(claim, c["representative"]) and _similar(claim, c["representative"]) >= .35), None)
                 if match is None:
                     clusters.append({"representative": claim, "claims": [], "sources": set()})
                     match = clusters[-1]
@@ -181,6 +198,8 @@ class TrustedKnowledgeBootstrap:
                     if left.domain == right.domain: continue
                     for lc in left.claims or []:
                         for rc in right.claims or []:
+                            if not _categorical_compatible(lc, rc):
+                                continue
                             overlap = len((_tokens(lc) & _tokens(rc) & _tokens(topic)))
                             sim = _similar(lc, rc)
                             if overlap >= 1 and sim >= .10 and (best is None or sim > best[0]):
@@ -221,6 +240,8 @@ class TrustedKnowledgeBootstrap:
                         continue
                     lc = max(lclaims, key=lambda x: len(_tokens(x)))
                     rc = max(rclaims, key=lambda x: len(_tokens(x)))
+                    if not _categorical_compatible(lc, rc):
+                        continue
                     richness = len(_tokens(lc)) + len(_tokens(rc))
                     if best_pair is None or richness > best_pair[0]:
                         best_pair = (richness, lc, rc, left, right)

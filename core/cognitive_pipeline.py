@@ -452,7 +452,7 @@ class CognitivePipeline:
         sentences = re.split(r"(?<=[.!؟])\s+|[؛\n]+", str(answer))
         return sentences[0].strip() if sentences else answer
 
-    def _persist_answer(self, text, answer, answer_type="DIRECT_FACT", score=.95, evidence=None, realize=True, reasoning_status="NOT_RUN"):
+    def _persist_answer(self, text, answer, answer_type="DIRECT_FACT", score=.95, evidence=None, realize=True, reasoning_status="NOT_RUN", proof_sources=()):
         if answer_type == "SOCIAL" and realize:
             candidate = self._local_language_reply(text, draft=answer)
             if candidate:
@@ -577,7 +577,7 @@ class CognitivePipeline:
             verification_reasons=list(checked.reasons) + list(checked.contradictions),
             missing_units=[],
             confidence=float(score),
-            sources=["local_deterministic"] ,
+            sources=["local_deterministic", *proof_sources],
             elapsed_ms=0.0,
             evidence_status=checked.evidence_status,
             evidence_sources=checked.evidence_sources,
@@ -1078,6 +1078,21 @@ class CognitivePipeline:
                 "UNKNOWN" if deduction.status in {"UNKNOWN", "CONFLICT"} else "DIRECT_FACT",
                 .60 if deduction.status in {"UNKNOWN", "CONFLICT"} else .95,
                 evidence=[], realize=False, reasoning_status="PREMISE_" + deduction.status,
+            )
+
+        learned = self.reasoning_planning.deduce_approved_knowledge(self.runtime, text)
+        if learned is not None:
+            self._emit("approved_knowledge_deduction", {
+                "status": learned.status, "proof": list(learned.proof),
+                "proposal_ids": list(learned.source_ids), "canonical": True,
+                "scope": "approved_knowledge_and_current_premises",
+            })
+            return self._persist_answer(
+                text, learned.answer,
+                "UNKNOWN" if learned.status in {"UNKNOWN", "CONFLICT"} else "DIRECT_FACT",
+                .60 if learned.status in {"UNKNOWN", "CONFLICT"} else .95,
+                evidence=[], realize=False, reasoning_status="LEARNED_PREMISE_" + learned.status,
+                proof_sources=tuple("approved_rule:" + pid for pid in learned.source_ids),
             )
 
         # Bare evaluative feedback is not a factual correction or question.
