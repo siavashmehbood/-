@@ -13,8 +13,8 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
  QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
  QLabel, QPushButton, QLineEdit, QPlainTextEdit, QTextBrowser,
- QListWidget, QComboBox, QCheckBox, QSplitter, QMessageBox,
- QDialog, QDialogButtonBox, QScrollArea, QFrame, QSizePolicy, QTabWidget, QInputDialog
+ QListWidget, QMessageBox,
+ QDialog, QDialogButtonBox, QScrollArea, QFrame, QSizePolicy, QTabWidget, QInputDialog, QMenu
 )
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -75,7 +75,7 @@ class ChatWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("ایران — معماری شناختی")
-        self.resize(1440, 900)
+        self.resize(1100, 740)
         self.setLayoutDirection(Qt.RightToLeft)
         self.runtime = IranRuntime(ROOT)
         self.last_answer = ""; self.messages = []; self._display_start = 0; self.busy = False
@@ -90,7 +90,9 @@ class ChatWindow(QMainWindow):
         from core.offline_voice import create_offline_voice
         self.voice, self.voice_unavailable = create_offline_voice(ROOT)
         self._pending_voice_answer = ""
+        self._reply_audio_requested = False
         self.build(); self.load_session()
+        QTimer.singleShot(0, self.input.setFocus)
         self.autonomy_timer = QTimer(self)
         self.autonomy_timer.timeout.connect(self.run_autonomous_learning)
         self.autonomy_timer.start(300000)
@@ -113,79 +115,92 @@ class ChatWindow(QMainWindow):
         sub = QLabel("دستیار شناختی فارسی"); sub.setObjectName("subtitle")
         titles.addWidget(title); titles.addWidget(sub)
         top.addLayout(titles); top.addStretch()
-        self.status = QLabel("آماده"); self.status.setObjectName("statusPill"); top.addWidget(self.status)
-        self.assistant_state = QLabel(
-            "صدای آفلاین: تنظیم شده | شنیدن: با دکمهٔ میکروفون"
-            if self.voice is not None else
-            "میکروفون: متصل نیست | شنیدن: خیر | گفتار: نیازمند مدل و آزمون دستگاه | عمل: آماده | بررسی: آماده")
-        self.assistant_state.setObjectName("metric"); top.addWidget(self.assistant_state)
+        self.status = QLabel("آماده"); self.status.setObjectName("statusPill"); self.status.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed); top.addWidget(self.status)
+        self.assistant_state = QLabel("صدا: تنظیم شده" if self.voice is not None else "صدا: غیرفعال")
+        self.assistant_state.setToolTip(self.voice_unavailable or "برای گفت‌وگوی صوتی میکروفون را بزنید؛ پیام متنی به‌طور پیش‌فرض بی‌صداست.")
+        self.assistant_state.setObjectName("hint"); top.addWidget(self.assistant_state)
         self.internet_button = QPushButton(); self.internet_button.setObjectName("internetButton")
         self.internet_button.clicked.connect(self.toggle_internet); top.addWidget(self.internet_button)
         outer.addWidget(header)
 
-        splitter = QSplitter(Qt.Horizontal); splitter.setChildrenCollapsible(False)
-        splitter.addWidget(self.sidebar())
         self.main_tabs = QTabWidget(); self.main_tabs.setObjectName("mainTabs")
         self.main_tabs.addTab(self.chat_panel(), "گفت‌وگو")
-        self.main_tabs.addTab(self.rightbar(), "مدیریت")
-        splitter.addWidget(self.main_tabs); splitter.setSizes([230, 1150]); splitter.setStretchFactor(1, 1)
-        outer.addWidget(splitter, 1)
+        self.main_tabs.addTab(self.rightbar(), "یادگیری و مدیریت")
+        outer.addWidget(self.main_tabs, 1)
         self.refresh_internet()
-
-    def sidebar(self):
-        w = QFrame(); w.setObjectName("sidebar")
-        l = QVBoxLayout(w); l.setContentsMargins(12, 12, 12, 12); l.setSpacing(8)
-        h = QLabel("گفت‌وگوها"); h.setObjectName("sectionTitle"); l.addWidget(h)
-        self.sessions = QListWidget(); self.sessions.setObjectName("sessions")
-        self.sessions.addItem("گفت‌وگوی پیوسته"); self.sessions.hide()
-        self.newbtn = QPushButton("پاک‌کردن نمایش"); self.newbtn.setObjectName("primaryButton"); self.newbtn.clicked.connect(self.new_chat); l.addWidget(self.newbtn)
-        row = QHBoxLayout(); row.setSpacing(6)
-        self.savebtn = QPushButton("ذخیره"); self.savebtn.clicked.connect(self.save_chat); row.addWidget(self.savebtn)
-        self.clearbtn = QPushButton("پاک‌کردن"); self.clearbtn.clicked.connect(self.clear_display); row.addWidget(self.clearbtn)
-        l.addLayout(row)
-        l.addSpacing(8)
-        l.addWidget(QLabel("حالت پاسخ")); self.mode = QComboBox()
-        self.mode.addItems(["گفت‌وگوی عادی", "تحلیل عمیق", "پاسخ مستند"]); l.addWidget(self.mode)
-        self.autocopy = QCheckBox("کپی خودکار پاسخ"); l.addWidget(self.autocopy)
-        hint = QLabel("Enter ارسال  •  Shift+Enter خط جدید"); hint.setObjectName("hint"); hint.setWordWrap(True); l.addWidget(hint)
-        return w
 
     def chat_panel(self):
         w = QWidget(); l = QVBoxLayout(w); l.setContentsMargins(12, 12, 12, 12); l.setSpacing(10)
-        toolbar = QHBoxLayout(); toolbar.setSpacing(6)
+        # One continuous conversation; do not imply that changing a cosmetic mode
+        # enables deep reasoning or that clearing the view deletes memory.
+        self.sessions = QListWidget(w); self.sessions.setObjectName("sessions")
+        self.sessions.addItem("گفت‌وگوی پیوسته"); self.sessions.hide()
+        toolbar = QHBoxLayout()
+        label = QLabel("گفت‌وگوی پیوسته"); label.setObjectName("sectionTitle")
+        toolbar.addWidget(label); toolbar.addStretch()
+        self.chat_menu_button = QPushButton("گزینه‌های گفت‌وگو")
+        self.chat_menu_button.setObjectName("chatMenuButton")
+        self.chat_menu = QMenu(self.chat_menu_button)
+        self.chat_menu_button.setMenu(self.chat_menu)
+        toolbar.addWidget(self.chat_menu_button); l.addLayout(toolbar)
+        self.copybtn = self.chat_menu.addAction("کپی آخرین پاسخ", self.copy_response)
+        self.savebtn = self.chat_menu.addAction("ذخیره گفت‌وگو", self.save_chat)
+        self.search_action = self.chat_menu.addAction("جست‌وجو در گفت‌وگو", self.show_chat_search)
+        self.newbtn = self.chat_menu.addAction("پاک‌کردن نمایش (حفظ حافظه)", self.new_chat)
+        self.chat_menu.addSeparator()
+        self.autocopy = self.chat_menu.addAction("کپی خودکار پاسخ")
+        self.autocopy.setCheckable(True)
+        self.voice_read = self.chat_menu.addAction("خواندن خودکار پاسخ پیام‌های متنی")
+        self.voice_read.setObjectName("voiceRead")
+        self.voice_read.setCheckable(True)
+        self.voice_read.setEnabled(self.voice is not None)
+        self.voice_read.setChecked(False)
+        self.play_answer = self.chat_menu.addAction("پخش صوتی آخرین پاسخ", self.play_last_answer)
+        self.play_answer.setEnabled(False)
+
+        self.search_row = QWidget(w); search_layout = QHBoxLayout(self.search_row)
+        search_layout.setContentsMargins(0, 0, 0, 0)
         self.search = QLineEdit(); self.search.setPlaceholderText("جست‌وجو در این گفت‌وگو")
-        self.search.returnPressed.connect(self.search_chat); toolbar.addWidget(self.search, 1)
-        q = QPushButton("جست‌وجو"); q.clicked.connect(self.search_chat); toolbar.addWidget(q)
-        self.copybtn = QPushButton("کپی پاسخ"); self.copybtn.clicked.connect(self.copy_response); toolbar.addWidget(self.copybtn)
-        l.addLayout(toolbar)
-        self.chat = QTextBrowser(); self.chat.setObjectName("chatView"); self.chat.setOpenExternalLinks(False); l.addWidget(self.chat, 1)
+        self.search.returnPressed.connect(self.search_chat); search_layout.addWidget(self.search, 1)
+        q = QPushButton("یافتن بعدی"); q.clicked.connect(self.search_chat); search_layout.addWidget(q)
+        close = QPushButton("بستن جست‌وجو"); close.clicked.connect(self.search_row.hide); search_layout.addWidget(close)
+        l.addWidget(self.search_row); self.search_row.hide()
+        self.chat = QTextBrowser(); self.chat.setObjectName("chatView"); self.chat.setOpenExternalLinks(False)
+        l.addWidget(self.chat, 1)
         composer = QFrame(); composer.setObjectName("composer")
-        bottom = QHBoxLayout(composer); bottom.setContentsMargins(10, 10, 10, 10); bottom.setSpacing(8)
+        bottom = QVBoxLayout(composer); bottom.setContentsMargins(10, 10, 10, 10); bottom.setSpacing(6)
         self.input = QPlainTextEdit(); self.input.setPlaceholderText("پیامت را بنویس…")
-        self.input.setFixedHeight(92); self.input.installEventFilter(self); bottom.addWidget(self.input, 1)
-        actions = QVBoxLayout(); actions.setSpacing(6)
-        self.send = QPushButton("ارسال"); self.send.setObjectName("sendButton"); self.send.clicked.connect(self.send_message); actions.addWidget(self.send)
-        self.stopbtn = QPushButton("توقف"); self.stopbtn.setEnabled(False)
-        self.stopbtn.clicked.connect(self.stop_operation); actions.addWidget(self.stopbtn)
-        small = QHBoxLayout(); small.setSpacing(5)
-        self.copysel = QPushButton("کپی انتخاب"); self.copysel.clicked.connect(self.copy_selection); small.addWidget(self.copysel)
-        self.attach = QPushButton("کلیپ‌بورد"); self.attach.clicked.connect(self.paste_clipboard); small.addWidget(self.attach)
-        actions.addLayout(small); bottom.addLayout(actions)
-        l.addWidget(composer)
-        voice_bar = QHBoxLayout()
-        self.voice_button = QPushButton("میکروفون — صحبت کن")
+        self.input.setFixedHeight(86)
+        option = self.input.document().defaultTextOption()
+        option.setTextDirection(Qt.RightToLeft)
+        self.input.document().setDefaultTextOption(option)
+        self.input.installEventFilter(self); bottom.addWidget(self.input)
+        actions = QHBoxLayout(); actions.setSpacing(8)
+        self.send = QPushButton("ارسال"); self.send.setObjectName("sendButton")
+        self.send.clicked.connect(self.send_message); actions.addWidget(self.send)
+        self.voice_button = QPushButton("میکروفون")
         self.voice_button.setObjectName("voiceButton")
         self.voice_button.setEnabled(self.voice is not None)
-        self.voice_button.setToolTip(self.voice_unavailable or "شنیدن فارسی، فقط با فشردن دکمه و بدون اینترنت")
-        self.voice_button.clicked.connect(self.start_voice_input)
-        voice_bar.addWidget(self.voice_button)
-        self.voice_read = QCheckBox("خواندن پاسخ با صدای فارسی")
-        self.voice_read.setObjectName("voiceRead")
-        self.voice_read.setEnabled(self.voice is not None)
-        self.voice_read.setChecked(self.voice is not None)
-        voice_bar.addWidget(self.voice_read)
-        l.addLayout(voice_bar)
+        self.voice_button.setToolTip(self.voice_unavailable or "گفت‌وگوی صوتی آفلاین؛ فقط وقتی این دکمه را بزنید گوش می‌دهد.")
+        self.voice_button.clicked.connect(self.start_voice_input); actions.addWidget(self.voice_button)
+        self.stopbtn = QPushButton("توقف"); self.stopbtn.setEnabled(False); self.stopbtn.hide()
+        self.stopbtn.clicked.connect(self.stop_operation); actions.addWidget(self.stopbtn)
+        actions.addStretch()
+        hint = QLabel("Enter: ارسال   |   Shift+Enter: خط جدید"); hint.setObjectName("hint")
+        actions.addWidget(hint); bottom.addLayout(actions)
+        l.addWidget(composer)
         return w
+
+    def show_chat_search(self):
+        self.search_row.show(); self.search.setFocus()
+
+    def play_last_answer(self):
+        if self.last_answer and self.voice is not None:
+            self._speak_answer(self.last_answer)
+
+    def _set_stop_state(self, active):
+        self.stopbtn.setEnabled(active)
+        self.stopbtn.setVisible(active)
 
     def rightbar(self):
         outer = QWidget(); layout = QVBoxLayout(outer); layout.setContentsMargins(12, 12, 12, 12)
@@ -246,8 +261,15 @@ class ChatWindow(QMainWindow):
         for x in (self.chatgpt_pending, self.online_review_status, self.duplicate_warning, self.cooldown_status, self.queue_status, self.review_rows_detail, self.human_pending, self.review_accepted, self.review_rejected, self.review_errors):
             x.setObjectName("metric"); x.setWordWrap(True); ll.addWidget(x)
         self.review_next_button = QPushButton("بازبینی مورد بعدی"); self.review_next_button.setObjectName("primaryButton"); self.review_next_button.clicked.connect(self.run_chatgpt_review_once); ll.addWidget(self.review_next_button)
-        for text, fn in (("بازبینی یادگیری", self.review_pending_learning), ("درس‌های یادگرفته‌شده", self.show_learned_lessons), ("تأیید همه یادگیری‌ها", self.approve_all_learning_ui), ("رد موارد صف یادگیری", self.clear_all_learning_ui)):
-            b=QPushButton(text); b.clicked.connect(fn); ll.addWidget(b)
+        review_actions = QHBoxLayout()
+        for text, fn in (("بازبینی موارد آمادهٔ تأیید", self.review_pending_learning), ("درس‌های تأییدشده", self.show_learned_lessons)):
+            b=QPushButton(text); b.clicked.connect(fn); review_actions.addWidget(b)
+        bulk = QPushButton("عملیات گروهی")
+        bulk_menu = QMenu(bulk)
+        bulk_menu.addAction("تأیید همه یادگیری‌ها", self.approve_all_learning_ui)
+        bulk_menu.addAction("رد موارد صف یادگیری", self.clear_all_learning_ui)
+        bulk.setMenu(bulk_menu); review_actions.addWidget(bulk)
+        ll.addLayout(review_actions)
         ll.addStretch(); tabs.addTab(learning, "یادگیری")
 
         system = QWidget(); sl = QVBoxLayout(system); sl.setSpacing(8)
@@ -258,13 +280,15 @@ class ChatWindow(QMainWindow):
             x.setObjectName("metric"); x.setWordWrap(True); sl.addWidget(x)
         sl.addSpacing(8); sl.addWidget(QLabel("آخرین رویدادها", objectName="sectionTitle"))
         self.events = QListWidget(); sl.addWidget(self.events, 1)
-        tabs.addTab(system, "سیستم")
+        system_scroll = QScrollArea(); system_scroll.setWidgetResizable(True); system_scroll.setWidget(system)
+        tabs.addTab(system_scroll, "سیستم")
 
         tools = QWidget(); tl = QVBoxLayout(tools); tl.setSpacing(8)
         tl.addWidget(QLabel("ابزارها", objectName="sectionTitle"))
         for text, fn in (("حافظه", self.show_memory), ("ردیابی پاسخ", self.show_trace), ("وضعیت ناظر آنلاین", self.show_chatgpt_reviews), ("آزمون بنچمارک", self.run_benchmark), ("تنظیمات", self.show_settings)):
             b=QPushButton(text); b.clicked.connect(fn); tl.addWidget(b)
-        tl.addStretch(); tabs.addTab(tools, "ابزارها")
+        tl.addStretch(); tools_scroll = QScrollArea(); tools_scroll.setWidgetResizable(True); tools_scroll.setWidget(tools)
+        tabs.addTab(tools_scroll, "ابزارها")
         return outer
     def eventFilter(self, obj, event):
         if obj is self.input and event.type() == QEvent.Type.KeyPress:
@@ -275,7 +299,9 @@ class ChatWindow(QMainWindow):
         text = str(text); safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
         self.chat.append(f"<b>{who}</b><br>{safe}<br>")
         self.messages.append({"who": who, "text": text, "time": datetime.now().isoformat(timespec="seconds")})
-        if who == "ایران": self.last_answer = text
+        if who == "ایران":
+            self.last_answer = text
+            self.play_answer.setEnabled(bool(text.strip()) and self.voice is not None)
         self.update_title_stats()
     def start_voice_input(self):
         if self.voice is None or self._closing: return
@@ -295,10 +321,10 @@ class ChatWindow(QMainWindow):
                                 result.get("reason") == "no_speech" else "ورودی صوتی آماده نشد: " + str(result.get("reason", "")))
             return
         self.input.setPlainText(text)
-        self.send_message()
+        self.send_message(voice_input=True)
 
     def _speak_answer(self, text):
-        if self.voice is None or self._closing or not self.voice_read.isChecked(): return
+        if self.voice is None or self._closing or not str(text).strip(): return
         if "voice_speak" in self._jobs:
             self.voice.cancel()
             self._pending_voice_answer = text
@@ -313,12 +339,13 @@ class ChatWindow(QMainWindow):
         else:
             self.status.setText("پخش صدا انجام نشد: " + str(result.get("reason", "")))
 
-    def send_message(self):
+    def send_message(self, *, voice_input=False):
         if self.busy or self._closing or "autonomy" in self._jobs: return
         text = self.input.toPlainText().strip()
         if not text: return
+        self._reply_audio_requested = bool(voice_input or self.voice_read.isChecked())
         self.input.clear(); self.add("شما", text); self.busy = True; self.send.setEnabled(False); self.status.setText("در حال پردازش...")
-        self._chat_cancelled = False; self.stopbtn.setEnabled(True)
+        self._chat_cancelled = False; self._set_stop_state(True)
         self.thread = QThread(self)
         self.worker = Worker(self.runtime, text)
         self.worker.moveToThread(self.thread)
@@ -347,9 +374,11 @@ class ChatWindow(QMainWindow):
         self.refresh_events(); self.refresh_learning_stats(); self.persist_session()
         if self.autocopy.isChecked(): self.copy_response()
         self.queue_chatgpt_review(text); self.refresh_chatgpt_count()
-        self._speak_answer(text)
+        if self._reply_audio_requested: self._speak_answer(text)
+        self._reply_audio_requested = False
     def on_fail(self, text):
         if self._chat_cancelled or self._closing: return
+        self._reply_audio_requested = False
         self.add("خطا", text); self.status.setText("خطا"); self.persist_session()
         if self.thread is None:
             self.busy = False; self.send.setEnabled(True)
@@ -361,8 +390,9 @@ class ChatWindow(QMainWindow):
         self.thread = None; self.worker = None
         self.busy = False
         self.send.setEnabled(not self._closing)
-        self.stopbtn.setEnabled(bool(self._jobs) and not self._closing)
+        self._set_stop_state(bool(self._jobs) and not self._closing)
         if self._chat_cancelled and not self._closing:
+            self._reply_audio_requested = False
             self.status.setText("عملیات متوقف شد؛ نتیجه نمایش داده نشد")
         if self._closing and not self._jobs: QTimer.singleShot(0, self.close)
     def stop_operation(self):
@@ -375,12 +405,12 @@ class ChatWindow(QMainWindow):
         try: self.runtime.internet_access.disable()
         except OSError: pass  # Permission manager already fails closed.
         self.refresh_internet()
-        self.stopbtn.setEnabled(False)
+        self._set_stop_state(False)
         self.status.setText("توقف درخواست شد؛ در انتظار پایان امن عملیات جاری…")
     def _start_job(self, name, operation, on_result=None):
         if self._closing or name in self._jobs: return False
         self._cancelled_jobs.discard(name)
-        self.stopbtn.setEnabled(True)
+        self._set_stop_state(True)
         if on_result is not None: self._job_callbacks[name] = on_result
         thread = QThread(self); thread.setObjectName(name)
         worker = BackgroundJob(name, operation); worker.moveToThread(thread)
@@ -420,7 +450,7 @@ class ChatWindow(QMainWindow):
         if name == "voice_speak" and self._pending_voice_answer and not self._closing:
             pending, self._pending_voice_answer = self._pending_voice_answer, ""
             self._speak_answer(pending)
-        self.stopbtn.setEnabled((self.busy or bool(self._jobs)) and not self._closing)
+        self._set_stop_state((self.busy or bool(self._jobs)) and not self._closing)
         if self._closing and not self._jobs and not self.busy:
             QTimer.singleShot(0, self.close)
 
@@ -768,16 +798,18 @@ class ChatWindow(QMainWindow):
                 for m in self.messages[self._display_start:]:
                     safe = str(m.get("text", "")).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
                     self.chat.append(f"<b>{m.get('who','')}</b><br>{safe}<br>")
-                for m in reversed(self.messages):
+                for m in reversed(self.messages[self._display_start:]):
                     if m.get("who") == "ایران": self.last_answer = str(m.get("text", "")); break
         except Exception: pass
+        self.play_answer.setEnabled(bool(self.last_answer.strip()) and self.voice is not None)
         self.update_title_stats(); self.refresh_learning_stats(); self.refresh_chatgpt_count()
     def clear_display(self):
         if self.busy:
             self._chat_cancelled = True
-            self.stopbtn.setEnabled(False)
+            self._set_stop_state(False)
         self.chat.clear()
         self.last_answer = ""
+        self.play_answer.setEnabled(False)
         self._display_start = len(self.messages)
         self.update_title_stats()
         self.persist_session()
@@ -1286,6 +1318,7 @@ if __name__ == "__main__":
     QWidget { background:#0b1017; color:#eef2f7; font-family:'Tahoma','Segoe UI','Arial'; font-size:10.5pt; }
     QMainWindow { background:#0b1017; }
     QFrame#header, QFrame#sidebar, QFrame#composer { background:#111923; border:1px solid #223044; border-radius:12px; }
+    QLabel { background:transparent; }
     QLabel#title { font-size:20pt; font-weight:800; color:#ffffff; }
     QLabel#subtitle, QLabel#hint { color:#8fa0b5; }
     QLabel#sectionTitle { font-size:12pt; font-weight:700; color:#dbe7f5; padding:4px 0; }
@@ -1302,10 +1335,13 @@ if __name__ == "__main__":
     QPushButton#primaryButton, QPushButton#sendButton { background:#2563a9; border-color:#2e78c8; color:white; font-weight:700; }
     QPushButton#primaryButton:hover, QPushButton#sendButton:hover { background:#2d72bd; }
     QPushButton#internetButton { min-width:135px; }
+    QMenu { background:#182332; border:1px solid #2a3b52; padding:5px; }
+    QMenu::item { padding:8px 18px; }
+    QMenu::item:selected { background:#29405f; }
     QTabWidget::pane { border:1px solid #223044; border-radius:10px; background:#0d141d; top:-1px; }
     QTabBar::tab { background:#111923; border:1px solid #223044; padding:9px 18px; margin-left:4px; border-top-left-radius:8px; border-top-right-radius:8px; }
     QTabBar::tab:selected { background:#1b2a3d; color:#ffffff; border-bottom-color:#1b2a3d; }
-    QSplitter::handle { background:#0b1017; width:6px; }
+    QScrollArea { border:0; }
     QScrollBar:vertical { background:#0d141d; width:10px; margin:0; }
     QScrollBar::handle:vertical { background:#2b3b50; min-height:30px; border-radius:5px; }
     #learningHeader { font-size:16pt; font-weight:700; padding:4px; }
