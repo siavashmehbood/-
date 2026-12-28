@@ -167,7 +167,7 @@ class ChainReasoner:
             if not obj or not subject or not subject <= query_terms:
                 continue
             relation_overlap = predicate & (query_terms - subject)
-            definition = str(fact.get("predicate", "")).lower() in {"تعریف", "definition"}
+            definition = str(fact.get("predicate", "")).lower() in {"تعریف", "definition", "trusted_claim"}
             if not relation_overlap and not (definition and query_terms == subject):
                 continue
             relevance = len(relation_overlap) / max(1, len(predicate))
