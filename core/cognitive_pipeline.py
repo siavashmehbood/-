@@ -1271,6 +1271,8 @@ class CognitivePipeline:
         # Verification evidence is turn-local. Never let an early-route packet
         # leak into the next full cognitive turn.
         self.last_verification_evidence = None
+        self.last_provenance_claim_notes = []
+        self.last_provenance_proof = None
         self.last_semantic_turn = None
         self.last_cognitive_cycle = None
         self.last_feedback_target = None
@@ -1299,6 +1301,10 @@ class CognitivePipeline:
         foundation_parsed.update(e.analyzer.analyze(text, foundation_parsed))
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
+        from core.answer_provenance import is_source_query, explain
+        if is_source_query(text):
+            return self._persist_answer(text,explain(self.runtime),"META",.99,evidence=[],realize=False,
+                                        reasoning_status="PROVENANCE_EXPLAINED")
         if rename_request is not None:
             return self._apply_project_rename(text, rename_request)
         if selection:
@@ -1378,6 +1384,7 @@ class CognitivePipeline:
                 "status": deduction.status, "proof": list(deduction.proof),
                 "canonical": True, "scope": "current_turn",
             })
+            self.last_provenance_proof = {"lines":list(deduction.proof),"approved_ids":[]}
             return self._persist_answer(
                 text, deduction.answer,
                 "UNKNOWN" if deduction.status in {"UNKNOWN", "CONFLICT"} else "DIRECT_FACT",
@@ -1385,6 +1392,13 @@ class CognitivePipeline:
                 evidence=[], realize=False, reasoning_status="PREMISE_" + deduction.status,
             )
 
+        from core.answer_provenance import approved_topic_answer, prior_comparison_claim
+        topic_answer = approved_topic_answer(self.runtime,text)
+        if topic_answer is not None:
+            answer,evidence=topic_answer
+            return self._persist_answer(text,answer,"DIRECT_FACT" if evidence else "UNKNOWN",
+                                        .95 if evidence else .60,evidence=evidence,realize=False,
+                                        reasoning_status="APPROVED_TOPIC_RECALL")
         learned = self.reasoning_planning.deduce_approved_knowledge(self.runtime, text)
         if learned is not None:
             self._emit("approved_knowledge_deduction", {
@@ -1392,6 +1406,7 @@ class CognitivePipeline:
                 "proposal_ids": list(learned.source_ids), "canonical": True,
                 "scope": "approved_knowledge_and_current_premises",
             })
+            self.last_provenance_proof = {"lines":list(learned.proof),"approved_ids":list(learned.source_ids)}
             return self._persist_answer(
                 text, learned.answer,
                 "UNKNOWN" if learned.status in {"UNKNOWN", "CONFLICT"} else "DIRECT_FACT",
@@ -1399,6 +1414,16 @@ class CognitivePipeline:
                 evidence=[], realize=False, reasoning_status="LEARNED_PREMISE_" + learned.status,
                 proof_sources=tuple("approved_rule:" + pid for pid in learned.source_ids),
             )
+
+        # A nearby user statement about a comparative alternative is only
+        # a report, not a verified world fact or permission to learn it.
+        notes = prior_comparison_claim(self.runtime,text)
+        if notes:
+            self.last_provenance_claim_notes = notes
+            answer = "UNKNOWN: در گفت‌وگو این ادعا را مطرح کردی: " + "؛ ".join("«"+note+"»" for note in notes)
+            answer += ". برای انتخاب قطعی بین گزینه‌ها شاهد مستقل ندارم."
+            return self._persist_answer(text,answer,"UNKNOWN",.60,evidence=[],realize=False,
+                                        reasoning_status="UNVERIFIED_USER_CLAIM")
 
         # Bare evaluative feedback is not a factual correction or question.
         # Recognize it before generic correction and reasoning routes.
