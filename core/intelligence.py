@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from time import perf_counter
+from core.tool_router import is_clock_query
 
 @dataclass
 class Decision:
@@ -15,7 +16,7 @@ class Intelligence:
         t = str(text).strip().lower()
         if not t: return 'empty'
         if t.startswith('/'): return 'command'
-        if any(x in t for x in ('ساعت','زمان','تاریخ')): return 'system_time'
+        if is_clock_query(t): return 'system_time'
         if any(x in t for x in ('فایل','ساختار پروژه','پروژه')): return 'project_inspection'
         if any(x in t for x in ('کامپیوتر','سیستم','رم','cpu','پردازنده')): return 'system_info'
         if any(x in t for x in ('یادت','قبلا','قبلًا','چی گفتم')): return 'memory_recall'

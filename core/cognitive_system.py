@@ -97,6 +97,8 @@ class CognitiveSystem:
         if not clean_text:
             return "چیزی برای پردازش دریافت نکردم."
         if clean_text.startswith("/"):
+            if self.dialogue.state.references.pop("quantity_context", None) is not None:
+                self.dialogue.state.save(self.dialogue.state_path)
             handler = getattr(self.runtime, "_handle_command", None)
             if callable(handler):
                 result = handler(clean_text)
@@ -104,6 +106,16 @@ class CognitiveSystem:
                 self.last_trace = getattr(self.dialogue, "last_trace", None)
                 self.last_output = self.unified_output()
                 return str(result)
+        # Quantity problems are recommendations/calculations, not tool requests.
+        # The same pure parser is used inside the canonical reasoning pipeline.
+        from core.quantity_reasoning import reason as quantity_reason
+        refs = self.dialogue.state.references
+        prior_quantity = refs.get("quantity_context")
+        if quantity_reason(clean_text, prior_quantity) is not None:
+            return self.turn(clean_text)
+        if prior_quantity is not None:
+            refs.pop("quantity_context", None)
+            self.dialogue.state.save(self.dialogue.state_path)
         # A plan-only request must never execute a tool merely because a
         # quoted task name contains a tool verb (e.g. «باز کن»).
         from core.constraint_planning import recognizes
