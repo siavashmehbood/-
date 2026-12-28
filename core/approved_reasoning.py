@@ -51,38 +51,40 @@ def _query(text):
     return premises, parsed_target
 
 
-def _approved_claims(runtime):
-    """Read committed bundle claims, cross-check each against its approved gate."""
+def verified_bundle_claims(runtime, *, categorical_only=False):
+    """Return only double-approved claims with independent exact support.
+
+    Categorical paraphrases must parse to the same proposition. For other
+    text, exact normalized source claims are required; similarity alone is
+    not evidence of factual entailment. Never trust mutable graph labels.
+    """
     bundles = load_critical_json(runtime.trusted_knowledge_path, [])
-    records = {}
+    records = []
     candidates = []
+    def normalized_claim(value):
+        return _normalize(value).rstrip(".؛").strip()
     for bundle in bundles:
         if not isinstance(bundle, dict):
             continue
         pid = bundle.get("gate_proposal_id")
-        # Reduce gate reads to categorical candidates only.
-        categorical = []
-        for agreement in bundle.get("agreements") or []:
-            if not isinstance(agreement, dict):
-                continue
-            claim = _normalize(agreement.get("claim")).rstrip(".").strip()
-            if parse_premise(claim):
-                categorical.append(claim)
-        if pid and categorical:
-            candidates.append((bundle, str(pid), categorical))
-    gate_ids = {pid for _, pid, _ in candidates}
+        claims = [normalized_claim(a.get("claim")) for a in bundle.get("agreements", [])
+                  if isinstance(a,dict)]
+        claims = [c for c in claims if c and (not categorical_only or parse_premise(c))]
+        if pid and claims:
+            candidates.append((bundle,str(pid),claims))
+    gate_ids = {pid for _,pid,_ in candidates}
     approved = runtime.learning_gate.approved_page(limit=len(gate_ids), proposal_ids=gate_ids)
-    decisions = {row["proposal_id"]: row for row in approved["items"]}
+    decisions = {row["proposal_id"]:row for row in approved["items"]}
     reviews = load_critical_json(runtime._chatgpt_review_path(), [])
     reviewed_and_approved = {
         str(row.get("gate_proposal_id") or row.get("proposal_id"))
-        for row in reviews if isinstance(row, dict)
+        for row in reviews if isinstance(row,dict)
         and row.get("review_status") == "reviewed"
         and row.get("chatgpt_decision") == "learn"
         and row.get("human_decision") == "approved"
         and row.get("status") == "approved"
     }
-    for bundle, pid, categorical in candidates:
+    for bundle,pid,claims in candidates:
         row = decisions.get(pid)
         if (pid not in reviewed_and_approved or not row or row.get("status") != "approved"
                 or row.get("kind") != "trusted_knowledge.bootstrap"):
@@ -91,25 +93,31 @@ def _approved_claims(runtime):
         if (payload.get("proposal_id") != bundle.get("proposal_id")
                 or payload.get("status") != "ready_for_review"):
             continue
-        authorized = {_normalize(a.get("claim")).rstrip(".").strip()
-                      for a in payload.get("agreements", []) if isinstance(a, dict)}
-        for claim in categorical:
+        authorized = {normalized_claim(a.get("claim")) for a in payload.get("agreements", [])
+                      if isinstance(a,dict)}
+        for claim in claims:
             if claim not in authorized:
                 continue
-            # Older bootstrap versions could cluster inverse rules just by
-            # word overlap. Require the approved payload's two independent
-            # extracted source claims to agree structurally as well.
             proposition = parse_premise(claim)
-            corroboration = set()
+            domains = set()
             for source in payload.get("sources") or []:
-                if not isinstance(source, dict) or not source.get("extraction_complete"):
+                if not isinstance(source,dict) or not source.get("extraction_complete"):
                     continue
                 domain = source.get("domain")
-                if domain and any(parse_premise(_normalize(value).rstrip(".؛")) == proposition
-                                  for value in (source.get("claims") or [])):
-                    corroboration.add(domain)
-            if len(corroboration) >= 2:
-                records.setdefault(claim, set()).add(str(pid))
+                if domain and any(normalized_claim(v)==claim or (
+                        proposition is not None and parse_premise(normalized_claim(v))==proposition)
+                        for v in source.get("claims") or []):
+                    domains.add(domain)
+            if len(domains)>=2:
+                records.append({"claim":claim,"gate_id":pid,"bundle_id":str(payload["proposal_id"]),
+                                "topic":str(payload.get("topic","")),"domains":sorted(domains)})
+    return records
+
+
+def _approved_claims(runtime):
+    records = {}
+    for row in verified_bundle_claims(runtime,categorical_only=True):
+        records.setdefault(row["claim"],set()).add(row["gate_id"])
     return records
 
 

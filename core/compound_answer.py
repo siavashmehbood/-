@@ -103,6 +103,13 @@ class CompoundResolver:
         return None
 
     def _knowledge(self,text):
+        from core.answer_provenance import approved_topic_answer
+        approved=approved_topic_answer(self.runtime,text)
+        if approved is not None:
+            answer,evidence=approved
+            # Preserve unit markers in the caller: each approved claim is
+            # attached only to its own subquestion.
+            return known(answer.replace("\n"," "),evidence,"approved_topic_recall") if evidence else unknown(answer.removeprefix("UNKNOWN: "))
         q=self._clean(text)
         end=RELATION_SUFFIX.search(q)
         count=re.fullmatch(r'(?P<subject>.+?)\s+چند\s+(?P<unit>[^ ]+)\s+(?:دارد|دارند|است)',q)
@@ -128,7 +135,7 @@ class CompoundResolver:
             return result
         for fact in getattr(self.runtime.knowledge,'facts',[]):
             if not isinstance(fact,dict) or fact.get('superseded') or fact.get('contradicted_by') or not fact.get('object'): continue
-            if str(fact.get('source','')).startswith('explicit_user'): continue
+            if str(fact.get('source','')).startswith('explicit_user') or fact.get('predicate')=='trusted_claim': continue
             if float(fact.get('confidence',0))<.72: continue
             if anchor in forms(fact): matches.append(fact)
         # Existing verified local definitions, not a new per-question answer bank.

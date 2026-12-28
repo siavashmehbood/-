@@ -94,10 +94,17 @@ class CognitiveSystem:
         the canonical cognitive pipeline. This prevents parallel public entry paths.
         """
         clean_text = str(text or "").strip()
+        from core.answer_provenance import KEY, is_source_query
+        # Commands, mission shortcuts and computer actions bypass turn();
+        # invalidate the old answer receipt before any new non-source turn.
+        receipt_cleared = (not is_source_query(clean_text) and
+                           self.dialogue.state.references.pop(KEY,None) is not None)
         if not clean_text:
+            if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
             return "چیزی برای پردازش دریافت نکردم."
         if clean_text.startswith("/"):
-            if self.dialogue.state.references.pop("quantity_context", None) is not None:
+            quantity_cleared = self.dialogue.state.references.pop("quantity_context", None) is not None
+            if receipt_cleared or quantity_cleared:
                 self.dialogue.state.save(self.dialogue.state_path)
             handler = getattr(self.runtime, "_handle_command", None)
             if callable(handler):
@@ -141,6 +148,7 @@ class CognitiveSystem:
         except Exception:
             learning_intent=None
         if learning_intent:
+            if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
             result=self.runtime._handle_learning_mission_intent(learning_intent,clean_text)
             mission=self.runtime.learning_missions.find(learning_intent.get("topic",""))
             if mission:
@@ -153,6 +161,7 @@ class CognitiveSystem:
         if routed is not None:
             tool_name, arguments = routed.choose(clean_text)
             if tool_name and tool_name in {"open_application","screenshot","set_volume","create_folder"}:
+                if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
                 # Phase 2: Phase-1 semantics become a Soar candidate evaluation.
                 # CognitiveSystem still owns the allow/deny decision and Jarvis
                 # remains a subordinate executor.
@@ -252,6 +261,18 @@ class CognitiveSystem:
             trace.verification_reasons=list(dict.fromkeys(list(trace.verification_reasons)+["nonfactual_context_transform"]))
         self.last_answer = answer
         self.last_trace = getattr(self.dialogue, "last_trace", None)
+        from core.answer_provenance import KEY, capture, is_source_query
+        # Persist the provenance of the final delivered answer: no draft,
+        # rejected candidate or full retrieval pool becomes a source receipt.
+        refs = self.dialogue.state.references
+        if (is_source_query(text) and isinstance(refs.get(KEY),dict)
+                and refs[KEY].get("turn")==self.dialogue.state.turns-1):
+            refs[KEY]["turn"] = self.dialogue.state.turns
+        else:
+            refs[KEY] = capture(self.runtime,text,answer,checked,final_evidence,self.last_trace,
+                claim_notes=getattr(self.pipeline,"last_provenance_claim_notes",()),
+                proof=getattr(self.pipeline,"last_provenance_proof",None))
+        self.dialogue.state.save(self.dialogue.state_path)
         if str(answer).startswith("UNKNOWN:"):
             self.runtime.self_directed_learning.observe_gap(text, "unknown_answer")
             if self.last_trace is not None:
@@ -297,7 +318,7 @@ class CognitiveSystem:
         # Premise proofs are independently scoped, not evidence of retrieval
         # mastery simply because their text happens to quote an approved claim.
         reasoning_status = str(getattr(self.last_trace, "reasoning_status", ""))
-        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_"))
+        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_", "PROVENANCE_"))
                 and getattr(self.last_trace, "answer_status", "") not in {"TOOL_ERROR", "TOOL_OBSERVATION", "FEEDBACK"}):
             self.runtime.observe_knowledge_use(text, answer)
         self.last_output = self.unified_output()
