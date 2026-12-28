@@ -1,6 +1,7 @@
 """Deterministic offline reasoning + planning bridge for the canonical IRAN pipeline."""
 from dataclasses import dataclass, field
 from core.reasoning_graph import EvidenceReasoner, Evidence
+from core.premise_reasoning import deduce
 
 
 @dataclass
@@ -32,6 +33,10 @@ class ReasoningPlanningEngine:
 
     def __init__(self):
         self.evidence = EvidenceReasoner()
+
+    @staticmethod
+    def deduce_premises(text, prior_premises=()):
+        return deduce(text, prior_premises)
 
     @staticmethod
     def _intent(parsed):
