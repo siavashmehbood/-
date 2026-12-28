@@ -4,6 +4,8 @@ IRAN یک runtime پژوهشی شناختی با پاسخ‌سازی محلی و
 
 بستهٔ نهایی و ارتقای حافظ داده: [راهنمای پذیرش یک‌نوبتی](docs/FINAL_ACCEPTANCE.md).
 
+قابلیت‌های قابل آزمایش در چت: [استنتاج فرض‌ها](docs/PREMISE_REASONING.md)، [تعمیم قوانین یادگرفته‌شده](docs/APPROVED_REASONING_TRANSFER.md)، [برنامه‌ریزی زمان و پیش‌نیازها](docs/CONSTRAINT_PLANNING.md).
+
 ## اجرا
 
 Python 3.12 استفاده شده است. CLI به کتابخانهٔ استاندارد متکی است؛ برای GUI و تست‌ها:

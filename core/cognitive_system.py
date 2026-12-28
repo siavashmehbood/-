@@ -104,6 +104,11 @@ class CognitiveSystem:
                 self.last_trace = getattr(self.dialogue, "last_trace", None)
                 self.last_output = self.unified_output()
                 return str(result)
+        # A plan-only request must never execute a tool merely because a
+        # quoted task name contains a tool verb (e.g. «باز کن»).
+        from core.constraint_planning import recognizes
+        if recognizes(clean_text):
+            return self.turn(clean_text)
         # Learning requests are still decided at the canonical brain boundary; the
         # mission manager owns curriculum/progress only and cannot approve learning.
         try:
@@ -268,7 +273,7 @@ class CognitiveSystem:
         # Premise proofs are independently scoped, not evidence of retrieval
         # mastery simply because their text happens to quote an approved claim.
         reasoning_status = str(getattr(self.last_trace, "reasoning_status", ""))
-        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_"))
+        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_"))
                 and getattr(self.last_trace, "answer_status", "") not in {"TOOL_ERROR", "TOOL_OBSERVATION", "FEEDBACK"}):
             self.runtime.observe_knowledge_use(text, answer)
         self.last_output = self.unified_output()

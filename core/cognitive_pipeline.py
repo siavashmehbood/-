@@ -1062,6 +1062,28 @@ class CognitivePipeline:
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
 
+        prior_schedule = e.state.references.pop("constraint_schedule", None)
+        scheduled = self.reasoning_planning.schedule_tasks(text, prior_schedule)
+        if scheduled is not None:
+            e.state.references.pop("premise_context", None)
+            # Store only the current task problem to support explicit what-if
+            # replanning, not an assertion that any action has been executed.
+            if scheduled.problem is not None:
+                e.state.references["constraint_schedule"] = scheduled.problem
+            self._emit("constraint_schedule", {
+                "status": scheduled.status, "problem": scheduled.problem,
+                "schedule": list(scheduled.schedule), "makespan": scheduled.makespan,
+                "explored_states": scheduled.explored_states, "canonical": True,
+                "executed": False,
+            })
+            return self._persist_answer(
+                text, scheduled.answer,
+                "UNKNOWN" if scheduled.status in {"CLARIFY", "LIMIT"} else "DIRECT_FACT",
+                .55 if scheduled.status in {"CLARIFY", "LIMIT"} else .95,
+                evidence=[], realize=False, reasoning_status="SCHEDULE_" + scheduled.status,
+                proof_sources=("constraint_schedule_solver",),
+            )
+
         # Explicit hypothetical premises are scoped to this turn and solved
         # inside the existing reasoning/planning engine before general retrieval.
         # Neither a conversation memory hit nor an unrelated seed fact is proof.
