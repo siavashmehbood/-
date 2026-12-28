@@ -209,12 +209,13 @@ class CognitivePipeline:
         project=clean(project)
         if not project:
             return "",[]
+        project, _, alias_evidence = self.runtime.user_model.project_identity(project)
         goal=self.engine.state.topic_goals.get(project,"")
         if not goal:
             versions=self.engine.state.goal_versions(project)
             goal=versions[-1] if versions else ""
         if goal:
-            return goal,[{
+            return goal,alias_evidence + [{
                 "subject":project,"predicate":"goal","object":goal,
                 "source":"conversation_state","resolved":True,
             }]
@@ -227,7 +228,7 @@ class CognitivePipeline:
             ).fetchone()
             if row:
                 goal=clean(row[0])
-                return goal,[{
+                return goal,alias_evidence + [{
                     "subject":entity_id,"predicate":"goal","object":goal,
                     "confidence":row[1],"source":row[2],"resolved":True,
                 }]
@@ -242,7 +243,7 @@ class CognitivePipeline:
                       and clean(f.get("subject","")) in {project,entity_id}),None)
             if row:
                 goal=clean(row.get("object",""))
-                return goal,[{
+                return goal,alias_evidence + [{
                     "subject":row.get("subject",entity_id),"predicate":"goal","object":goal,
                     "source":row.get("source","user_profile"),"resolved":True,
                 }]
@@ -251,6 +252,13 @@ class CognitivePipeline:
         return "",[]
 
     def _current_user_project_name(self):
+        name, evidence = self._raw_user_project_name()
+        if not name:
+            return name, evidence
+        _, display, rename = self.runtime.user_model.project_identity(name)
+        return display, evidence + rename
+
+    def _raw_user_project_name(self):
         """Resolve the user's current project through structured semantic facts.
 
         Phase-1 stores user --works_on--> project:<id> and project:<id> --name-->
@@ -916,18 +924,177 @@ class CognitivePipeline:
             return previous + "\n" + "\n".join(details)
         return "برای توضیح دقیق‌تر، کدام بخش جواب قبلی را می‌خواهی باز کنم؟"
 
+    def _project_rename_request(self, text):
+        """Parse explicit renames only, not a new-project declaration or a question."""
+        raw = clean(text).replace("‌", " ").strip()
+        if raw.endswith(("؟","?")):
+            return None
+        raw = raw.rstrip(".!").strip()
+        # Optional separate retention acknowledgement, not an arbitrary goal update.
+        parts = re.split(r"\s*[،,؛;]\s*", raw)
+        correction = parts[0] == "نه"
+        if correction:
+            parts = parts[1:]
+        if not parts:
+            return None
+        clause = parts[0]
+        if clause.startswith("نه "):
+            correction = True
+            clause = clause[3:].strip()
+        owned = r"پروژه(?:\s+من|\s*ام|م)?"
+        token = r"[آ-یA-Za-z0-9][آ-یA-Za-z0-9_-]{0,39}"
+        form = re.fullmatch(
+            rf"(?:اسم|نام)\s+پروژه\s+(?P<old>{token})\s+(?:را|رو)\s+به\s+(?P<new>{token})\s+(?:تغییر\s+(?:دادم|دادیم)|عوض\s+(?:کردم|کردیم))", clause)
+        if not form:
+            form = re.fullmatch(
+                rf"(?:اسم|نام)\s+{owned}\s+(?:را|رو)\s+به\s+(?P<new>{token})\s+(?:تغییر\s+(?:دادم|دادیم)|عوض\s+(?:کردم|کردیم))", clause)
+        if not form:
+            form = re.fullmatch(rf"(?:اسم|نام)\s+{owned}\s+شد\s+(?P<new>{token})", clause)
+        if not form and correction:
+            form = re.fullmatch(rf"(?:اسم|نام)\s+{owned}\s+(?P<new>{token})\s+(?:است|هست|شده)", clause)
+            if not form:
+                # Explicit colloquial copula; bare name without a copula
+                # is not sufficient. Prefer separated «است» for names ending ه.
+                form = re.fullmatch(rf"(?:اسم|نام)\s+{owned}\s+(?P<new>{token})ه", clause)
+        if not form:
+            return None
+        old = form.groupdict().get("old") or ""
+        if old in {"من","ام","م"}:
+            old = ""  # explicit possessive, not a project literally named من
+        new = form["new"]
+        reserved = {"من","ام","م","ما","جدید","قبلی","فعلی","چی","چه","کدام",
+                    "کدوم","است","هست","شد","شاید","همان","همون","آن","این"}
+        if old in reserved or new in reserved:
+            return ("", "", "نام قدیم و جدید را دقیق مشخص کن.")
+        if len(parts) > 1 and not (len(parts)==2 and re.fullmatch(
+                r"(?:هدفش|هدف (?:همان|همون) پروژه)\s+(?:تغییر نکرده(?: است)?|عوض نشده(?: است)?|همان است|همونه|ثابت مانده(?: است)?)",parts[1])):
+            return ("", "", "تغییر نام و تغییر هدف را در دو گزارهٔ جدا مشخص کن.")
+        return old, new, ""
+
+    def _project_selection_request(self, text):
+        # A plain explicit owned project name is a selection/declaration,
+        # never a request to move another project's goal or aliases.
+        raw = clean(text).replace("‌"," ").strip()
+        if raw.endswith(("؟","?")):
+            return ""
+        match = re.fullmatch(
+            r"(?:اسم|نام)\s+پروژه(?:\s+من|\s*ام|م)\s+"
+            r"([آ-یA-Za-z0-9][آ-یA-Za-z0-9_-]{0,39})\s+(?:است|هست)[.!]*",raw)
+        if not match or match[1] in {"چی","چه","کدام","کدوم","من","شاید","نامعلوم","است","هست"}:
+            return ""
+        return match[1]
+
+    def _apply_project_selection(self, text, name):
+        model = self.runtime.user_model
+        model.record_from_facts([model._fact("owned_name:پروژه",name,.99)])
+        root, display, evidence = model.project_identity(name)
+        actual, owned_evidence = self._current_user_project_name()
+        if actual != display:
+            return self._persist_answer(text,"ثبت نام پروژه تأیید نشد.","UNKNOWN",.60,evidence=[],realize=False)
+        state = self.engine.state
+        for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
+            state.references.pop(key,None)
+        final = self._persist_answer(text,f"نام پروژهٔ فعلی‌ات «{display}» ثبت شد.",
+                                     "META",.99,evidence=owned_evidence,realize=False)
+        state._push_topic(root)
+        state.references["latest"] = root
+        state.save(self.engine.state_path)
+        return final
+
+    def _apply_project_rename(self, text, request):
+        old, new, error = request
+        state = self.engine.state
+        model = self.runtime.user_model
+        if error:
+            return self._persist_answer(text,error,"META",.99,evidence=[],realize=False)
+        old = old or self._explicit_user_project_name()
+        if not old:
+            return self._persist_answer(text,"کدام پروژه را می‌خواهی تغییر نام بدهی؟ نام قبلی را هم بگو.","META",.99,evidence=[],realize=False)
+        root, display, rows = model.project_identity(old)
+        entity = f"project:{self.semantic_intelligence._slug(root)}"
+        # An explicit name must refer to an existing project, not create an
+        # alias for an unknown noun. Existing goal/history or owned identity
+        # or structured semantic project provides the required anchor.
+        owned_names = [r["object"] for r in model.facts(predicate="owned_name:پروژه",limit=1000)]
+        known_names = set(state.topic_goals) | set(owned_names)
+        structured = self.runtime.memory.conn.execute(
+            "SELECT subject,value FROM semantic_facts WHERE subject LIKE 'project:%' "
+            "AND predicate IN ('name','goal')").fetchall()
+        known_ids = {s for s,_ in structured}
+        known_names.update(v for s,v in structured if s == f"project:{self.semantic_intelligence._slug(v)}")
+        if not rows:
+            # Case variants of a Latin project name must retain the existing
+            # exact history key rather than creating a new state dictionary key.
+            matching_goals = [n for n in state.topic_goals if n.casefold() == root.casefold()]
+            matching_names = [n for n in known_names if n.casefold() == root.casefold()]
+            candidates = matching_goals or matching_names
+            if len(candidates) > 1:
+                return self._persist_answer(text,"چند نام ثبت‌شده با این نام هم‌پوشانی دارند؛ پروژه را دقیق مشخص کن.","META",.99,evidence=[],realize=False)
+            if candidates:
+                root = display = candidates[0]
+                entity = f"project:{self.semantic_intelligence._slug(root)}"
+        if root not in known_names and entity not in known_ids and not rows:
+            return self._persist_answer(text,f"پروژهٔ «{old}» را پیش‌تر به‌طور مشخص ثبت نکرده‌ام. نام قبلی را بررسی کن.","META",.99,evidence=[],realize=False)
+        other_root, _, other_rows = model.project_identity(new)
+        new_id = f"project:{self.semantic_intelligence._slug(new)}"
+        if other_root.casefold() != root.casefold() and (
+                other_rows or new_id in known_ids or any(n.casefold()==new.casefold() for n in known_names)
+                or new_id == entity):
+            return self._persist_answer(text,f"«{new}» با نام یک پروژهٔ دیگر تداخل دارد؛ بدون تأیید هویت آنها را یکی نمی‌کنم.","META",.99,evidence=[],realize=False)
+        if display != new:
+            root, display, rows = model.record_project_rename(root, entity, new)
+        if display != new:
+            return self._persist_answer(text,"ثبت تغییر نام تأیید نشد.","UNKNOWN",.6,evidence=[],realize=False)
+        goal, goal_evidence = self._project_goal(root)
+        answer = f"نام پروژهٔ «{old}» به «{display}» تغییر کرد؛ همان پروژه است."
+        answer += f" هدف فعلی: «{goal}»." if goal else " هدفی برای آن ثبت نشده؛ هدف تازه‌ای حدس نمی‌زنم."
+        for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
+            state.references.pop(key,None)
+        final = self._persist_answer(text,answer,"META",.99,evidence=rows+goal_evidence,realize=False,reasoning_status="PROJECT_RENAME")
+        state._push_topic(root)
+        state.references["latest"] = root
+        state.save(self.engine.state_path)
+        return final
+
     def _active_goal_project(self, text=""):
         """Bind goal pronouns/history to a named entity already in conversation."""
         state = self.engine.state
-        projects = sorted(state.topic_goals, key=len, reverse=True)
+        aliases = {name:name for name in state.topic_goals}
+        for row in self.runtime.user_model.project_rename_rows():
+            root = row["predicate"][len(self.runtime.user_model.PROJECT_RENAME_PREFIX):]
+            if root in state.topic_goals:
+                aliases[row["object"]] = root
+        projects = sorted(aliases, key=len, reverse=True)
+        explicit = re.search(r"هدف\s+پروژه\s+([آ-یA-Za-z0-9_-]+)",clean(text))
+        if explicit and explicit[1] not in {"من","ام","م","چی","چیه","چیست","چه"}:
+            root = self.runtime.user_model.project_identity(explicit[1])[0]
+            return root if root in state.topic_goals else ""
+        # A recently selected or explicitly resolved project outranks older
+        # named mentions. In particular a newly selected project with no goal
+        # may not acquire the last unrelated project's goal by history search.
+        direct_roots = {aliases[name] for name in projects if re.search(
+            r"(?<!\w)" + re.escape(name) + r"(?!\w)", clean(text))}
+        if len(direct_roots) == 1:
+            return next(iter(direct_roots))
+        current = clean(state.current_topic)
+        if not text or re.search(r"هدفش|نسخه(?:ٔ|‌)?\s*(?:اول|جدید)\s+هدف",clean(text)):
+            root = self.runtime.user_model.project_identity(current)[0]
+            owned = self.runtime.user_model.project_identity(self._explicit_user_project_name())[0]
+            previous = clean(state.last_user_message).replace("‌"," ")
+            if owned and (re.match(r"^(?:اسم|نام|هدف)\s+پروژه(?:\s+من|\s*ام|م)\s",previous)
+                          or re.match(r"^(?:اسم|نام)\s+پروژه\s+و\s+هدفش",previous)):
+                return owned
+            if current and (root in state.topic_goals or root == owned):
+                return root
         candidates = [clean(text), clean(state.last_user_message)]
         candidates.extend(reversed(list(getattr(state, "recent_user_turns", []) or [])))
         candidates.append(clean(state.current_topic))
         for candidate in candidates:
             matches = [project for project in projects
                        if re.search(r"(?<!\w)" + re.escape(project) + r"(?!\w)", clean(candidate))]
-            if len(matches) == 1:
-                return matches[0]
+            roots = {aliases[match] for match in matches}
+            if len(roots) == 1:
+                return next(iter(roots))
         return ""
 
     def _preflight_conversation_route(self, text):
@@ -942,9 +1109,25 @@ class CognitivePipeline:
             state.remembered_constraints.append("آفلاین"); changed = True
         if "بدون api" in low and "بدون API" not in state.remembered_constraints:
             state.remembered_constraints.append("بدون API"); changed = True
+        def remember_goal(project, goal, action):
+            nonlocal changed, goal_transition
+            project = self.runtime.user_model.project_identity(project)[0]
+            try:
+                self.runtime.user_model.record_from_facts([{
+                    "subject":f"project:{self.semantic_intelligence._slug(project)}",
+                    "predicate":"goal", "object":goal, "confidence":.99,
+                    "source":"explicit_user_correction" if action=="corrected" else "explicit_user_statement",
+                }])
+            except Exception:
+                goal_transition = ("failed", project, goal)
+                return
+            state.set_topic_goal(project, goal)
+            goal_transition = (action, project, goal)
+            changed = True
+
         explicit_goal_correction = re.match(
             r"^هدف\s+(?:پروژه\s+)?(?P<project>[آ-یA-Za-z0-9_-]+)\s+(?:را|رو)\s+"
-            r"(?:اصلاح|تغییر|عوض)(?:\s+(?:می‌کنم|می‌دهم|کردم))?\s*[:،]\s*"
+            r"(?:اصلاح|تغییر|عوض)(?:\s+(?:می‌کنم|می‌دهم|کردم|دادم|دادیم))?\s*[:،]\s*"
             r"(?P<goal>.+?)(?:\s+(?:است|هست))?[.!؟?]*$",
             clean(text),
         )
@@ -968,20 +1151,7 @@ class CognitivePipeline:
                 goal = clean(goal_statement.group("goal")).strip(" ،,:؛")
                 if project in {"من", "ام", "م"}: project = ""
             if project and goal and goal not in {"چی", "چه"}:
-                state.set_topic_goal(project, goal)
-                goal_transition = ("recorded", project, goal)
-                changed = True
-                try:
-                    entity_id=f"project:{self.semantic_intelligence._slug(project)}"
-                    self.runtime.user_model.record_from_facts([{
-                        "subject":entity_id,
-                        "predicate":"goal",
-                        "object":goal,
-                        "confidence":.99,
-                        "source":"explicit_user_statement",
-                    }])
-                except Exception:
-                    pass
+                remember_goal(project, goal, "recorded")
         named_goal_correction = re.match(
             r"^نه[،,\s]+هدف\s+(?P<project>[آ-یA-Za-z0-9_-]+)\s+"
             r"(?P<old>.+?)\s+نبود[،,\s]+(?P<goal>.+?)"
@@ -997,42 +1167,25 @@ class CognitivePipeline:
             project=clean(explicit_goal_correction.group("project")).strip(" ،,:؛")
             goal=clean(explicit_goal_correction.group("goal")).strip(" ،,:؛")
             if project and goal:
-                state.set_topic_goal(project, goal)
-                goal_transition = ("corrected", project, goal)
-                changed = True
-                try:
-                    entity_id=f"project:{self.semantic_intelligence._slug(project)}"
-                    self.runtime.user_model.record_from_facts([{
-                        "subject":entity_id,
-                        "predicate":"goal",
-                        "object":goal,
-                        "confidence":.99,
-                        "source":"explicit_user_correction",
-                    }])
-                except Exception:
-                    pass
+                remember_goal(project, goal, "corrected")
         elif named_goal_correction:
             project = clean(named_goal_correction.group("project")).strip(" ،,:؛")
             goal = clean(named_goal_correction.group("goal")).strip(" ،,:؛")
             if project and goal:
-                state.set_topic_goal(project, goal)
-                goal_transition = ("corrected", project, goal)
-                changed = True
+                remember_goal(project, goal, "corrected")
         elif pronoun_goal_correction:
             goal = clean(pronoun_goal_correction.group(1)).strip(" ،,:؛")
             if goal:
                 project = self._active_goal_project()
                 if project:
-                    state.set_topic_goal(project, goal)
-                    goal_transition = ("corrected", project, goal)
-                    changed = True
+                    remember_goal(project, goal, "corrected")
         restore_project = re.search(
             r"(?:برگردیم|برگرد|بازگردیم|بازگرد)\s+(?:به|سراغ)\s+پروژه\s+([آ-یA-Za-z0-9_-]+)",
             clean(text),
             re.I,
         )
         if restore_project:
-            project = clean(restore_project.group(1))
+            project = self.runtime.user_model.project_identity(clean(restore_project.group(1)))[0]
             state._push_topic(project)
             state.references["latest"] = project
             changed = True
@@ -1135,7 +1288,9 @@ class CognitivePipeline:
         explicit_why_question = bool(re.match(r"^چرا\s+\S+", text))
         def is_contextual_follow_up():
             return is_follow_up(text) and not explicit_why_question
-        goal_transition = None if compound_plan is not None else self._preflight_conversation_route(text)
+        rename_request = self._project_rename_request(text)
+        selection = self._project_selection_request(text) if compound_plan is None else ""
+        goal_transition = None if compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
@@ -1144,6 +1299,10 @@ class CognitivePipeline:
         foundation_parsed.update(e.analyzer.analyze(text, foundation_parsed))
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
+        if rename_request is not None:
+            return self._apply_project_rename(text, rename_request)
+        if selection:
+            return self._apply_project_selection(text, selection)
 
         prior_quantity = e.state.references.pop("quantity_context", None)
         quantity = None if compound_plan is not None else self.reasoning_planning.reason_quantities(text, prior_quantity)
@@ -1318,19 +1477,26 @@ class CognitivePipeline:
 
         if goal_transition:
             action, project, goal = goal_transition
+            if action == "failed":
+                return self._persist_answer(text,"ثبت هدف در حافظه تأیید نشد.","UNKNOWN",.60,evidence=[],realize=False)
             if action == "clarify":
                 return self._persist_answer(text, "اسم پروژه‌ات را اول مشخص کن تا هدف را به پروژهٔ درست نسبت بدهم.", "META", .9, evidence=[])
             verb = "اصلاح شد" if action == "corrected" else "ثبت شد"
+            display = self.runtime.user_model.project_identity(project)[1]
             entity = f"project:{self.semantic_intelligence._slug(project)}"
-            return self._persist_answer(
+            final = self._persist_answer(
                 text,
-                f"{verb}: هدف پروژهٔ «{project}» «{goal}» است.",
+                f"{verb}: هدف پروژهٔ «{display}» «{goal}» است.",
                 "PROJECT_FACT", .99,
                 evidence=[{
                     "subject": entity, "predicate": "goal", "object": goal,
-                    "source": "explicit_user_statement", "resolved": True,
-                }],
+                    "source": "explicit_user_correction" if action=="corrected" else "explicit_user_statement", "resolved": True,
+                }] + self.runtime.user_model.project_identity(project)[2],
             )
+            e.state._push_topic(project)
+            e.state.references["latest"] = project
+            e.state.save(e.state_path)
+            return final
 
         topic_statement = re.match(
             r"^موضوع\s+اصلی\s+ما\s+(.+?)\s+است[.!؟?]*$", text
@@ -1375,7 +1541,7 @@ class CognitivePipeline:
             project = self._active_goal_project(text)
             versions = e.state.goal_versions(project)
             answer = (
-                f"نسخه اول هدف «{project}»: «{versions[0]}»."
+                f"نسخه اول هدف «{self.runtime.user_model.project_identity(project)[1]}»: «{versions[0]}»."
                 if versions
                 else "برای کدام پروژه نسخه هدف را می‌خواهی؟"
             )
@@ -1519,6 +1685,16 @@ class CognitivePipeline:
             return self._persist_answer(
                 text, "\n".join(parts), "MEMORY_RECALL", .99,
                 evidence=recall_evidence)
+        if re.fullmatch(r"(?:اسم|نام)\s+(?:قبلی\s+پروژه(?:\s+من|‌?ام|م)?|پروژه(?:\s+من|‌?ام|م)?\s+قبلی)\s+(?:چی|چیه|چه|چیست)(?:\s+بود)?[؟?]?",text):
+            current = self._explicit_user_project_name()
+            if current:
+                root, display, _ = self.runtime.user_model.project_identity(current)
+                history = [r for r in self.runtime.user_model.project_rename_rows()
+                           if r["predicate"] == self.runtime.user_model.PROJECT_RENAME_PREFIX + root]
+                previous = next((row["object"] for row in history if row["object"] != display), root if root != display else "")
+                if previous:
+                    return self._persist_answer(text,f"نام قبلی پروژه «{previous}» بود؛ نام فعلی «{display}» است.","MEMORY_RECALL",.99,evidence=history[:2],realize=False)
+            return self._persist_answer(text,"نام قبلی تأییدشده‌ای برای پروژه ندارم.","META",.99,evidence=[],realize=False)
         # Explicit project-name recall outranks generic identity binding.
         if "پروژه" in low and "من" in low and any(x in low for x in ("اسم", "نام")) and any(x in low for x in ("چی", "چه")):
             value, project_evidence = self._current_user_project_name()
@@ -1697,7 +1873,7 @@ class CognitivePipeline:
             project = self._active_goal_project()
             goal = e.state.topic_goals.get(project, "")
             answer = (
-                f"بله؛ هدف اصلاح‌شده «{project}» اکنون «{goal}» است."
+                f"بله؛ هدف اصلاح‌شده «{self.runtime.user_model.project_identity(project)[1]}» اکنون «{goal}» است."
                 if goal
                 else "هدف کدام پروژه را می‌گویی؟"
             )
@@ -1752,11 +1928,13 @@ class CognitivePipeline:
                 if goal:
                     return self._persist_answer(
                         text,
-                        f"هدف ثبت‌شده برای «{project}»: «{goal}».",
+                        f"هدف ثبت‌شده برای «{self.runtime.user_model.project_identity(project)[1]}»: «{goal}».",
                         "MEMORY_RECALL",
                         .99,
                         evidence=goal_evidence,
                     )
+                if explicit or owned_goal_query or "هدفش" in low:
+                    return self._persist_answer(text,f"UNKNOWN: هدف ثبت‌شده‌ای برای «{project}» ندارم.","UNKNOWN",.60,evidence=[])
 
         # Goal versions are read-only history queries; the latest accepted goal
         # remains effective while older versions stay available across restart.
@@ -1768,14 +1946,14 @@ class CognitivePipeline:
         asks_latest_goal = "نسخه جدید" in low and ("هدف" in low or "برگرد" in low)
         if asks_first_goal:
             answer = (
-                f"نسخه اول هدف «{goal_project}»: «{goal_versions[0]}»."
+                f"نسخه اول هدف «{self.runtime.user_model.project_identity(goal_project)[1]}»: «{goal_versions[0]}»."
                 if goal_versions
                 else "برای کدام پروژه نسخه هدف را می‌خواهی؟"
             )
             return self._persist_answer(text, answer, "MEMORY_RECALL", .99)
         if asks_latest_goal:
             answer = (
-                f"نسخه جدید هدف «{goal_project}»: «{goal_versions[-1]}»."
+                f"نسخه جدید هدف «{self.runtime.user_model.project_identity(goal_project)[1]}»: «{goal_versions[-1]}»."
                 if goal_versions
                 else "نسخه‌ای برای هدف «دانا» در حافظه ثبت نشده است."
             )
@@ -1813,12 +1991,16 @@ class CognitivePipeline:
                 value = re.sub(r"^پروژه\s+", "", value, flags=re.I).strip(" ،,:؛؟?!")
                 if value.lower() in {"", "من", "ما", "خودم", "فعلی", "جدید", "بود"}:
                     return
+                value = self.runtime.user_model.project_identity(value)[1]
                 if value not in projects:
                     projects.append(value)
 
             try:
-                for fact in self.runtime.user_model.facts(predicate="work_on", limit=100):
-                    remember_project(fact.get("object", ""))
+                for predicate in ("work_on","owned_name:پروژه"):
+                    for fact in self.runtime.user_model.facts(predicate=predicate, limit=100):
+                        remember_project(fact.get("object", ""))
+                for row in self.runtime.user_model.project_rename_rows():
+                    remember_project(row["object"])
             except Exception:
                 pass
             for project in e.state.topic_goals:
@@ -1828,6 +2010,8 @@ class CognitivePipeline:
                     if not isinstance(row, (tuple, list)) or len(row) < 2 or row[0] != "user":
                         continue
                     message = clean(row[1])
+                    if self._project_rename_request(message) is not None:
+                        continue  # alias events already accounted for; no phantom copula/name
                     for match in re.finditer(r"(?:پروژه|project)\s+([آ-یA-Za-z0-9_-]+)", message, re.I):
                         remember_project(match.group(1))
             except Exception:
