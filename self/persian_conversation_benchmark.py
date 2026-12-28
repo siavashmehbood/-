@@ -14,9 +14,9 @@ class PersianConversationBenchmark:
     CATEGORIES=CATEGORIES
     def _root(self):
         src=Path(__file__).resolve().parents[1]; tmp=Path(tempfile.mkdtemp(prefix="iran_pcb_"))
-        shutil.copy(src/"config.json",tmp/"config.json"); shutil.copytree(src/"data",tmp/"data"); (tmp/"logs").mkdir()
-        state=tmp/"data"/"conversation_state.json"; state.unlink(missing_ok=True)
+        shutil.copy(src/"config.json",tmp/"config.json"); (tmp/"data").mkdir(); (tmp/"logs").mkdir()
         cfg=json.loads((tmp/"config.json").read_text(encoding="utf-8-sig")); cfg["memory"]["db"]="data/benchmark.db"; cfg["runtime"]["event_log"]="logs/benchmark.jsonl"; cfg["runtime"]["goals"]="data/goals.json"
+        cfg["language_engine"]["enabled"]=False
         (tmp/"config.json").write_text(json.dumps(cfg,ensure_ascii=False),encoding="utf-8"); return tmp
     def _cases(self):
         cases=[]
@@ -50,4 +50,6 @@ class PersianConversationBenchmark:
                 finally: shutil.rmtree(tmp,ignore_errors=True)
         by_category={c:round(100*sum(1 for d in details if d["category"]==c and d["ok"])/10,2) for c in CATEGORIES}; score=round(100*passed/len(cases),2)
         return {"cases":len(cases),"passed":passed,"score":score,"by_category":by_category,"pass":passed==len(cases),"details":details}
-if __name__=="__main__": print(json.dumps(PersianConversationBenchmark().run(),ensure_ascii=False,indent=2))
+if __name__=="__main__":
+    result=PersianConversationBenchmark().run(); print(json.dumps(result,ensure_ascii=False,indent=2))
+    raise SystemExit(0 if result["pass"] else 1)

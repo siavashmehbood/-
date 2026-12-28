@@ -8,9 +8,9 @@ CATEGORIES=("greetings","casual","persistent_style","no_repeat","factual","expla
 class GeneralConversationBenchmark:
     def _runtime(self):
         src=Path(__file__).resolve().parents[1]; root=Path(tempfile.mkdtemp(prefix="iran_gcb_"))
-        shutil.copy(src/"config.json",root/"config.json"); shutil.copytree(src/"data",root/"data"); (root/"logs").mkdir()
-        (root/"data"/"conversation_state.json").unlink(missing_ok=True)
+        shutil.copy(src/"config.json",root/"config.json"); (root/"data").mkdir(); (root/"logs").mkdir()
         cfg=json.loads((root/"config.json").read_text(encoding="utf-8-sig")); cfg["memory"]["db"]="data/gcb.db"; cfg["runtime"]["event_log"]="logs/gcb.jsonl"; cfg["runtime"]["goals"]="data/goals.json"
+        cfg["language_engine"]["enabled"]=False
         (root/"config.json").write_text(json.dumps(cfg,ensure_ascii=False),encoding="utf-8"); return IranRuntime(root)
     def run(self):
         r=self._runtime(); details=[]

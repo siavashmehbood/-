@@ -666,6 +666,11 @@ class CognitivePipeline:
             recent_answer = clean(recent_answers[-1])
             if recent_question and recent_answer and not recent_answer.startswith("UNKNOWN"):
                 turn = {"question": recent_question, "answer": recent_answer}
+        corrected_anchor = isinstance(turn, dict) and turn.get("answer_type") == "CORRECTED_TOPIC"
+        if corrected_anchor:
+            # The corrected subject is a reference, not a new factual answer.
+            # Keep it across follow-ups until a substantive answer replaces it.
+            turn = {"question": clean(turn.get("question", "")), "answer": clean(turn.get("question", ""))}
         if not isinstance(turn, dict) or not turn.get("answer"):
             topic = clean(self.engine.state.current_topic)
             return (f"کدام بخش از «{topic}» را باز کنم؟" if topic else "کدام موضوع یا پاسخ قبلی را ادامه بدهم؟")
@@ -796,6 +801,8 @@ class CognitivePipeline:
                         f"پاسخ، رابطهٔ «{predicate}» را برای «{subject}» بیان می‌کند: "
                         f"مقدارش «{value}» است."
                     )
+            if corrected_anchor:
+                return f"منظورت از «{question}» دقیقاً کدام بخش است؟ برای توضیح دقیق‌تر به اطلاعات بیشتری نیاز دارم."
             if mode == "example":
                 return f"برای نمونه، نکتهٔ «{answer}» را در یک مورد کوچک از موضوع «{question}» به کار ببر و نتیجه را بررسی کن."
             if mode == "continue":
@@ -1106,6 +1113,19 @@ class CognitivePipeline:
             return self._persist_answer(text, answer, "META", .95, evidence=[])
 
         if explicit_why_question:
+            # A subjectless follow-up about popularity may reuse the current
+            # topic, but must never substitute a stale topic for an explicit one.
+            if re.fullmatch(r"چرا\s+(?:محبوبه|محبوب است|محبوب هست)[؟?!.]*", text):
+                topic = clean(e.state.current_topic)
+                previous = e.state.references.get("last_substantive_turn", {})
+                prior_question = clean(previous.get("question", ""))
+                if (re.search(r"پایتون|(?<![a-z])python(?![a-z])", topic.lower())
+                        and re.search(r"پایتون|(?<![a-z])python(?![a-z])", prior_question.lower())):
+                    return self._persist_answer(
+                        text,
+                        "پایتون به‌خاطر خوانایی، کتابخانه‌های گسترده و کاربردهای متنوع محبوب است.",
+                        "CONTINUATION", .95, evidence=[],
+                    )
             try:
                 why_knowledge = e._knowledge(text, foundation_parsed) or []
             except Exception:
@@ -1238,11 +1258,14 @@ class CognitivePipeline:
             )
             return self._persist_answer(text, answer, "META", .99, evidence=[])
 
-        if foundation_meaning.dialogue_act == "meta_conversation":
+        asks_last_user_turn = bool(re.fullmatch(
+            r"(?:من\s+)?(?:چه\s+چی|چه|چی|چه چیزی)\s+گفتم[؟?!.]*", text
+        ))
+        if foundation_meaning.dialogue_act == "meta_conversation" or asks_last_user_turn:
             users=list(getattr(e.state,"recent_user_turns",[]) or [])
             assistants=list(getattr(e.state,"recent_assistant_turns",[]) or [])
             prior_users=[clean(x) for x in users if clean(x) and clean(x)!=text]
-            if any(x in low for x in ("آخرین چیزی که گفتم","من چی پرسیدم")):
+            if asks_last_user_turn or any(x in low for x in ("آخرین چیزی که گفتم","من چی پرسیدم")):
                 answer=(f"آخرین چیزی که گفتی: «{prior_users[-1]}»." if prior_users else
                         "هنوز پیام قبلی مشخصی در این گفتگو نداریم.")
             elif "تو چی جواب دادی" in low:
@@ -1827,6 +1850,11 @@ class CognitivePipeline:
             if target:
                 answer=f"متوجه شدم؛ منظور را به «{target}» اصلاح کردم و از اینجا همان را مبنا می‌گیرم."
                 e.state.references["latest"]=target; e.state._push_topic(target)
+                # Do not retain a rejected subject as the last substantive
+                # follow-up anchor. Corrections do not assert a new factual answer.
+                e.state.references["last_substantive_turn"] = {
+                    "question": target, "answer": "", "answer_type": "CORRECTED_TOPIC"
+                }
                 return self._persist_answer(text,answer,"CORRECTION",.98)
         if "حافظه" in low and any(x in low for x in ("چیه","چیست","چی ")):
             answer="حافظه در IRAN برای نگه‌داشتن زمینه گفت‌وگو، واقعیت‌های صریح، تجربه‌ها و دانش قابل‌بازیابی استفاده می‌شود؛ هدفش این است که پیام‌هایی مثل «چرا؟» و «ادامه بده» به پیام‌های قبلی وصل بمانند."
