@@ -341,6 +341,53 @@ class UserModel:
         self.record_from_facts([fact])
         return f"باشه، {label} «{parsed['value']}» است.", [{**fact, "resolved": True}], "MEMORY_RECALL"
 
+    # A rename changes the display name, not the identity of the project.
+    # The original project name remains the canonical goal/history key.
+    PROJECT_RENAME_SOURCE = "explicit_user_project_rename"
+    PROJECT_RENAME_PREFIX = "project_rename:"
+
+    def project_rename_rows(self):
+        rows = self.memory.conn.execute(
+            "SELECT subject,predicate,value,confidence,source,updated_at "
+            "FROM semantic_facts WHERE subject LIKE 'project:%' "
+            "AND predicate LIKE 'project_rename:%' AND source=? "
+            "ORDER BY updated_at DESC,id DESC", (self.PROJECT_RENAME_SOURCE,)
+        ).fetchall()
+        return [{"subject":s, "predicate":p, "object":v, "confidence":c,
+                 "source":src, "timestamp":t, "resolved":True}
+                for s,p,v,c,src,t in rows]
+
+    def project_identity(self, name):
+        """Resolve exact former/current names to one durable original key."""
+        name = self._clean(name)
+        roots = {}
+        for row in self.project_rename_rows():
+            root = row["predicate"][len(self.PROJECT_RENAME_PREFIX):]
+            roots.setdefault(root, []).append(row)
+        for root, rows in roots.items():
+            aliases = {root.casefold(), *(str(row["object"]).casefold() for row in rows)}
+            if name.casefold() in aliases:
+                return root, rows[0]["object"], [rows[0]]
+        return name, name, []
+
+    def _project_belief(self, fact):
+        if fact.get("predicate") != "owned_name:پروژه":
+            return fact
+        root, display, evidence = self.project_identity(fact["object"])
+        if not evidence:
+            return fact
+        return {**fact, "object":display, "original_project":root,
+                "source":self.PROJECT_RENAME_SOURCE,
+                "rename_evidence":evidence}
+
+    def record_project_rename(self, root, entity_id, new_name):
+        """Commit one explicit relation; no goal copying or second identity."""
+        fact = {"subject":entity_id, "predicate":self.PROJECT_RENAME_PREFIX + root,
+                "object":new_name, "source":self.PROJECT_RENAME_SOURCE,
+                "confidence":.99}
+        self.record_from_facts([fact])
+        return self.project_identity(root)
+
     def record(self, text):
         facts=self.extract_explicit_facts(text)
         # Explicit statements from the user are authoritative conversation facts.
@@ -528,7 +575,8 @@ class UserModel:
             if not rows:
                 return None
             fact=rows[0]
-        return f"اسم {entity} شما «{fact['object']}» است."
+        value = self.project_identity(fact["object"])[1] if entity == "پروژه" else fact["object"]
+        return f"اسم {entity} شما «{value}» است."
 
     def current_belief(self, predicate, limit=1):
         """Return the current belief while retaining all historical fact rows."""
@@ -541,6 +589,8 @@ class UserModel:
             ),
             reverse=True,
         )
+        if ranked:
+            ranked[0] = self._project_belief(ranked[0])
         return ranked[:int(limit)]
 
     def contradictions(self, predicate=None):
@@ -571,7 +621,7 @@ class UserModel:
                 )
             ):
                 latest[row["predicate"]]=row
-        return list(latest.values())[:int(limit)]
+        return [self._project_belief(row) for row in list(latest.values())[:int(limit)]]
 
     def profile(self, query="", limit=12):
         facts=self.facts(limit=limit)

@@ -74,6 +74,7 @@ class CompoundResolver:
                 project=self._owned_project()
             if not project: return unknown('نام پروژه را دقیق مشخص کن تا هدف پروژه دیگری را نقل نکنم.')
             goal,evidence=self.pipeline._project_goal(project)
+            project=self.model.project_identity(project)[1]
             return known(f'هدف پروژهٔ «{project}»: «{goal}».',evidence,'project_goal') if goal else unknown(f'هدف ثبت‌شده‌ای برای پروژهٔ «{project}» ندارم.')
         recall = re.fullmatch(r"درباره(?:ٔ| ی)?\s+(?:ی )?پروژه\s+(?P<project>[\w-]+)\s+(?:چی|چه(?: چیزی)?)\s+(?:یادت\s+هست|یادته|می\s*دونی|می\s*دانی)",q)
         if recall:
@@ -87,7 +88,7 @@ class CompoundResolver:
             entity=self.model.owned_name_entity_from_query(q) or 'پروژه'
             if not entity or entity=='*': return unknown('نام کدام مورد را می‌خواهی؟')
             rows=self._profile(f'owned_name:{entity}')
-            if not rows and entity=='پروژه':
+            if entity=='پروژه':
                 name,evidence=self.pipeline._current_user_project_name()
                 if name and evidence: return known(f'اسم پروژه شما «{name}» است.',evidence,'current_project',entity)
             return known(f"اسم {entity} شما «{rows[0]['object']}» است.",rows,'owned_name',entity) if rows else unknown(f'نام {entity} شما را هنوز نمی‌دانم.')
@@ -212,12 +213,13 @@ class CompoundResolver:
         results={}
         for i,f in per_unit.items():
             rows=self._profile(f['predicate'])
-            if not rows or rows[0]['object']!=f['object']:
+            expected = self.model.project_identity(f['object'])[1] if f['predicate']=='owned_name:پروژه' else f['object']
+            if not rows or rows[0]['object']!=expected:
                 results[i]=unknown('ثبت این گزاره در حافظه تأیید نشد.');continue
             predicate=f['predicate']
             if predicate=='name': label='اسم شما'
             elif predicate.startswith('owned_name:'): label=f"اسم {predicate.split(':',1)[1]} شما"
             else:
                 _,attribute,entity=predicate.split(':',2);label=f'{attribute} {entity} شما'
-            results[i]=known(f"ثبت شد: {label} «{f['object']}».",rows,'explicit_personal_fact')
+            results[i]=known(f"ثبت شد: {label} «{expected}».",rows,'explicit_personal_fact')
         return results,''
