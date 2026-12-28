@@ -8,15 +8,66 @@ from collections import deque
 from dataclasses import dataclass
 import re
 
-# Deliberately conservative grammar; arbitrary names/categories, not a list of
-# benchmark entities. Single-token terms avoid silently misparsing modifiers.
+# Exact, bounded nominal grammar. A marked plural suffix is inflection,
+# not a synonym: arbitrary lexical endings such as «ان» and «ی» remain
+# untouched. No inferred unstated universals from bare plural sentences.
 TERM = r"[^\W\d_][\w‌-]{0,39}"
-COPULA = r"(?:است|هست|باشد)"
-NEG = r"(?:نیست|نباشد)"
-UNIVERSAL = re.compile(rf"هر\s+({TERM})\s+(?:یک\s+)?({TERM})\s+({COPULA}|{NEG})$")
-EXCLUSION = re.compile(rf"هیچ\s+({TERM})\s+(?:یک\s+)?({TERM})\s+{NEG}$")
-MEMBER = re.compile(rf"({TERM})\s+(?:یک\s+)?({TERM})\s+({COPULA}|{NEG})$")
-RESERVED = {"هر", "هیچ", "آیا", "اگر", "پس", "یک", "است", "نیست", "هست", "باشد", "نباشد", "همه", "بعضی", "برخی"}
+COPULA = re.compile(r"(?:\s+|‌)(است|هست|باشد|اند|هستند|نیست|نباشد|نیستند)$")
+QUANTIFIER = re.compile(r"^(هر|هیچ|همه(?:ٔ|‌ی)?|تمام(?:ی|ٔ)?|کلیه(?:ٔ|‌ی)?)\s+")
+PLURAL = re.compile(r"(?:‌|\s+)(ها(?:ی)?)(?=\s|$)")
+INDEFINITE = re.compile(r"(?:‌|\s+)ای$")
+RESERVED = {"هر", "هیچ", "آیا", "اگر", "پس", "یک", "است", "نیست", "هست",
+            "باشد", "نباشد", "همه", "تمام", "تمامی", "کلیه", "بعضی", "برخی",
+            "اند", "هستند", "نیستند", "و", "یا", "که", "نه", "فقط", "تنها",
+            "شاید", "احتمالا", "احتمالاً", "ممکن", "معمولا", "معمولاً",
+            "بیشتر", "کمتر", "تقریبا", "تقریباً", "گاهی", "اکثر", "چند",
+            "جز", "به", "از", "در", "با", "برای", "را", "مثل", "اما", "ولی",
+            "آن", "این", "آنها", "آن‌ها", "ها", "های", "ای", "بسیاری", "باید", "نباید", "می‌تواند", "می‌توانند", "نمی‌تواند", "حتی", "تقریباً"}
+NEGATIVE = {"نیست", "نباشد", "نیستند"}
+PLURAL_COPULA = {"اند", "هستند", "نیستند"}
+
+
+def _nominal(value, *, category=False, indefinite=False):
+    """Return an exact class/name or None; retain every lexical modifier."""
+    value = value.strip()
+    if indefinite:
+        value = INDEFINITE.sub("", value)
+    if category:
+        value = PLURAL.sub("", value)
+    elif PLURAL.search(value):
+        return None
+    words = value.split()
+    if not 1 <= len(words) <= 4 or any(
+            word in RESERVED or not re.fullmatch(TERM, word) for word in words):
+        return None
+    return " ".join(words)
+
+
+def _pair(body, quantifier):
+    # «یک» is an explicit predicate boundary, including multiword terms.
+    explicit = re.split(r"\s+یک\s+", body)
+    if len(explicit) == 2:
+        return tuple(explicit)
+    if len(explicit) > 2:
+        return None
+    words = body.split()
+    if len(words) == 2:
+        return tuple(words)
+    # Without an explicit separator, a marked subject suffix can delimit a
+    # *single-token* predicate. Refuse multiple possible splits, rather than
+    # flattening e.g. «پرنده مهاجر» into «پرنده».
+    if quantifier:
+        possibilities = []
+        for i in range(1, len(words)):
+            left, right = " ".join(words[:i]), " ".join(words[i:])
+            if len(right.split()) != 1:
+                continue
+            if (re.search(r"(?:‌|\s+)ها$", left)
+                    or (quantifier in ("هر", "هیچ") and INDEFINITE.search(left))):
+                possibilities.append((left, right))
+        if len(possibilities) == 1:
+            return possibilities[0]
+    return None
 
 @dataclass(frozen=True)
 class PremiseResult:
@@ -27,21 +78,43 @@ class PremiseResult:
 
 
 def parse_premise(clause):
-    clause = clause.strip()
-    for kind, pattern in (("rule", UNIVERSAL), ("exclude", EXCLUSION), ("fact", MEMBER)):
-        match = pattern.fullmatch(clause)
-        if not match:
-            continue
-        a, b = match.group(1), match.group(2)
-        if a in RESERVED or b in RESERVED:
-            return None
-        if kind == "exclude":
-            # Persian indefinite suffix is optional in «هیچ ...ای».
-            if a.endswith("‌ای"):
-                a = a[:-3]
-            return "rule", a, b, False
-        return kind, a, b, match.group(3) not in ("نیست", "نباشد")
-    return None
+    clause = re.sub(r"\s+", " ", str(clause).strip().replace("ي", "ی").replace("ك", "ک"))
+    if len(clause) > 400:
+        return None
+    copula = COPULA.search(clause)
+    if not copula:
+        return None
+    ending = copula[1]
+    body = clause[:copula.start()].strip()
+    q = QUANTIFIER.match(body)
+    quantifier = q[1] if q else None
+    if q:
+        body = body[q.end():]
+    positive = ending not in NEGATIVE
+    # «همه X، Y نیستند» can mean not-all rather than none. Require
+    # unambiguous «هیچ» or the established singular «هر ... نیست».
+    if (quantifier == "هیچ" and positive
+            or quantifier not in (None, "هر", "هیچ") and not positive
+            or quantifier in (None, "هر") and ending in PLURAL_COPULA):
+        return None
+    pair = _pair(body, quantifier)
+    if not pair:
+        return None
+    raw_a, raw_b = pair
+    a = _nominal(raw_a, category=bool(q), indefinite=quantifier in ("هر", "هیچ"))
+    b = _nominal(raw_b, category=bool(q))
+    if not a or not b:
+        return None
+    # A marked plural subject is not a single named instance, nor is
+    # «هر X‌ها» a supported distributive singular construction.
+    if quantifier == "هر" and PLURAL.search(raw_a):
+        return None
+    return ("rule" if q else "fact", a, b, positive)
+
+
+def is_explicit_categorical(clause):
+    """Scope trusted extraction to explicit categories or «X یک Y» facts."""
+    return bool(QUANTIFIER.match(str(clause).strip()) or " یک " in str(clause))
 
 
 def _closure(start, positive_rules, negative_rules, negative_start):
