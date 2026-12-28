@@ -452,7 +452,7 @@ class CognitivePipeline:
         sentences = re.split(r"(?<=[.!؟])\s+|[؛\n]+", str(answer))
         return sentences[0].strip() if sentences else answer
 
-    def _persist_answer(self, text, answer, answer_type="DIRECT_FACT", score=.95, evidence=None, realize=True):
+    def _persist_answer(self, text, answer, answer_type="DIRECT_FACT", score=.95, evidence=None, realize=True, reasoning_status="NOT_RUN"):
         if answer_type == "SOCIAL" and realize:
             candidate = self._local_language_reply(text, draft=answer)
             if candidate:
@@ -571,7 +571,7 @@ class CognitivePipeline:
             topic=getattr(e.state, "current_topic", ""),
             memory_count=0,
             knowledge_count=0,
-            reasoning_status="NOT_RUN",
+            reasoning_status=reasoning_status,
             answer_status=answer_type,
             verification_status=checked.status if checked.accepted else "UNKNOWN",
             verification_reasons=list(checked.reasons) + list(checked.contradictions),
@@ -1061,6 +1061,24 @@ class CognitivePipeline:
         foundation_parsed.update(e.analyzer.analyze(text, foundation_parsed))
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
+
+        # Explicit hypothetical premises are scoped to this turn and solved
+        # inside the existing reasoning/planning engine before general retrieval.
+        # Neither a conversation memory hit nor an unrelated seed fact is proof.
+        prior_premises = e.state.references.pop("premise_context", [])
+        deduction = self.reasoning_planning.deduce_premises(text, prior_premises)
+        if deduction is not None:
+            e.state.references["premise_context"] = list(deduction.premises)
+            self._emit("premise_deduction", {
+                "status": deduction.status, "proof": list(deduction.proof),
+                "canonical": True, "scope": "current_turn",
+            })
+            return self._persist_answer(
+                text, deduction.answer,
+                "UNKNOWN" if deduction.status in {"UNKNOWN", "CONFLICT"} else "DIRECT_FACT",
+                .60 if deduction.status in {"UNKNOWN", "CONFLICT"} else .95,
+                evidence=[], realize=False, reasoning_status="PREMISE_" + deduction.status,
+            )
 
         # Bare evaluative feedback is not a factual correction or question.
         # Recognize it before generic correction and reasoning routes.

@@ -57,3 +57,37 @@ def test_episode_persistence(tmp_path):
     data = json.loads(path.read_text(encoding='utf-8'))
     assert len(data) == 1
     assert data[0]['accepted'] is True
+
+
+def test_confidence_cannot_substitute_for_subject_or_predicate(tmp_path):
+    graph = KnowledgeGraph(tmp_path / 'knowledge.json')
+    graph.add_fact('ایران', 'پایتخت', 'تهران', .999, 'test')
+    graph.add_fact('تهران', 'کشور', 'ایران', .999, 'test')
+    graph.add_fact('آزورا', 'پایتخت', 'نورا', .80, 'test')
+    graph.add_fact('آزورا', 'زبان', 'تارا', .99, 'test')
+    reasoner = ChainReasoner(graph, MemoryStub(), tmp_path / 'episodes.json')
+    assert reasoner.reason('پایتخت آزورا چیست؟').answer == '1) نورا است.'
+    assert reasoner.reason('پایتخت آزور چیست؟').status == 'UNKNOWN'
+    assert reasoner.reason('جمعیت آزورا چقدر است؟').status == 'UNKNOWN'
+    assert reasoner.reason('کشور آزورا چیست؟').status == 'UNKNOWN'
+    assert reasoner.reason('پایتخت ایران چیست؟').answer == '1) تهران است.'
+
+
+def test_related_edges_are_not_transitive_proof(tmp_path):
+    graph = KnowledgeGraph(tmp_path / 'knowledge.json')
+    graph.add_fact('آزورا', 'پایتخت', 'نورا', .99, 'test')
+    graph.add_fact('نورا', 'شهردار', 'آوا', .99, 'test')
+    reasoner = ChainReasoner(graph, MemoryStub(), tmp_path / 'episodes.json')
+    result = reasoner.reason('شهردار آزورا چیست؟')
+    assert result.status == 'UNKNOWN'
+    assert any(step['kind'] == 'infer' and step['hop'] == 2 for step in result.steps)
+
+
+def test_unresolved_conflicting_relation_requires_explicit_correction(tmp_path):
+    graph = KnowledgeGraph(tmp_path / 'knowledge.json')
+    graph.add_fact('آزورا', 'پایتخت', 'نورا', .98, 'test1')
+    graph.add_fact('آزورا', 'پایتخت', 'تارا', .99, 'test2')
+    reasoner = ChainReasoner(graph, MemoryStub(), tmp_path / 'episodes.json')
+    assert reasoner.reason('پایتخت آزورا چیست؟').status == 'UNKNOWN'
+    graph.contradict('آزورا', 'پایتخت', 'تارا', .99, 'correction')
+    assert reasoner.reason('پایتخت آزورا چیست؟').answer == '1) تارا است.'

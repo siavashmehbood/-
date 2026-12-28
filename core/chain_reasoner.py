@@ -152,32 +152,46 @@ class ChainReasoner:
         return [x[1] for x in sorted(out, reverse=True)[:limit]]
 
     def _fact_answer(self, query, facts, paths):
+        # Graph traversal exposes related edges for inspection; it does not
+        # establish arbitrary transitive predicates (capital, name, etc.).
+        # Only an explicitly anchored direct proposition can answer here.
+        # Confidence cannot compensate for missing subject/relation evidence.
+        query_terms = self.tokens(query)
         candidates = []
         for fact in facts:
-            obj = str(fact.get("object", "")).strip()
-            if not obj:
+            if fact.get("superseded") or "contradicted_by" in fact:
                 continue
-            conf = float(fact.get("confidence", .5))
-            if "contradicted_by" in fact:
-                conf *= .45
-            candidates.append((conf, fact, 1))
-        for item in paths:
-            fact = item.get("fact", {})
             obj = str(fact.get("object", "")).strip()
-            if obj:
-                candidates.append((float(item.get("inferred_confidence", .3)), fact, int(item.get("hop", 1))))
+            subject = self.tokens(fact.get("subject", ""))
+            predicate = self.tokens(fact.get("predicate", ""))
+            if not obj or not subject or not subject <= query_terms:
+                continue
+            relation_overlap = predicate & (query_terms - subject)
+            definition = str(fact.get("predicate", "")).lower() in {"تعریف", "definition", "trusted_claim"}
+            if not relation_overlap and not (definition and query_terms == subject):
+                continue
+            relevance = len(relation_overlap) / max(1, len(predicate))
+            conf = float(fact.get("confidence", .5))
+            candidates.append((relevance, conf, fact))
         if not candidates:
             return None
-        candidates.sort(key=lambda x: x[0], reverse=True)
-        score, fact, hop = candidates[0]
-        obj = str(fact.get("object", "")).strip()
-        subject = str(fact.get("subject", "")).strip()
-        predicate = str(fact.get("predicate", "")).strip()
-        if hop > 1:
-            answer = f"بر اساس زنجیره دانش محلی، {subject} با رابطه «{predicate}» به «{obj}» می‌رسد."
-        else:
-            answer = f"{obj} است."
-        return answer, score, fact, hop
+        # Distinct live objects for the same requested relation are not proof.
+        top_relevance = max(row[0] for row in candidates)
+        best = [row for row in candidates if row[0] == top_relevance]
+        claims = {(row[2].get("subject"), row[2].get("predicate"), row[2].get("object")) for row in best}
+        if len(claims) > 1:
+            return None
+        _, score, fact = max(best, key=lambda row: row[1])
+        # An unresolved competing observation can have been ranked outside the
+        # retrieval window. Inspect the selected relation's live values.
+        live_values = {str(row.get("object")) for row in getattr(self.knowledge, "facts", facts)
+                       if row.get("subject") == fact.get("subject")
+                       and row.get("predicate") == fact.get("predicate")
+                       and not row.get("superseded")}
+        if len(live_values) > 1:
+            return None
+        obj = str(fact["object"]).strip()
+        return f"{obj} است." if not obj.endswith(("است.", "است", "هست", "هست.")) else obj, score, fact, 1
 
     def reason(self, text, min_confidence=.72):
         units = self.decompose(text)
