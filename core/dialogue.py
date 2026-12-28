@@ -402,6 +402,11 @@ class QuestionAnalyzer:
         )
         if len(pieces)>1:
             units=[x.strip() for x in pieces if x.strip()]
+        from core.compound_turn import analyze_compound
+        compound = analyze_compound(text)
+        if compound is not None and not compound.overflow and not compound.blocked_reason:
+            independent = [bare(unit.text) for unit in compound.units if unit.kind == "question"]
+            if independent: units = independent
         if not units and substantive(t):
             units=[bare(t)]
         qtype="general"

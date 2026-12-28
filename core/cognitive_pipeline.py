@@ -320,6 +320,15 @@ class CognitivePipeline:
             pass
         return "",[]
 
+    def _explicit_user_project_name(self):
+        """Resolve only an owned or structurally named project, not a work topic."""
+        name,evidence=self._current_user_project_name()
+        structured=any(row.get("predicate")=="owned_name:پروژه" or
+                       str(row.get("subject", "")).startswith("project:") or
+                       str(row.get("object", "")).startswith(("project:","پروژه "))
+                       for row in evidence)
+        return name if structured else ""
+
     @staticmethod
     def _response_similarity(left, right):
         left, right = clean(left), clean(right)
@@ -543,7 +552,7 @@ class CognitivePipeline:
             "MEMORY", "MEMORY_RECALL", "REFERENCE", "CONSTRAINT",
             "PROJECT_FACT", "DIRECT_FACT", "UNKNOWN", "FOLLOW_UP", "EXAMPLE",
             "STYLE", "REEXPLAIN", "CONTINUATION", "META", "SOCIAL", "CORRECTION", "FEEDBACK",
-            "TOOL_OBSERVATION", "TOOL_ERROR",
+            "TOOL_OBSERVATION", "TOOL_ERROR", "MULTI_INTENT",
         }
         state_parsed = {
             "intent": "question"
@@ -944,9 +953,20 @@ class CognitivePipeline:
             r"(?P<goal>.+?)\s+(?:است|هست|بود)[.!]*$",
             clean(text),
         )
-        if goal_statement and not explicit_goal_correction:
-            project=clean(goal_statement.group("project")).strip(" ،,:؛")
-            goal = clean(goal_statement.group("goal")).strip(" ،,:؛")
+        owned_goal_statement = re.fullmatch(
+            r"هدف\s+پروژه(?:\s+من|\s*ام|م)\s+(.+?)\s+(?:است|هست|بود)[.!]*",
+            clean(text).replace("‌", " "),
+        )
+        if owned_goal_statement or (goal_statement and not explicit_goal_correction):
+            if owned_goal_statement:
+                project = self._explicit_user_project_name()
+                goal = clean(owned_goal_statement.group(1)).strip(" ،,:؛")
+                if not project:
+                    return ("clarify", "", goal)
+            else:
+                project=clean(goal_statement.group("project")).strip(" ،,:؛")
+                goal = clean(goal_statement.group("goal")).strip(" ،,:؛")
+                if project in {"من", "ام", "م"}: project = ""
             if project and goal and goal not in {"چی", "چه"}:
                 state.set_topic_goal(project, goal)
                 goal_transition = ("recorded", project, goal)
@@ -1030,6 +1050,67 @@ class CognitivePipeline:
             state.save(self.engine.state_path)
         return goal_transition
 
+    def _answer_compound(self, text, plan):
+        from core.compound_answer import CompoundResolver, unknown
+        e = self.engine
+        # A multi-topic turn begins a new scope. Local pronouns may only
+        # resolve within consecutive, actually answered clauses of this turn.
+        for key in ("quantity_context", "constraint_schedule", "premise_context", "active_owned_property_entity"):
+            e.state.references.pop(key, None)
+        if plan.blocked_reason:
+            return self._persist_answer(text, "UNKNOWN: " + plan.blocked_reason, "UNKNOWN", .55, evidence=[], reasoning_status="COMPOUND_DEFERRED")
+        if plan.overflow:
+            return self._persist_answer(text, "UNKNOWN: در یک پیام حداکثر شش پرسش یا گزارهٔ مستقل را بررسی می‌کنم؛ لطفاً آن‌ها را در دو پیام بفرست.", "UNKNOWN", .55, evidence=[], reasoning_status="COMPOUND_LIMIT")
+        resolver = CompoundResolver(self)
+        try:
+            fact_results, fact_error = resolver.prepare_facts(plan.units)
+        except Exception:
+            fact_results, fact_error = {}, "ثبت گزاره‌ها تأیید نشد؛ وضعیت حافظه باید بررسی شود."
+        results, evidence, missing, traces, sources = [], [], [], [], []
+        entity = ""; quantity_context = None
+        digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+        for index, unit in enumerate(plan.units):
+            try:
+                result = (fact_results.get(index) or unknown(fact_error or "ثبت این گزاره تأیید نشد.")) if unit.kind == "fact" else resolver.answer_unit(unit, entity, quantity_context)
+            except Exception:
+                result = unknown("این بخش با خطا روبه‌رو شد؛ پاسخ تأییدشده‌ای ندارم.")
+            if result.status == "SUPPORTED":
+                check = self.semantic_verifier.verify(unit.text, result.answer, constraints=e.state.remembered_constraints,
+                        rejected_answers=e.state.rejected_answers, evidence=result.evidence)
+                if not check.accepted or check.evidence_status != "SUPPORTED":
+                    result = unknown("پاسخ این بخش کنترل شواهد را نگذرانده است.")
+            if result.status == "SUPPORTED":
+                evidence.extend({**row,"unit_index":index+1} for row in result.evidence); sources.append(result.source)
+            elif result.status not in {"ERROR", "SOCIAL"}:
+                missing.append(unit.text)
+            # Explicit errors have a diagnostic answer but never a proven numeric value.
+            traces.append({"unit": unit.text, "status": result.status, "source": result.source})
+            results.append(f"{str(index+1).translate(digits)}) {result.answer}")
+            entity = result.entity if result.status == "SUPPORTED" else ""
+            quantity_context = result.context if result.status == "SUPPORTED" else None
+        supported = sum(row["status"] == "SUPPORTED" for row in traces)
+        complete = supported + sum(row["status"] == "SOCIAL" for row in traces) == len(traces)
+        answer = "\n".join(results)
+        if not supported and not any(row["status"] == "ERROR" for row in traces): answer = "UNKNOWN: " + answer
+        # Record exact per-clause outcomes once, not as fake additional turns.
+        self._emit("compound_question_resolution", {"units": traces, "complete": complete,
+                   "canonical": True, "side_effect_actions_executed": False})
+        if entity and traces[-1]["source"] == "owned_property":
+            e.state.references["active_owned_property_entity"] = entity
+        if quantity_context is not None:
+            e.state.references["quantity_context"] = quantity_context
+        final = self._persist_answer(text, answer, "MULTI_INTENT" if not answer.startswith("UNKNOWN:") else "UNKNOWN",
+                   .96 if complete else .76 if supported else .55, evidence=evidence, realize=False,
+                   reasoning_status="COMPOUND_SOLVED" if complete else "COMPOUND_PARTIAL",
+                   proof_sources=tuple(dict.fromkeys(sources)))
+        if final.startswith("UNKNOWN:"):
+            e.state.references.pop("quantity_context", None)
+            e.state.references.pop("active_owned_property_entity", None)
+            e.state.save(e.state_path)
+        if e.last_trace is not None:
+            e.last_trace.missing_units = missing
+        return final
+
     def run(self, text):
         self.last_language_status = "not_used"
         started = datetime.now()
@@ -1046,13 +1127,15 @@ class CognitivePipeline:
             self.runtime.events.begin_turn()
         except Exception:
             pass
+        from core.compound_turn import analyze_compound
+        compound_plan = analyze_compound(text)
         text = clean(text)
         if not text:
             return "چیزی برای پردازش دریافت نکردم."
         explicit_why_question = bool(re.match(r"^چرا\s+\S+", text))
         def is_contextual_follow_up():
             return is_follow_up(text) and not explicit_why_question
-        goal_transition = self._preflight_conversation_route(text)
+        goal_transition = None if compound_plan is not None else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
@@ -1063,7 +1146,7 @@ class CognitivePipeline:
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
 
         prior_quantity = e.state.references.pop("quantity_context", None)
-        quantity = self.reasoning_planning.reason_quantities(text, prior_quantity)
+        quantity = None if compound_plan is not None else self.reasoning_planning.reason_quantities(text, prior_quantity)
         if quantity is not None:
             e.state.references.pop("premise_context", None)
             e.state.references.pop("constraint_schedule", None)
@@ -1083,6 +1166,9 @@ class CognitivePipeline:
                 e.state.references.pop("quantity_context", None)
                 e.state.save(e.state_path)
             return final_quantity_answer
+
+        if compound_plan is not None:
+            return self._answer_compound(text, compound_plan)
 
         prior_owned_entity = e.state.references.pop("active_owned_property_entity", "")
         property_turn = self.runtime.user_model.parse_owned_property(text, prior_owned_entity)
@@ -1232,6 +1318,8 @@ class CognitivePipeline:
 
         if goal_transition:
             action, project, goal = goal_transition
+            if action == "clarify":
+                return self._persist_answer(text, "اسم پروژه‌ات را اول مشخص کن تا هدف را به پروژهٔ درست نسبت بدهم.", "META", .9, evidence=[])
             verb = "اصلاح شد" if action == "corrected" else "ثبت شد"
             entity = f"project:{self.semantic_intelligence._slug(project)}"
             return self._persist_answer(
@@ -1649,7 +1737,13 @@ class CognitivePipeline:
         )
         if asks_project_goal:
             explicit = re.search(r"پروژه\s+(?P<project>[آ-یA-Za-z0-9_-]+)", clean(text), re.I)
-            project = clean(explicit.group("project")) if explicit else (self._active_goal_project(text) or clean(e.state.current_topic))
+            owned_goal_query = re.match(r"^هدف\s+پروژه(?:\s+من|\s*ام|م)\s+", clean(text).replace("‌", " "))
+            if owned_goal_query:
+                project=self._explicit_user_project_name()
+                if not project:
+                    return self._persist_answer(text, "UNKNOWN: نام پروژه‌ات را هنوز نمی‌دانم؛ هدف پروژهٔ دیگری را نسبت نمی‌دهم.", "UNKNOWN", .6, evidence=[])
+            else:
+                project = clean(explicit.group("project")) if explicit else (self._active_goal_project(text) or clean(e.state.current_topic))
             if project:
                 e.state._push_topic(project)
                 e.state.references["latest"] = project
