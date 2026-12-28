@@ -278,37 +278,41 @@ class CognitiveSystem:
             intent = getattr(trace, "intent", "general") or "general"
             feedback_turn = getattr(trace, "answer_status", "") == "FEEDBACK"
             if feedback_turn:
-                previous = ""
-                for row in reversed(self.runtime.memory.recent(80)):
-                    if isinstance(row, (tuple, list)) and len(row) >= 3 and row[0] == "user":
-                        candidate = str(row[1]).strip()
-                        if candidate and candidate != str(text).strip():
-                            previous = candidate
-                            break
-                goal = previous or str(getattr(trace, "topic", "") or "last_answer")
+                # User sentiment is a correction/preference signal, not independent
+                # verification that the previous answer was factually correct.
+                polarity = SelfCorrectionEngine.classify_feedback(text)
+                if polarity not in {"positive", "negative"}:
+                    return {"action": "feedback_ignored", "reason": "ambiguous_feedback"}
+                previous = str(getattr(self.pipeline, "last_feedback_target", "") or "").strip()
+                if not previous:
+                    return {"action": "feedback_ignored", "reason": "no_previous_turn"}
+                score = .92 if polarity == "positive" else .18
                 effect = loop.evaluate(
-                    goal, "explicit-feedback", str(text),
-                    "پاسخ قبلی باید با بازخورد مثبت کاربر تأیید شود",
-                    {"verified": True, "score": 0.98, "effect_observed": True},
+                    previous, "explicit-feedback", str(text),
+                    "ثبت بازخورد کاربر بدون ادعای تأیید مستقل پاسخ",
+                    {"verified": False, "score": 0.0, "effect_observed": False},
                     strategy="feedback", domain="conversation",
-                    episode_id=str(getattr(trace, "cycle_id", "") or ""), attempt=1)
+                    episode_id=str(getattr(trace, "cycle_id", "") or ""), attempt=1,
+                    allow_credit=False)
                 self.runtime.events.emit("learning_effect_evaluated", {
-                    "goal": goal, "action": "explicit-feedback", "strategy": "feedback",
-                    "effect": effect, "canonical": True,
+                    "goal": previous, "action": "explicit-feedback", "strategy": "feedback",
+                    "effect": effect, "polarity": polarity, "canonical": True,
                 })
                 gate = getattr(self.runtime, "learning_gate", None)
+                proposal = None
                 if gate is not None:
                     proposal = gate.request(
                         "learning.record_experience",
-                        {"goal": goal, "action": "explicit-feedback", "result": str(previous or text)[:4000],
-                         "score": 0.98, "signal_source": "user_correction", "evidence": str(text)[:1000], "intent": str(intent),
-                         "strategy": "feedback", "domain": "conversation"},
-                        f"بازخورد مستقیم کاربر: {goal}")
+                        {"goal": previous, "action": "explicit-feedback", "result": str(text)[:4000],
+                         "score": score, "signal_source": "user_correction", "evidence": str(text)[:1000],
+                         "intent": str(intent), "strategy": "feedback", "domain": "conversation"},
+                        f"بازخورد مستقیم کاربر: {previous}")
                     if proposal is not None:
                         self.runtime.events.emit("learning_candidate_created", {
-                            "proposal_id": proposal.get("proposal_id"), "goal": goal,
+                            "proposal_id": proposal.get("proposal_id"), "goal": previous,
                             "source": "user_correction", "canonical": True})
-                return {"action": "feedback_validation", "effect": effect, "learning_candidate": proposal if gate is not None else None}
+                return {"action": "feedback_validation", "polarity": polarity,
+                        "effect": effect, "learning_candidate": proposal}
             goal = f"{intent}:{getattr(trace, 'topic', '') or 'conversation'}"
             confidence = float(getattr(trace, "confidence", 0.0) or 0.0)
             priority = loop.learning_priority(
