@@ -86,10 +86,12 @@ def test_public_runtime_feedback_remains_pending_and_unverified(tmp_path, feedba
         runtime.internet_access.disable()
         runtime.handle("۲ + ۳")
         before = runtime.effect_learning.state["xp"]
+        previous_topic = runtime.dialogue.state.current_topic
         answer = runtime.handle(feedback)
         assert "بازخورد" in answer, answer
         assert runtime.cognitive_system.last_trace.answer_status == "FEEDBACK"
         assert runtime.cognitive_system.pipeline.last_cognitive_cycle is None
+        assert runtime.dialogue.state.current_topic == previous_topic
         rows = [r for r in runtime.learning_gate.history(1000)
                 if r.get("kind") == "learning.record_experience"
                 and r.get("payload", {}).get("action") == "explicit-feedback"]
@@ -106,3 +108,17 @@ def test_public_runtime_feedback_remains_pending_and_unverified(tmp_path, feedba
         assert len(after) == 1
     finally:
         runtime.close()
+
+
+def test_feedback_acknowledgement_does_not_replace_topic_or_substantive_answer():
+    from core.dialogue import ConversationState
+
+    state = ConversationState()
+    state.update("موضوع اصلی", "پاسخ اصلی", "DIRECT_FACT", {"intent": "question"}, .9)
+    topic = state.current_topic
+    last_answer = dict(state.references["last_non_style_answer"])
+    state.update("اشتباه بود", "متوجه بازخوردت شدم", "FEEDBACK", {"intent": "question"}, .9)
+    assert state.current_topic == topic
+    assert state.references["last_non_style_answer"] == last_answer
+    assert state.corrections == []
+    assert state.last_answer_type == "FEEDBACK"

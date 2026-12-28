@@ -143,7 +143,7 @@ class ConversationState:
             self.last_assistant_answer = clean(answer)
         if answer_type:
             self.last_answer_type = answer_type
-        if answer and answer_type != "STYLE":
+        if answer and answer_type not in {"STYLE", "FEEDBACK"}:
             entry = {
                 "question": text,
                 "answer": clean(answer),
@@ -158,6 +158,14 @@ class ConversationState:
             else self.current_question
         )
         self.active_constraints = list(parsed.get("constraints") or [])[:10]
+
+        if answer_type == "FEEDBACK":
+            # Keep the actual previous subject and substantive answer. Bare
+            # sentiment is not a correction of the subject or a new question.
+            self.conversation_confidence = max(
+                0.0, min(1.0, float(confidence or 0.0))
+            )
+            return
 
         if is_correction(text):
             target = re.sub(
