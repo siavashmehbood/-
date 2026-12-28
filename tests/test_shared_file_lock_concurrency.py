@@ -94,3 +94,58 @@ handle.close()
         cwd=ROOT, capture_output=True, text=True, timeout=20,
     )
     assert result.returncode == 0, (result.stdout, result.stderr)
+
+
+def test_windows_byte_lock_retries_contenders_without_entering_early(tmp_path, monkeypatch):
+    import errno
+    import persistence
+
+    class Contender:
+        LK_NBLCK = 2
+        calls = 0
+
+        def locking(self, fd, mode, count):
+            assert mode == self.LK_NBLCK and count == 1
+            self.calls += 1
+            if self.calls <= 18:
+                raise OSError([errno.EACCES, errno.EDEADLK, errno.EAGAIN][(self.calls - 1) % 3], "busy")
+
+    waits = []
+    monkeypatch.setattr(persistence.time, "sleep", waits.append)
+    path = tmp_path / "byte.lock"
+    path.write_bytes(b"0")
+    module = Contender()
+    with path.open("r+b", buffering=0) as handle:
+        persistence._acquire_windows_byte_lock(handle, module)
+        assert handle.tell() == 0
+    assert module.calls == 19 and len(waits) == 18
+    assert 0 < waits[0] <= waits[1] <= waits[2] <= max(waits) <= .05
+
+
+def test_windows_byte_lock_timeout_and_unrelated_error_propagate(tmp_path, monkeypatch):
+    import errno
+    import persistence
+
+    class Failure:
+        LK_NBLCK = 2
+        def __init__(self, error):
+            self.error = error
+            self.calls = 0
+        def locking(self, fd, mode, count):
+            self.calls += 1
+            raise OSError(self.error, "failure")
+
+    now = [0.]
+    monkeypatch.setattr(persistence.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(persistence.time, "sleep", lambda dt: now.__setitem__(0, now[0] + dt))
+    path = tmp_path / "byte.lock"
+    path.write_bytes(b"0")
+    with path.open("r+b", buffering=0) as handle:
+        busy = Failure(errno.EDEADLK)
+        with pytest.raises(TimeoutError, match="Windows persistence lock"):
+            persistence._acquire_windows_byte_lock(handle, busy, timeout=.1)
+        assert busy.calls > 1 and now[0] == pytest.approx(.1)
+        unrelated = Failure(errno.EBADF)
+        with pytest.raises(OSError) as exc:
+            persistence._acquire_windows_byte_lock(handle, unrelated)
+        assert exc.value.errno == errno.EBADF and unrelated.calls == 1

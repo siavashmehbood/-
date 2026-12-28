@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 from pathlib import Path
@@ -75,6 +76,32 @@ def _initialize_lock_file(path):
     raise TimeoutError('Lock marker was not initialized: ' + str(path))
 
 
+def _acquire_windows_byte_lock(handle, msvcrt, *, timeout=25.0):
+    """Wait for byte zero without the CRT's one-second retry starvation.
+
+    LK_LOCK retries only ten times and can raise EDEADLK with several
+    legitimate competing writers. Use nonblocking attempts with a bounded
+    short backoff; permission/device errors unrelated to locking still fail.
+    No caller enters the transaction unless the OS lock was acquired.
+    """
+    deadline = time.monotonic() + timeout
+    contention = {errno.EACCES, errno.EAGAIN, errno.EDEADLK}
+    delay = .01
+    while True:
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except OSError as exc:
+            if exc.errno not in contention:
+                raise
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Timed out waiting for Windows persistence lock") from exc
+            time.sleep(min(delay, remaining))
+            delay = min(delay * 1.5, .05)
+
+
 @contextmanager
 def file_lock(path):
     path = Path(path).resolve()
@@ -95,7 +122,7 @@ def file_lock(path):
             handle.seek(0)
             if os.name == 'nt':
                 import msvcrt
-                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                _acquire_windows_byte_lock(handle, msvcrt)
             else:
                 import fcntl
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
