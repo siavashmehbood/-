@@ -52,7 +52,7 @@ class ToolRouter:
         word_expression = self._word_arithmetic(t)
         if word_expression:
             return 'calculate', {'expression': word_expression}
-        digits = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+        digits = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫−', '01234567890123456789.-')
         arithmetic = t.translate(digits)
         words = {
             'به توان': '**', 'ضربدر': '*', 'ضرب در': '*', '×': '*',
@@ -61,10 +61,19 @@ class ToolRouter:
         }
         for source, target in words.items():
             arithmetic = arithmetic.replace(source, target)
-        arithmetic = re.sub(r'[^0-9+*/().%\-]+', ' ', arithmetic)
-        candidates = re.findall(r'[-+]?\d+(?:\.\d+)?(?:\s*(?:\*\*|[+*/%\-])\s*[-+]?\d+(?:\.\d+)?)+', arithmetic)
-        if candidates:
-            return 'calculate', {'expression': candidates[0].replace(' ', '')}
+        # Keep the entire contiguous expression, including parentheses and
+        # invalid trailing operators. Never calculate a valid-looking fragment.
+        candidates = []
+        for chunk in re.findall(r'[0-9+*/().%\-\s]+', arithmetic):
+            expression = re.sub(r'\s+', ' ', chunk).strip()
+            if not re.search(r'[0-9)]\s*[+*/%\-]', expression):
+                continue
+            # Preserve invalid spaces between digits so the calculator rejects
+            # "2 3+4" instead of silently interpreting it as "23+4".
+            expression = re.sub(r'(?<![0-9]) | (?![0-9])', '', expression)
+            candidates.append(expression)
+        if len(candidates) == 1:
+            return 'calculate', {'expression': candidates[0]}
         if any(x in t for x in ('مشخصات سیستم','مشخصات کامپیوتر','سیستم من')):
             return 'system_info', {}
         if any(x in t for x in ('ساختار پروژه','فایل های پروژه','فایل‌های پروژه','چه فایل هایی','چه فایل‌هایی')):
