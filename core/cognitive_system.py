@@ -106,6 +106,11 @@ class CognitiveSystem:
                 self.last_trace = getattr(self.dialogue, "last_trace", None)
                 self.last_output = self.unified_output()
                 return str(result)
+        # A compound turn must be decomposed before a single keyword can
+        # trigger a learning mission, a tool, or an identity-only return.
+        from core.compound_turn import analyze_compound
+        if analyze_compound(clean_text) is not None:
+            return self.turn(clean_text)
         # Quantity problems are recommendations/calculations, not tool requests.
         # The same pure parser is used inside the canonical reasoning pipeline.
         from core.quantity_reasoning import reason as quantity_reason

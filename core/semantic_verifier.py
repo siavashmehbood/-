@@ -50,6 +50,32 @@ class SemanticVerifier:
     def _grounding(self, answer, facts, profile_query=False):
         if not facts:
             return "NOT_ENOUGH_INFO", []
+        if any("unit_index" in fact for fact in facts):
+            # A compound answer has independently verified evidence packets.
+            # Negation or an unknown in unit 2 must not refute a supported
+            # fact in unit 1; neither may a value in unit 1 prove unit 2.
+            markers = list(re.finditer(r"(?m)^\s*([0-9۰-۹٠-٩]+)\)\s+", answer))
+            sections = {}
+            for i, marker in enumerate(markers):
+                index = int(marker.group(1))
+                if index in sections:
+                    return "NOT_ENOUGH_INFO", []
+                end = markers[i+1].start() if i+1 < len(markers) else len(answer)
+                sections[index] = answer[marker.end():end]
+            packets = {}
+            for fact in facts:
+                index = fact.get("unit_index")
+                if type(index) is not int or index not in sections:
+                    return "NOT_ENOUGH_INFO", []
+                packets.setdefault(index, []).append({key: value for key, value in fact.items() if key != "unit_index"})
+            statuses, sources = [], []
+            for index, packet in packets.items():
+                status, used = self._grounding(sections[index], packet, profile_query)
+                statuses.append(status); sources.extend(used)
+            for failure in ("CONFLICTING", "REFUTED", "NOT_ENOUGH_INFO"):
+                if failure in statuses:
+                    return failure, list(dict.fromkeys(sources))
+            return "SUPPORTED", list(dict.fromkeys(sources))
         groups = {}
         sources = []
         for fact in facts:
