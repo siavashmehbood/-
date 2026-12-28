@@ -109,6 +109,13 @@ class CognitiveSystem:
         from core.constraint_planning import recognizes
         if recognizes(clean_text):
             return self.turn(clean_text)
+        # A structured personal fact is not an action request, even when
+        # the value includes a tool verb. Preserve the user's actual intent.
+        user_model = getattr(self.runtime, "user_model", None)
+        if user_model is not None:
+            prior_entity = getattr(self.dialogue.state, "references", {}).get("active_owned_property_entity", "")
+            if user_model.parse_owned_property(clean_text, prior_entity) is not None:
+                return self.turn(clean_text)
         # Learning requests are still decided at the canonical brain boundary; the
         # mission manager owns curriculum/progress only and cannot approve learning.
         try:

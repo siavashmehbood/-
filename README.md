@@ -4,7 +4,7 @@ IRAN یک runtime پژوهشی شناختی با پاسخ‌سازی محلی و
 
 بستهٔ نهایی و ارتقای حافظ داده: [راهنمای پذیرش یک‌نوبتی](docs/FINAL_ACCEPTANCE.md).
 
-قابلیت‌های قابل آزمایش در چت: [استنتاج فرض‌ها](docs/PREMISE_REASONING.md)، [تعمیم قوانین یادگرفته‌شده](docs/APPROVED_REASONING_TRANSFER.md)، [برنامه‌ریزی زمان و پیش‌نیازها](docs/CONSTRAINT_PLANNING.md)، [بررسی مستند پروژه با /inspect-project](docs/VERIFIED_AUTONOMOUS_EXECUTION.md).
+قابلیت‌های قابل آزمایش در چت: [استنتاج فرض‌ها](docs/PREMISE_REASONING.md)، [تعمیم قوانین یادگرفته‌شده](docs/APPROVED_REASONING_TRANSFER.md)، [برنامه‌ریزی زمان و پیش‌نیازها](docs/CONSTRAINT_PLANNING.md)، [بررسی مستند پروژه با /inspect-project](docs/VERIFIED_AUTONOMOUS_EXECUTION.md)، [حافظهٔ شخصی و ارجاع زمینه‌ای](docs/PERSONAL_CONTEXT_MEMORY.md).
 
 ## اجرا
 
