@@ -198,6 +198,10 @@ class LearningGate:
     def pending_page(self,limit=50,cursor=None,proposal_ids=None):
         return self._page(limit,cursor,status='pending',proposal_ids=proposal_ids)
 
+    def approved_page(self,limit=50,cursor=None,proposal_ids=None):
+        """Read a snapshot of approved decisions without reloading per candidate."""
+        return self._page(limit,cursor,status='approved',proposal_ids=proposal_ids)
+
     def history_page(self,limit=200,cursor=None):
         return self._page(limit,cursor)
 

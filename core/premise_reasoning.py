@@ -26,7 +26,7 @@ class PremiseResult:
     premises: tuple[str, ...] = ()
 
 
-def _parse(clause):
+def parse_premise(clause):
     clause = clause.strip()
     for kind, pattern in (("rule", UNIVERSAL), ("exclude", EXCLUSION), ("fact", MEMBER)):
         match = pattern.fullmatch(clause)
@@ -97,14 +97,22 @@ def deduce(text, prior_premises=()):
     query = re.fullmatch(r"(?:پس\s+)?آیا\s+(.+)", parts[-1])
     if not query:
         return None
-    target = _parse(query.group(1))
-    parsed = [_parse(p) for p in parts[:-1]]
+    target = parse_premise(query.group(1))
+    parsed = [parse_premise(p) for p in parts[:-1]]
     if target is None or not all(parsed) or not any(p[0] == "rule" for p in parsed):
         return None
 
+    return solve_premises(premises, target)
+
+
+def solve_premises(premises, target):
+    """Shared proof engine; callers provide already scoped premises and target."""
+    parsed = [parse_premise(p) for p in premises]
+    if not target or not all(parsed):
+        return None
     positive_rules, negative_rules = {}, {}
     positive_facts, negative_facts = {}, {}
-    for (kind, a, b, polarity), line in zip(parsed, parts[:-1]):
+    for (kind, a, b, polarity), line in zip(parsed, premises):
         if kind == "rule":
             store = positive_rules if polarity else negative_rules
             store.setdefault(a, []).append((b, line))
