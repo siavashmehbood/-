@@ -1062,6 +1062,28 @@ class CognitivePipeline:
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
 
+        prior_quantity = e.state.references.pop("quantity_context", None)
+        quantity = self.reasoning_planning.reason_quantities(text, prior_quantity)
+        if quantity is not None:
+            e.state.references.pop("premise_context", None)
+            e.state.references.pop("constraint_schedule", None)
+            e.state.references.pop("active_owned_property_entity", None)
+            if quantity.state is not None:
+                e.state.references["quantity_context"] = quantity.state
+            proof = quantity.proof or {}
+            self._emit("quantity_reasoning", {"status": quantity.status, "proof": proof,
+                      "canonical": True, "scope": "conversation_problem", "executed": False})
+            evidence = [{"subject": proof.get("item", "زمان"), "predicate": "quantity_result",
+                         "object": str(proof["result"]), "source": "local_quantity_proof", "resolved": True}] if proof else []
+            final_quantity_answer = self._persist_answer(text, quantity.answer,
+                    "DIRECT_FACT" if proof else "UNKNOWN", .96 if proof else .55,
+                    evidence=evidence, realize=False, reasoning_status="QUANTITY_" + quantity.status,
+                    proof_sources=("quantity_solver",) if proof else ())
+            if final_quantity_answer.startswith("UNKNOWN:"):
+                e.state.references.pop("quantity_context", None)
+                e.state.save(e.state_path)
+            return final_quantity_answer
+
         prior_owned_entity = e.state.references.pop("active_owned_property_entity", "")
         property_turn = self.runtime.user_model.parse_owned_property(text, prior_owned_entity)
         if property_turn is not None:

@@ -1,5 +1,18 @@
 import re
 
+
+def is_clock_query(text):
+    """Clock/calendar observations are not inferred from a duration word."""
+    t = re.sub(r'\s+', ' ', str(text).lower().replace('ي','ی').replace('ك','ک').replace('\u200c',' ')).strip().rstrip('؟?!.')
+    t = re.sub(r'^(?:لطفا|لطفاً)\s+', '', t)
+    # Retain explicit clock/date-form requests (including old literal time/date
+    # queries), not arbitrary sentences which happen to mention hours or time.
+    if re.fullmatch(r'(?:ساعت|زمان|تاریخ)(?: (?:الان|فعلی|سیستم|امروز|امشب|دقیق))?(?: (?:چنده|چند است|چند هست|چند شده|چیست|چیه|را بگو|رو بگو))?',t): return True
+    if re.fullmatch(r'(?:الان|همین الان|امروز) (?:ساعت|زمان|تاریخ)(?: (?:چنده|چند است|چند هست|چیست|چیه|چندمه|را بگو|رو بگو))?',t): return True
+    if re.fullmatch(r'(?:ساعت|تاریخ)\s+[0-9۰-۹٠-٩][0-9۰-۹٠-٩ +\-:/]*(?:\s+(?:چیست|چیه|را بگو|رو بگو))?',t): return True
+    return bool(re.fullmatch(r'(?:امروز چندمه|امروز چه تاریخی است|الان ساعت چند(?:ه| است)?|ساعت چنده الان|الان چندمه)',t))
+
+
 class ToolRouter:
     """Maps natural language to the safest available tool without substring collisions."""
     @staticmethod
@@ -11,20 +24,8 @@ class ToolRouter:
         token = re.sub(r'\s+', ' ', str(token).strip())
         if re.fullmatch(r'[-+]?\d+(?:\.\d+)?', token):
             return float(token) if '.' in token else int(token)
-        units = {'صفر':0,'یک':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'هفت':7,'هشت':8,'نه':9}
-        teens = {'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'شانزده':16,'هفده':17,'هجده':18,'نوزده':19}
-        tens = {'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60,'هفتاد':70,'هشتاد':80,'نود':90}
-        hundreds = {'صد':100,'یکصد':100,'دویست':200,'سیصد':300,'چهارصد':400,'پانصد':500,'ششصد':600,'هفتصد':700,'هشتصد':800,'نهصد':900}
-        total = 0
-        seen = False
-        for part in (p.strip() for p in token.split(' و ')):
-            if part in units: total += units[part]
-            elif part in teens: total += teens[part]
-            elif part in tens: total += tens[part]
-            elif part in hundreds: total += hundreds[part]
-            else: return None
-            seen = True
-        return total if seen else None
+        from core.persian_numbers import parse_word_number
+        return parse_word_number(token)
 
     @classmethod
     def _word_arithmetic(cls, text):
@@ -47,7 +48,7 @@ class ToolRouter:
 
     def choose(self, text):
         t = str(text).lower().strip()
-        if any(self._has_token(t, x) for x in ('ساعت','زمان','تاریخ')):
+        if is_clock_query(t):
             return 'time_now', {}
         word_expression = self._word_arithmetic(t)
         if word_expression:
