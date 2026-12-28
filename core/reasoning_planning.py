@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from core.reasoning_graph import EvidenceReasoner, Evidence
 from core.premise_reasoning import deduce
 from core.approved_reasoning import deduce_approved
+from core.constraint_planning import plan_text
 
 
 @dataclass
@@ -42,6 +43,10 @@ class ReasoningPlanningEngine:
     @staticmethod
     def deduce_approved_knowledge(runtime, text):
         return deduce_approved(runtime, text)
+
+    @staticmethod
+    def schedule_tasks(text, prior=None):
+        return plan_text(text, prior)
 
     @staticmethod
     def _intent(parsed):
