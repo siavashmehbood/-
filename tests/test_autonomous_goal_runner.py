@@ -23,19 +23,23 @@ class AutonomousGoalRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             runtime = self.make_runtime(directory)
             try:
-                goal = runtime.goals.add("multi stage autonomous goal")
+                goal = runtime.goals.add("inspect project structure")
                 reports = runtime.autonomous_supervisor_run(5)
                 progress = [r["long_horizon"]["step"] for r in reports]
                 self.assertEqual(progress, [1, 2, 3, 4, 5])
                 stored = next(x for x in runtime.goals.list() if x["id"] == goal["id"])
                 self.assertEqual(stored["status"], "completed")
+                result = reports[-1]["long_horizon"]["report"]
+                self.assertTrue(result["verified"])
+                self.assertEqual(result["scope"], "read_only_project_inventory")
+                self.assertEqual(sum(result["by_extension"].values()), result["files"])
             finally:
                 runtime.close()
 
     def test_progress_state_is_persistent(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = self.make_runtime(directory)
-            goal = runtime.goals.add("persistent autonomous goal")
+            goal = runtime.goals.add("پایش پروژه")
             first = runtime.autonomous_supervisor_step()
             self.assertEqual(first["long_horizon"]["step"], 1)
             snapshot = runtime.autonomous_supervisor.goal_progress_snapshot()

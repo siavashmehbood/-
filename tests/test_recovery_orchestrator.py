@@ -12,7 +12,7 @@ class RecoveryOrchestratorTests(unittest.TestCase):
             def run(self, action):
                 if action == "project_summary":
                     return None
-                return {"ok": True, "action": action}
+                return ["fixture.py"]
 
         class Planner:
             def replan(self, plan, failed_step, observation):

@@ -10,9 +10,9 @@ from core.initiative_engine import InitiativeEngine as ScoredInitiativeEngine
 from core.autonomy_journal import AutonomyJournal
 from core.autonomous_goal_runner import AutonomousGoalRunner
 from core.self_awareness import SelfAwarenessEngine
+from core.verification import READ_ONLY_ACTIONS, run_verified_read
 
 
-READ_ONLY_ACTIONS = {"project_summary", "project_files", "memory_search"}
 SUPERVISOR_GOAL_ACTION_POLICY = {
     "inspect project changes": "project_files",
     "inspect removed project files": "project_files",
@@ -183,15 +183,15 @@ class AutonomousSupervisor:
             selected = Initiative("maintain situational awareness", "no active initiative", .2, "monitor")
         reasoning = self._reasoning_step(selected, signals)
         action = self._choose_action(selected)
-        result = self.runtime.registry.run(action)
-        verified = result is not None
+        receipt = run_verified_read(self.runtime, action, query=str(getattr(selected, "goal", "")))
+        result, verified = receipt["result"], receipt["verified"]
         selected_data = selected.snapshot() if hasattr(selected, "snapshot") else asdict(selected)
         report = {
             "cycle": self.cycle_count, "signals": [asdict(x) for x in signals],
             "initiatives": self.scored_initiatives.snapshot(candidates),
             "selected": selected_data, "reasoning": reasoning,
             "decision": {"action": action, "permission": "read", "safe": True},
-            "observation": result, "verified": verified,
+            "observation": result, "verified": verified, "verification_reason": receipt["reason"],
             "reflection": reasoning.get("reflection"),
             "time": datetime.now().isoformat(timespec="seconds"),
         }
@@ -211,11 +211,19 @@ class AutonomousSupervisor:
         active = self.runtime.goals.list(status="active")
         if active:
             goal = active[0]
-            plan = self.runtime.orchestrator.planner.build(goal.get("title", ""))
+            title = goal.get("title", "")
+            plan = self.runtime.orchestrator.planner.build_inspection(title) if self.goal_runner.supports(title) else self.runtime.orchestrator.planner.build(title)
             state, _ = self.goal_runner.advance(goal, plan)
+            supported = self.goal_runner.supports(title)
+            report["plan"] = {"goal": title, "status": "completed" if state.get("status") == "completed" else
+                              ("active" if supported else "unavailable"),
+                              "version": plan.version, "strategy": plan.strategy,
+                              "assumptions": list(plan.assumptions),
+                              "steps": [asdict(s) for s in plan.steps] if supported else []}
             report["long_horizon"] = {"goal_id": goal.get("id"), "goal": goal.get("title"),
                                       "status": state.get("status"), "step": state.get("step", 0),
-                                      "total_steps": len(plan.steps), "last": state.get("last")}
+                                      "total_steps": len(plan.steps) if supported else 0, "last": state.get("last"),
+                                      "reason": state.get("reason"), "report": state.get("report")}
             if state.get("status") == "completed":
                 self.runtime.goals.complete(goal.get("id"))
         else:
@@ -247,7 +255,20 @@ class AutonomousSupervisor:
             repeated = any(str(row.get("action")) == str(action) and str(row.get("result"))[:250] == observation_text[:250] for row in prior)
         except Exception:
             repeated = False
-        if verified and novelty >= .35 and expected_effect and not repeated:
+        # Novelty and a textual expected effect alone do not prove that a
+        # read observed the change. The actual inventory must contain added/
+        # changed paths or omit removed ones. Other reads are observations only.
+        observed_change = False
+        if verified and action == "project_files":
+            inventory = {str(x).replace("\\", "/") for x in result}
+            for signal in signals:
+                if signal.kind not in {"files_added", "files_changed", "files_removed"} or not isinstance(signal.value, list):
+                    continue
+                paths = {str(x).replace("\\", "/") for x in signal.value}
+                if paths and (paths.isdisjoint(inventory) if signal.kind == "files_removed" else paths <= inventory):
+                    observed_change = True
+                    break
+        if verified and observed_change and novelty >= .35 and expected_effect and not repeated:
             self.runtime.learning.record(goal=objective, action=str(action), result=observation_text, score=.9,
                                          intent="autonomous", strategy=f"verified-read-only:{action}", domain="local-learning",
                                          objective=objective, expected_effect=expected_effect)
