@@ -135,8 +135,10 @@ def analyze_compound(text):
     first = re.split(r"\s*(?:[.؛;،,]|\s+و\s+)\s*", raw, maxsplit=1)[0]
     first_rule = parse_premise(first)
     if (first_rule and first_rule[0] == "rule") or re.match(r'^(?:اگر|فرض کن|با همین فرض|طبق همین فرض|با دانش تأییدشده|با دانش تاییدشده|هر |هیچ )',norm(raw)):
-        from core.tool_router import ToolRouter
-        if ToolRouter().choose(_outside_quotes(norm(raw)))[0] in {'open_application','screenshot','set_volume','create_folder'}:
+        from core.tool_router import classify_action
+        # A mention in a hypothetical is not an action candidate, but still
+        # warrants explicitly deferring it rather than running a tool.
+        if classify_action(_outside_quotes(norm(raw))).kind != "none":
             return CompoundPlan((),blocked_reason='شرط یا فرض را از درخواست اجرای ابزار جدا کن؛ اقدام اجرا نشد.')
         return None
     from core.price_reasoning import reason_price
