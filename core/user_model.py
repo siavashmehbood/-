@@ -230,8 +230,8 @@ class UserModel:
     }
     PROPERTY_RETRACTED = "نامشخص (پس گرفته شده)"
     # Unseparated م/ام is morphologically ambiguous (e.g. بادام، گندم).
-    # Recognize common possession nouns; arbitrary entities may use «من»
-    # or an explicitly separated suffix, rather than guessing ownership.
+    # Recognize common possession nouns or an exact durable previously
+    # explicit entity. Unknown entities need «من» or a separated suffix.
     ATTACHED_POSSESSIVE_NOUNS = {
         "ماشین", "خودرو", "دوچرخه", "موتور", "گوشی", "تبلت", "تاپ",
         "رایانه", "سیستم", "کامپیوتر", "کیف", "لباس", "کفش", "توپ",
@@ -240,8 +240,20 @@ class UserModel:
         "همکار", "دوست", "دختر", "پسر",
     }
 
-    @classmethod
-    def parse_owned_property(cls, text, active_entity=""):
+    def _has_explicit_owned_entity(self, entity):
+        """Exact durable known noun, not a guessed stem or memory overlap."""
+        if not entity:
+            return False
+        keys=[self.owned_property_key(attr,entity) for attr in set(self.OWNED_PROPERTIES.values())]
+        keys.append("owned_name:"+entity)
+        placeholders=",".join("?" for _ in keys)
+        return self.memory.conn.execute(
+            "SELECT 1 FROM semantic_facts WHERE subject='user' AND "
+            "source IN ('explicit_user_statement','explicit_user_correction') AND "
+            f"predicate IN ({placeholders}) LIMIT 1",keys).fetchone() is not None
+
+    def parse_owned_property(self, text, active_entity=""):
+        cls=type(self)
         raw = str(text or "").replace("ي", "ی").replace("ى", "ی").replace("ك", "ک")
         raw = re.sub(r"[\u064b-\u065f\u0670]", "", raw).replace("\u200c", " ")
         raw = re.sub(r"\s+", " ", raw).strip()
@@ -263,9 +275,25 @@ class UserModel:
         target = cls._owned_entity_key(direct.group("entity")) if direct else str(active_entity or "")
         tail = match.group("tail").strip()
         if direct and direct.group("attached") and target:
-            if target not in cls.ATTACHED_POSSESSIVE_NOUNS and not any(
-                    word in cls.ATTACHED_POSSESSIVE_NOUNS for word in target.split()):
+            literal=target+direct.group("attached")
+            candidates=[]
+            # The written form may admit both م and ام. Resolve only by a
+            # common possession noun or an exact previously established
+            # entity; if two candidates or a literal entity exist, ask.
+            for suffix in ("ام","م"):
+                if not literal.endswith(suffix):
+                    continue
+                base=literal[:-len(suffix)]
+                if not base or (suffix=="ام" and base[-1] not in "اهوی"):
+                    continue
+                if base in cls.ATTACHED_POSSESSIVE_NOUNS or self._has_explicit_owned_entity(base):
+                    candidates.append(base)
+            candidates=list(dict.fromkeys(candidates))
+            if not candidates:
                 return None
+            if len(candidates)!=1 or self._has_explicit_owned_entity(literal):
+                return {"mode":"ambiguous","attribute":attribute,"entity":""}
+            target=candidates[0]
         if not target:
             return {"mode": "ambiguous", "attribute": attribute, "entity": ""}
         if re.fullmatch(r"(?:چی|چیه|چیست|چه|کدام|کدوم)(?:\s+(?:بود|است|هست|بوده))?", tail):

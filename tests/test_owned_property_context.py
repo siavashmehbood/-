@@ -126,3 +126,52 @@ def test_property_value_with_tool_verb_never_dispatches_tool(tmp_path, monkeypat
         assert "باز کن" in answer
     finally:
         r.close()
+
+
+def test_explicit_arbitrary_owned_entity_allows_attached_correction_after_restart(tmp_path):
+    r=make_runtime(tmp_path)
+    try:
+        for noun,color in [("چمدان","سبز"),("گیره پرده","سفید"),("پایه چراغ","آبی")]:
+            r.handle(f"رنگ {noun} من {color} است")
+        r.handle("رنگ دوچرخه من زرد است")
+        assert "قرمز" in r.handle("نه رنگ چمدانم قرمز است")
+        assert "قرمز" in r.handle("رنگ چمدانم چیه؟")
+        assert "صورتی" in r.handle("نه رنگ گیره پرده‌ام صورتی است")
+    finally:r.close()
+    r=IranRuntime(tmp_path)
+    try:
+        a=r.handle("رنگ چمدانم چیه و رنگ دوچرخه‌ام چیه؟")
+        assert "قرمز" in a and "زرد" in a and "سبز" not in a
+        assert "صورتی" in r.handle("رنگ گیره پردهام چیه؟")
+        assert "آبی" in r.handle("رنگ پایه چراغم چیه؟")
+        assert r.user_model.owned_property("رنگ","چمدان")["source"]=="explicit_user_correction"
+    finally:r.close()
+
+
+def test_attached_unknown_and_literal_collision_never_write_ownership(tmp_path):
+    r=make_runtime(tmp_path)
+    try:
+        r.handle("رنگ باد من آبی است")
+        r.handle("رنگ بادام قهوه‌ای است")
+        assert r.user_model.owned_property("رنگ","باد")["object"]=="آبی"
+        assert r.user_model.owned_property("رنگ","بادام") is None
+        r.handle("رنگ گیره من سفید است")
+        r.handle("رنگ گیرهم من سیاه است")
+        a=r.handle("نه رنگ گیرهم قرمز است")
+        assert "کدام" in a
+        assert r.user_model.owned_property("رنگ","گیره")["object"]=="سفید"
+        assert r.user_model.owned_property("رنگ","گیرهم")["object"]=="سیاه"
+        r.handle("رنگ قطعم سبز است")
+        assert r.user_model.owned_property("رنگ","قطع") is None
+    finally:r.close()
+
+
+def test_other_attribute_on_explicit_new_entity_uses_exact_owner(tmp_path):
+    r=make_runtime(tmp_path)
+    try:
+        r.handle("اسم سازه من مهر است")
+        r.handle("جنس سازه‌ام چوب است")
+        assert "چوب" in r.handle("جنس سازهام چیه؟")
+        r.handle("مدل سازه من شهاب است")
+        assert "شهاب" in r.handle("مدل سازه‌ام چیه؟")
+    finally:r.close()
