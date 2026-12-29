@@ -1290,9 +1290,12 @@ class CognitivePipeline:
         explicit_why_question = bool(re.match(r"^چرا\s+\S+", text))
         def is_contextual_follow_up():
             return is_follow_up(text) and not explicit_why_question
+        from core.sequence_tutoring import KEY as TUTOR_KEY, respond as tutor_reply
+        prior_tutor = e.state.references.pop(TUTOR_KEY, None)
+        tutorial = tutor_reply(text, prior_tutor, e.state.turns)
         rename_request = self._project_rename_request(text)
         selection = self._project_selection_request(text) if compound_plan is None else ""
-        goal_transition = None if compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
+        goal_transition = None if tutorial is not None or compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
@@ -1302,6 +1305,20 @@ class CognitivePipeline:
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
         from core.answer_provenance import is_source_query, explain
+        if tutorial is not None:
+            for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
+                e.state.references.pop(key,None)
+            if tutorial.state is not None:
+                e.state.references[TUTOR_KEY] = tutorial.state
+            self._emit("sequence_tutoring", {"status": tutorial.status, "canonical": True})
+            answer = self._persist_answer(text,tutorial.answer,"EXAMPLE",.98,
+                        evidence=list(tutorial.evidence),realize=False,
+                        reasoning_status="TUTOR_"+tutorial.status,
+                        proof_sources=("local_sequence_solver",))
+            if answer.startswith("UNKNOWN:"):
+                e.state.references.pop(TUTOR_KEY,None)
+                e.state.save(e.state_path)
+            return answer
         if is_source_query(text):
             return self._persist_answer(text,explain(self.runtime),"META",.99,evidence=[],realize=False,
                                         reasoning_status="PROVENANCE_EXPLAINED")

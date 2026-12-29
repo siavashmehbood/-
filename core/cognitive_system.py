@@ -95,6 +95,14 @@ class CognitiveSystem:
         """
         clean_text = str(text or "").strip()
         from core.answer_provenance import KEY, is_source_query
+        from core.sequence_tutoring import KEY as TUTOR_KEY, respond as tutor_reply
+        refs = self.dialogue.state.references
+        prior_tutor = refs.get(TUTOR_KEY)
+        tutor = tutor_reply(clean_text, prior_tutor, self.dialogue.state.turns) if not clean_text.startswith("/") else None
+        if tutor is not None:
+            return self.turn(clean_text)
+        if refs.pop(TUTOR_KEY, None) is not None:
+            self.dialogue.state.save(self.dialogue.state_path)
         # Commands, mission shortcuts and computer actions bypass turn();
         # invalidate the old answer receipt before any new non-source turn.
         receipt_cleared = (not is_source_query(clean_text) and
@@ -318,7 +326,7 @@ class CognitiveSystem:
         # Premise proofs are independently scoped, not evidence of retrieval
         # mastery simply because their text happens to quote an approved claim.
         reasoning_status = str(getattr(self.last_trace, "reasoning_status", ""))
-        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_", "PROVENANCE_"))
+        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_", "PROVENANCE_", "TUTOR_"))
                 and getattr(self.last_trace, "answer_status", "") not in {"TOOL_ERROR", "TOOL_OBSERVATION", "FEEDBACK"}):
             self.runtime.observe_knowledge_use(text, answer)
         self.last_output = self.unified_output()
@@ -343,6 +351,8 @@ class CognitiveSystem:
             return {}
         try:
             intent = getattr(trace, "intent", "general") or "general"
+            if str(getattr(trace, "reasoning_status", "")).startswith("TUTOR_"):
+                return {"action": "user_practice_only", "effect_learning_recorded": False}
             if getattr(trace, "answer_status", "") in {"TOOL_ERROR", "TOOL_OBSERVATION"}:
                 return {"action": "tool_receipt_only", "effect_learning_recorded": False}
             feedback_turn = getattr(trace, "answer_status", "") == "FEEDBACK"
