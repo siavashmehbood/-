@@ -1,0 +1,105 @@
+{
+  "commit": "fcc07a7dd2725daa5a4f9a81890749ba6c0011ee",
+  "tracked_working_tree_clean": false,
+  "fixture_desktop_adapter": true,
+  "cases": [
+    {
+      "input": "برای امتحان آمار فقط ۳۰ دقیقه وقت دارم، چطور درس بخونم؟",
+      "answer": "برای «آمار»، این برنامهٔ 30 دقیقه‌ای را از مباحث واقعی امتحانت شروع کن:\n1. 6 دقیقه: مرور نکته‌های دشوار\n2. 7 دقیقه: حل یک مثال\n3. 11 دقیقه: تمرین مستقل\n4. 6 دقیقه: مرور اشتباه‌ها",
+      "status": "PRACTICAL_STUDY",
+      "counts": {
+        "support": 1,
+        "tutor": 0,
+        "compound": 1,
+        "language_parse": 1
+      }
+    },
+    {
+      "input": "دنباله هندسی رو درس بده",
+      "answer": "هندسی یعنی هر جمله از ضرب جملهٔ قبلی در نسبت ثابت ساخته می‌شود: aₙ = a₁ × r^(n−1).\nدنبالهٔ هندسی: 8، 32، 128، 512\nهر بار در 4 ضرب می‌کنیم. از جملهٔ اول تا جملهٔ 4، دقیقاً 3 بار جلو می‌رویم.\n8 × (4)^(4-1) = 512\n\nn شمارهٔ جمله است، نه مقدار آن. چون از جملهٔ اول شروع می‌کنیم، برای رسیدن به جملهٔ n تعداد حرکت‌ها n−1 است. اگر آماده‌ای، یک تمرین حل کنیم.",
+      "status": "TUTOR_LESSON",
+      "counts": {
+        "support": 1,
+        "tutor": 1,
+        "compound": 1,
+        "language_parse": 1
+      }
+    },
+    {
+      "input": "اسم من چیه و ۲+۳ چند میشه؟",
+      "answer": "۱) نام شما هنوز در حافظه ثبت نشده است.\n۲) 2+3 = 5",
+      "status": "COMPOUND_PARTIAL",
+      "counts": {
+        "support": 1,
+        "tutor": 1,
+        "compound": 1,
+        "language_parse": 1
+      }
+    },
+    {
+      "input": "من ۱۲ دفتر دارم، ۵ تا فروختم. چند دفتر دارم؟",
+      "answer": "شما 7 دفتر دارید.\nمحاسبه: 12 − 5 = 7",
+      "status": "QUANTITY_SOLVED",
+      "counts": {
+        "support": 1,
+        "tutor": 1,
+        "compound": 1,
+        "language_parse": 1
+      }
+    },
+    {
+      "input": "رنگ چمدان من آبی است",
+      "answer": "باشه، رنگ چمدان شما «آبی» است.",
+      "status": "NOT_RUN",
+      "counts": {
+        "support": 1,
+        "tutor": 1,
+        "compound": 1,
+        "language_parse": 1
+      }
+    },
+    {
+      "input": "پایتخت فرانسه کجاست؟",
+      "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+      "status": "VERIFIED_CANDIDATE",
+      "counts": {
+        "support": 1,
+        "tutor": 1,
+        "compound": 1,
+        "language_parse": 1
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "interrupt": "/help",
+      "start": "باشه، رنگ چمدان شما «آبی» است.",
+      "response": "unknown_command",
+      "active_after": null,
+      "followup": "منظورت کدام وسیله یا مورد است؟",
+      "explicit_recall": "رنگ چمدان شما «آبی» است.",
+      "mock_action_calls": 0,
+      "pass": true
+    },
+    {
+      "interrupt": "open notepad",
+      "start": "باشه، رنگ چمدان شما «آبی» است.",
+      "response": "انجام شد.",
+      "active_after": null,
+      "followup": "منظورت کدام وسیله یا مورد است؟",
+      "explicit_recall": "رنگ چمدان شما «آبی» است.",
+      "mock_action_calls": 1,
+      "pass": true
+    },
+    {
+      "interrupt": "خودت زبان روسی را یاد بگیر",
+      "start": "باشه، رنگ چمدان شما «آبی» است.",
+      "response": "مأموریت «خودت زبان روسی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: خودت زبان روسی in the context of خودت زبان روسی.\nدرس این بخش: A subject-neutral curriculum unit for خودت زبان روسی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: خودت زبان روسی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: خودت زبان روسی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "active_after": null,
+      "followup": "منظورت کدام وسیله یا مورد است؟",
+      "explicit_recall": "رنگ چمدان شما «آبی» است.",
+      "mock_action_calls": 0,
+      "pass": true
+    }
+  ]
+}

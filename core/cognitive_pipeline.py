@@ -1264,7 +1264,7 @@ class CognitivePipeline:
             e.last_trace.missing_units = missing
         return final
 
-    def run(self, text):
+    def run(self, text, *, preflight=None):
         self.last_language_status = "not_used"
         started = datetime.now()
         e = self.engine
@@ -1282,19 +1282,19 @@ class CognitivePipeline:
             self.runtime.events.begin_turn()
         except Exception:
             pass
-        from core.compound_turn import analyze_compound
-        compound_plan = analyze_compound(text)
-        text = clean(text)
-        if not text:
+        if not clean(text):
             return "چیزی برای پردازش دریافت نکردم."
+        from core.turn_preflight import prepare_turn, STUDY_KEY, TUTOR_KEY
+        if preflight is None or not preflight.matches(text, e.state):
+            preflight = prepare_turn(self, text)
+        compound_plan = preflight.compound
+        text = preflight.text
         explicit_why_question = bool(re.match(r"^چرا\s+\S+", text))
         def is_contextual_follow_up():
             return is_follow_up(text) and not explicit_why_question
-        from core.sequence_tutoring import KEY as TUTOR_KEY, respond as tutor_reply
-        prior_tutor = e.state.references.pop(TUTOR_KEY, None)
-        tutorial = tutor_reply(text, prior_tutor, e.state.turns)
-        from core.practical_support import KEY as STUDY_KEY, respond as support_reply
-        support = support_reply(text, e.state.references.pop(STUDY_KEY, None))
+        e.state.references.pop(TUTOR_KEY, None)
+        e.state.references.pop(STUDY_KEY, None)
+        tutorial, support = preflight.tutorial, preflight.support
         rename_request = self._project_rename_request(text)
         selection = self._project_selection_request(text) if compound_plan is None else ""
         goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
@@ -1302,8 +1302,7 @@ class CognitivePipeline:
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
         # the sole decision owner and all answer/tool/learning decisions stay below.
-        foundation_parsed = e._parse(text)
-        foundation_parsed.update(e.analyzer.analyze(text, foundation_parsed))
+        foundation_parsed = e._parse(text, compound_plan=compound_plan)
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
         from core.answer_provenance import is_source_query, explain
@@ -1333,6 +1332,8 @@ class CognitivePipeline:
                 e.state.references.pop(TUTOR_KEY,None)
                 e.state.save(e.state_path)
             return answer
+        if preflight.quantity is None and compound_plan is None:
+            e.state.references.pop("quantity_context", None)
         if is_source_query(text):
             return self._persist_answer(text,explain(self.runtime),"META",.99,evidence=[],realize=False,
                                         reasoning_status="PROVENANCE_EXPLAINED")
@@ -1341,8 +1342,8 @@ class CognitivePipeline:
         if selection:
             return self._apply_project_selection(text, selection)
 
-        prior_quantity = e.state.references.pop("quantity_context", None)
-        quantity = None if compound_plan is not None else self.reasoning_planning.reason_quantities(text, prior_quantity)
+        e.state.references.pop("quantity_context", None)
+        quantity = preflight.quantity
         if quantity is not None:
             e.state.references.pop("premise_context", None)
             e.state.references.pop("constraint_schedule", None)
@@ -1366,8 +1367,8 @@ class CognitivePipeline:
         if compound_plan is not None:
             return self._answer_compound(text, compound_plan)
 
-        prior_owned_entity = e.state.references.pop("active_owned_property_entity", "")
-        property_turn = self.runtime.user_model.parse_owned_property(text, prior_owned_entity)
+        e.state.references.pop("active_owned_property_entity", None)
+        property_turn = dict(preflight.owned_property) if preflight.owned_property is not None else None
         if property_turn is not None:
             entity = property_turn.get("entity")
             if entity:
@@ -2347,9 +2348,8 @@ class CognitivePipeline:
             return self._persist_answer(text, answer, "MEMORY", .99)
         # Establish multi-turn conversational goals before generic retrieval.
         try:
-            preview=e._parse(text); preview_meaning=e.understanding.analyze(text,e.state,preview)
-            if preview_meaning.dialogue_act=="learning_request":
-                e.state.active_goal=preview_meaning.normalized_text
+            if foundation_meaning.dialogue_act=="learning_request":
+                e.state.active_goal=foundation_meaning.normalized_text
                 e.state.save(e.state_path)
         except Exception: pass
 
@@ -2434,8 +2434,7 @@ class CognitivePipeline:
 
         # Compound Persian questions are realized before generic synthesis so the verified
         # answer and the persisted answer are identical (legacy v41c/v41d mutated them later).
-        parsed_preview = e._parse(text)
-        units = parsed_preview.get("question_units") or []
+        units = foundation_parsed.get("question_units") or []
         if len(units) > 1 and "پایتون" in low:
             lines = []
             for index, unit in enumerate(units[:6], 1):

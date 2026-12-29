@@ -95,31 +95,18 @@ class CognitiveSystem:
         """
         clean_text = str(text or "").strip()
         from core.answer_provenance import KEY, is_source_query
-        from core.sequence_tutoring import KEY as TUTOR_KEY, respond as tutor_reply
-        refs = self.dialogue.state.references
-        from core.practical_support import KEY as STUDY_KEY, respond as support_reply
-        support = support_reply(clean_text, refs.get(STUDY_KEY)) if not clean_text.startswith("/") else None
-        if support is not None:
-            return self.turn(clean_text)
-        if refs.pop(STUDY_KEY, None) is not None:
-            self.dialogue.state.save(self.dialogue.state_path)
-        prior_tutor = refs.get(TUTOR_KEY)
-        tutor = tutor_reply(clean_text, prior_tutor, self.dialogue.state.turns) if not clean_text.startswith("/") else None
-        if tutor is not None:
-            return self.turn(clean_text)
-        if refs.pop(TUTOR_KEY, None) is not None:
-            self.dialogue.state.save(self.dialogue.state_path)
-        # Commands, mission shortcuts and computer actions bypass turn();
-        # invalidate the old answer receipt before any new non-source turn.
-        receipt_cleared = (not is_source_query(clean_text) and
-                           self.dialogue.state.references.pop(KEY,None) is not None)
+        from core.turn_preflight import prepare_turn, expire_scopes
+        state = self.dialogue.state
+        refs = state.references
+        # Receipt and old task scope are not authority on an unrelated turn.
+        receipt_cleared = (not is_source_query(clean_text) and refs.pop(KEY,None) is not None)
         if not clean_text:
-            if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
+            if expire_scopes(state) or receipt_cleared:
+                state.save(self.dialogue.state_path)
             return "چیزی برای پردازش دریافت نکردم."
         if clean_text.startswith("/"):
-            quantity_cleared = self.dialogue.state.references.pop("quantity_context", None) is not None
-            if receipt_cleared or quantity_cleared:
-                self.dialogue.state.save(self.dialogue.state_path)
+            if expire_scopes(state) or receipt_cleared:
+                state.save(self.dialogue.state_path)
             handler = getattr(self.runtime, "_handle_command", None)
             if callable(handler):
                 result = handler(clean_text)
@@ -127,33 +114,9 @@ class CognitiveSystem:
                 self.last_trace = getattr(self.dialogue, "last_trace", None)
                 self.last_output = self.unified_output()
                 return str(result)
-        # A compound turn must be decomposed before a single keyword can
-        # trigger a learning mission, a tool, or an identity-only return.
-        from core.compound_turn import analyze_compound
-        if analyze_compound(clean_text) is not None:
-            return self.turn(clean_text)
-        # Quantity problems are recommendations/calculations, not tool requests.
-        # The same pure parser is used inside the canonical reasoning pipeline.
-        from core.quantity_reasoning import reason as quantity_reason
-        refs = self.dialogue.state.references
-        prior_quantity = refs.get("quantity_context")
-        if quantity_reason(clean_text, prior_quantity) is not None:
-            return self.turn(clean_text)
-        if prior_quantity is not None:
-            refs.pop("quantity_context", None)
-            self.dialogue.state.save(self.dialogue.state_path)
-        # A plan-only request must never execute a tool merely because a
-        # quoted task name contains a tool verb (e.g. «باز کن»).
-        from core.constraint_planning import recognizes
-        if recognizes(clean_text):
-            return self.turn(clean_text)
-        # A structured personal fact is not an action request, even when
-        # the value includes a tool verb. Preserve the user's actual intent.
-        user_model = getattr(self.runtime, "user_model", None)
-        if user_model is not None:
-            prior_entity = getattr(self.dialogue.state, "references", {}).get("active_owned_property_entity", "")
-            if user_model.parse_owned_property(clean_text, prior_entity) is not None:
-                return self.turn(clean_text)
+        preflight = prepare_turn(self.pipeline, clean_text)
+        if preflight.routes_to_conversation:
+            return self.turn(clean_text, preflight=preflight)
         # Learning requests are still decided at the canonical brain boundary; the
         # mission manager owns curriculum/progress only and cannot approve learning.
         try:
@@ -162,7 +125,8 @@ class CognitiveSystem:
         except Exception:
             learning_intent=None
         if learning_intent:
-            if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
+            if expire_scopes(state) or receipt_cleared:
+                state.save(self.dialogue.state_path)
             result=self.runtime._handle_learning_mission_intent(learning_intent,clean_text)
             mission=self.runtime.learning_missions.find(learning_intent.get("topic",""))
             if mission:
@@ -179,8 +143,9 @@ class CognitiveSystem:
                 # request must authorize the exact tool and arguments.
                 from core.tool_router import classify_action
                 if classify_action(clean_text).candidate() != (tool_name, arguments):
-                    return self.turn(clean_text)
-                if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
+                    return self.turn(clean_text, preflight=preflight)
+                if expire_scopes(state) or receipt_cleared:
+                    state.save(self.dialogue.state_path)
                 # Phase 2: Phase-1 semantics become a Soar candidate evaluation.
                 # CognitiveSystem still owns the allow/deny decision and Jarvis
                 # remains a subordinate executor.
@@ -216,7 +181,7 @@ class CognitiveSystem:
                                     "cognitive_cycle":cycle.to_dict(),
                                     "answer": self.last_answer}
                 return self.last_answer
-        return self.turn(clean_text)
+        return self.turn(clean_text, preflight=preflight)
 
     def decide_computer_action(self, goal, observation, previous_actions=None, previous_verification=None, remaining_steps=1):
         """Canonical next-action decision boundary for interactive computer tasks."""
@@ -242,13 +207,13 @@ class CognitiveSystem:
         return {"status":"act","tool":tool,"arguments":args,"expected":expected,
                 "verification":verification,"confidence":.8,"remaining_steps":int(remaining_steps)}
 
-    def turn(self, text: str) -> str:
+    def turn(self, text: str, *, preflight=None) -> str:
         """Canonical natural-language turn: perceive -> reason -> act -> verify -> learn."""
         try:
             self.runtime.world.record_observation("user_input", str(text), .85, source="canonical_turn")
         except Exception:
             pass
-        answer = self.pipeline.run(text)
+        answer = self.pipeline.run(text, preflight=preflight)
         # All legacy short routes must pass the same actual consistency check.
         # This is a narrow check, not proof that a factual claim is true.
         final_evidence = getattr(self.pipeline, "last_verification_evidence", None)

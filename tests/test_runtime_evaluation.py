@@ -47,7 +47,7 @@ def test_final_consistency_check_cannot_erase_prior_failure(tmp_path, monkeypatc
     from core.cognitive_pipeline import TurnTrace
     shutil.copy(Path(__file__).parents[1]/'config.json',tmp_path)
     r=IranRuntime(tmp_path)
-    def candidate(text):
+    def candidate(text, *, preflight=None):
         r.dialogue.last_trace=TurnTrace(user_text=text,verification_status=prior,
             verification_reasons=['missing_required_evidence'],confidence=.4)
         return 'پایتخت ایران تهران است.'
