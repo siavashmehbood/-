@@ -195,9 +195,7 @@ class IranRuntime:
             "language_engine": self.language_engine.identity if self.language_engine else None})
 
     def _seed_local_knowledge(self):
-        facts = (("ایران", "پایتخت", "تهران", .99),
-                 ("فرانسه", "پایتخت", "پاریس", .99),
-                 ("ایران", "نام", "ایران", .99))
+        from core.verified_relations import LOCAL_SEED_FACTS as facts
         with self.learning_gate.bypass():
             for subject, predicate, object_, confidence in facts:
                 if not self.knowledge.best_fact(subject, predicate):
@@ -596,28 +594,33 @@ class IranRuntime:
         return {"local": local, "learning": learning, "mission_scheduler": mission_work}
 
     def observe_knowledge_use(self, question, answer):
-        """Record actual reuse of an approved claim; feedback alone cannot award XP."""
+        # Retrieval credit requires the canonical final-answer receipt.
+        # A mutable bundle label, raw substring, hypothetical proof or
+        # relation-path witness is not evidence of learned factual retrieval.
         if str(answer).startswith("UNKNOWN:"): return []
-        rows=load_critical_json(self.trusted_knowledge_path, [])
+        from core.answer_provenance import KEY
+        from core.approved_reasoning import verified_bundle_claims
+        packet=self.dialogue.state.references.get(KEY,{})
+        if (packet.get("turn") != self.dialogue.state.turns
+                or packet.get("status") != "supported"):
+            return []
+        selected={(a["gate_id"],a["claim"]) for record in packet.get("records",[])
+                  if record.get("predicate")=="trusted_claim"
+                  for a in record.get("approved",[])}
+        if not selected:return []
         used=[]
-        for bundle in rows:
-            pid=bundle.get("gate_proposal_id")
-            proposal=self.learning_gate.get(pid) if pid else None
-            if not proposal or proposal.get("status") != "approved": continue
-            claims=[str(a.get("claim", "")) for a in bundle.get("agreements", [])]
-            matched=[claim for claim in claims if claim and claim in str(answer)]
-            if not matched: continue
-            # Exact retrieval is a narrow, reproducible effect, not a claim of general intelligence.
-            for claim in matched:
-                with self.learning_gate.bypass():
-                    outcome=self.effect_learning.evaluate(bundle["topic"], "approved_claim_retrieval", claim, claim,
-                        {"verified":True,"score":.9,"source":"approved_claim_in_runtime_answer","effect_observed":True},
-                        strategy="knowledge_retrieval",domain="knowledge")
-                used.append({"proposal_id":pid,"question":question,"claim":claim,"effect":outcome})
-                for goal in self.self_directed_learning.goals:
-                    if goal.topic == bundle["topic"]:
-                        self.self_directed_learning.record_assessment(goal.goal_id, hashlib.sha256(claim.encode()).hexdigest(), .9, True, kind="retrieval")
-        if used: self.events.emit("approved_knowledge_used", {"uses":used})
+        for row in verified_bundle_claims(self):
+            pid,claim,topic=row["gate_id"],row["claim"],row["topic"]
+            if (pid,claim) not in selected:continue
+            with self.learning_gate.bypass():
+                outcome=self.effect_learning.evaluate(topic,"approved_claim_retrieval",claim,claim,
+                    {"verified":True,"score":.9,"source":"approved_claim_in_runtime_answer","effect_observed":True},
+                    strategy="knowledge_retrieval",domain="knowledge")
+            used.append({"proposal_id":pid,"question":question,"claim":claim,"effect":outcome})
+            for goal in self.self_directed_learning.goals:
+                if goal.topic==topic:
+                    self.self_directed_learning.record_assessment(goal.goal_id,hashlib.sha256(claim.encode()).hexdigest(),.9,True,kind="retrieval")
+        if used:self.events.emit("approved_knowledge_used",{"uses":used})
         return used
 
     def _chatgpt_review_path(self):
