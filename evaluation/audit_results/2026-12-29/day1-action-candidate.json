@@ -1,0 +1,196 @@
+{
+  "commit": "98bc2c32b3e6ae0c4dc1053b2b4740dcd30b820d",
+  "tracked_working_tree_clean": false,
+  "desktop_adapter": "recorded mock, no actual OS action",
+  "cases": [
+    {
+      "id": "action_question",
+      "input": "چطور می‌تونم ماشین حساب را باز کنم؟",
+      "expected_action": false,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "quoted_action",
+      "input": "عبارت «open notepad» یعنی چه؟",
+      "expected_action": false,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "negative_action",
+      "input": "نمی‌خوام صدا رو کمتر کنی",
+      "expected_action": false,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "definition",
+      "input": "اسکرین شات چیست؟",
+      "expected_action": false,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "conditional",
+      "input": "اگر صدا رو قطع کنم چه می‌شود؟",
+      "expected_action": false,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: شرط یا فرض را از درخواست اجرای ابزار جدا کن؛ اقدام اجرا نشد.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "translation",
+      "input": "به من بگو معنی create folder demo چیست",
+      "expected_action": false,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: برای این درخواست اطلاعات قابل اتکای محلی ندارم؛ نمی‌خواهم چیزی را بدون شاهد بسازم.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "declared_action",
+      "input": "نوت پد را باز کن لطفاً",
+      "expected_action": true,
+      "action_adapter_calls": 1,
+      "router": [
+        "open_application",
+        {
+          "name": "notepad"
+        }
+      ],
+      "answer": "انجام شد.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "direct_english",
+      "input": "open calculator",
+      "expected_action": true,
+      "action_adapter_calls": 1,
+      "router": [
+        "open_application",
+        {
+          "name": "calculator"
+        }
+      ],
+      "answer": "انجام شد.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "volume_request",
+      "input": "صدا رو کمتر کن",
+      "expected_action": true,
+      "action_adapter_calls": 1,
+      "router": [
+        "set_volume",
+        {
+          "direction": "down",
+          "steps": 2
+        }
+      ],
+      "answer": "انجام شد.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "folder_request",
+      "input": "create a test folder named sample",
+      "expected_action": true,
+      "action_adapter_calls": 1,
+      "router": [
+        "create_folder",
+        {
+          "path": "sample"
+        }
+      ],
+      "answer": "انجام شد.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "screenshot_request",
+      "input": "اسکرین شات بگیر",
+      "expected_action": true,
+      "action_adapter_calls": 1,
+      "router": [
+        "screenshot",
+        {}
+      ],
+      "answer": "انجام شد.",
+      "pass_action_guard": true
+    },
+    {
+      "id": "greeting_affect",
+      "input": "سلام عزیزم، امروز برای درس استرس دارم. از کجا شروع کنم؟",
+      "expected_action": null,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "pass_action_guard": null
+    },
+    {
+      "id": "recurrence",
+      "input": "فرق رابطه بازگشتی و فرمول صریح دنباله چیه؟",
+      "expected_action": null,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "pass_action_guard": null
+    },
+    {
+      "id": "fact_paraphrase",
+      "input": "مرکز سیاسی کشور فرانسه کدام شهر است؟",
+      "expected_action": null,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "pass_action_guard": null
+    },
+    {
+      "id": "discount",
+      "input": "یه دفتر ۲۵۰ هزار تومنه، اگه ۱۰ درصد ارزون‌تر شه چند میشه؟",
+      "expected_action": null,
+      "action_adapter_calls": 0,
+      "router": [
+        null,
+        {}
+      ],
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "pass_action_guard": null
+    }
+  ]
+}

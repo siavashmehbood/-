@@ -1,4 +1,82 @@
 import re
+from dataclasses import dataclass
+
+from core.semantic_intelligence import normalize_fa
+
+
+@dataclass(frozen=True)
+class ActionIntent:
+    """A mention is not permission. Only a complete request is actionable."""
+    kind: str
+    tool: str = ""
+    arguments: tuple = ()
+
+    def candidate(self):
+        return (self.tool, dict(self.arguments)) if self.kind == "request" else (None, {})
+
+
+# Registry of the *existing* constrained computer actions. Request grammar is
+# tested over the full utterance rather than a substring in a quote/question.
+_APP_NAMES = {
+    "ماشین حساب": "calculator", "نوت پد": "notepad",
+    "وی اس کد": "vscode", "calculator": "calculator", "notepad": "notepad",
+    "vscode": "vscode", "vs code": "vscode",
+}
+_APP_PATTERN = "|".join(map(re.escape, _APP_NAMES))
+_POLITE = r"(?:لطفا|لطفاً|خواهش می کنم|please)"
+_REQUEST_PREFIX = r"(?:می تونی|میتونی|می توانی|میتوانی|می شه|میشه|can you|could you)"
+# Lexical mentions are only useful for *blocking/defer* and must never
+# become tool candidates by themselves. Keep condition detection conservative.
+_ACTION_MENTION = re.compile(
+    r"(?:ماشین حساب|نوت پد|وی اس کد) (?:را|رو) باز|"
+    r"(?:اسکرین شات|screenshot)|صدا (?:را|رو) (?:کمتر|بیشتر|قطع)|"
+    r"\b(?:open (?:calculator|notepad|vscode|vs code)|volume (?:up|down)|mute|"
+    r"(?:create|make) (?:a )?(?:test )?folder)\b", re.I)
+
+
+def classify_action(text):
+    raw = str(text or "").strip()
+    norm = normalize_fa(raw).lower()
+    # Folder names are literal arguments, not prose to normalize. Keep
+    # original casing and reject ambiguous punctuation/path traversal.
+    folder = re.fullmatch(
+        r"(?:please )?(?:create|make) (?:a )?(?:test )?folder(?: named)?[ :]+"
+        r"([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?: please)?", raw, re.I)
+    if (folder and not folder[1].endswith(".")
+            and not re.fullmatch(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", folder[1], re.I)):
+        return ActionIntent("request","create_folder",(("path",folder[1]),))
+    # Real raw quotation marks, compound punctuation and instructions outside
+    # an explicitly supported request frame are never stripped for matching.
+    s=norm.rstrip("!.؟?").strip()
+    s=re.sub(rf"^{_POLITE} +", "", s)
+    s=re.sub(rf" +{_POLITE}$", "", s)
+    request=re.match(rf"^{_REQUEST_PREFIX} +",s)
+    if request:s=s[request.end():]
+    if request:
+        # Capability questions such as "می‌تونی ماشین حساب را باز کنی؟"
+        # are accepted as conventional requests; first-person and 'how'
+        # questions are not. Require the correct second-person predicate.
+        app=re.fullmatch(rf"({_APP_PATTERN}) (?:را|رو) باز (?:کنی|بکنی)",s)
+        if app:return ActionIntent("request","open_application",(("name",_APP_NAMES[app[1]]),))
+        if re.fullmatch(r"(?:اسکرین شات) (?:بگیری|بندازی)",s):
+            return ActionIntent("request","screenshot")
+        vol=re.fullmatch(r"صدا (?:را|رو) (کمتر|بیشتر|قطع) (?:کنی|بکنی)",s)
+    else:
+        app=re.fullmatch(rf"({_APP_PATTERN}) (?:را|رو) باز(?: کن)?",s)
+        if app:return ActionIntent("request","open_application",(("name",_APP_NAMES[app[1]]),))
+        if re.fullmatch(r"اسکرین شات(?: بگیر| بنداز)?",s):
+            return ActionIntent("request","screenshot")
+        vol=re.fullmatch(r"صدا (?:را|رو) (کمتر|بیشتر|قطع)(?: کن)?",s)
+    if vol:
+        direction={"کمتر":"down","بیشتر":"up","قطع":"mute"}[vol[1]]
+        return ActionIntent("request","set_volume",(("direction",direction),("steps",1 if direction=="mute" else 2)))
+    english=re.fullmatch(r"open (calculator|notepad|vscode|vs code)",s)
+    if english:return ActionIntent("request","open_application",(("name",_APP_NAMES[english[1]]),))
+    if re.fullmatch(r"(?:take (?:a )?)?screenshot",s):return ActionIntent("request","screenshot")
+    if s in {"volume down","volume up","mute"}:
+        direction=s.split()[-1]
+        return ActionIntent("request","set_volume",(("direction",direction),("steps",1 if direction=="mute" else 2)))
+    return ActionIntent("mention" if _ACTION_MENTION.search(norm) else "none")
 
 
 def is_clock_query(text):
@@ -48,6 +126,9 @@ class ToolRouter:
 
     def choose(self, text):
         t = str(text).lower().strip()
+        action = classify_action(text)
+        if action.kind == "request":
+            return action.candidate()
         if is_clock_query(t):
             return 'time_now', {}
         word_expression = self._word_arithmetic(t)
@@ -85,22 +166,6 @@ class ToolRouter:
             return 'memory_search', {'query': str(text), 'limit': 8}
         if any(self._has_token(t, x) for x in ('cpu','ram','رم','پردازنده')):
             return 'system_info', {}
-        if any(x in t for x in ('اسکرین شات','اسکرین‌شات','screenshot')):
-            return 'screenshot', {}
-        if any(x in t for x in ('ماشین حساب رو باز','ماشین حساب را باز','open calculator')):
-            return 'open_application', {'name':'calculator'}
-        if any(x in t for x in ('نوت پد رو باز','نوت پد را باز','open notepad')):
-            return 'open_application', {'name':'notepad'}
-        if any(x in t for x in ('وی اس کد رو باز','وی‌اس‌کد رو باز','open vscode','open vs code')):
-            return 'open_application', {'name':'vscode'}
-        if any(x in t for x in ('صدا رو کمتر','صدا را کمتر','volume down')):
-            return 'set_volume', {'direction':'down','steps':2}
-        if any(x in t for x in ('صدا رو بیشتر','صدا را بیشتر','volume up')):
-            return 'set_volume', {'direction':'up','steps':2}
-        if any(x in t for x in ('صدا رو قطع','صدا را قطع','mute')):
-            return 'set_volume', {'direction':'mute','steps':1}
         if any(x in t for x in ('باتری چقدره','وضعیت باتری','battery')):
             return 'get_battery', {}
-        m=re.search(r'(?:create|make) (?:a )?(?:test )?folder(?: named)?[ :]+([\w.-]+)',t)
-        if m:return 'create_folder', {'path':m.group(1)}
         return None, {}

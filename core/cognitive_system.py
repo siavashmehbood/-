@@ -175,6 +175,11 @@ class CognitiveSystem:
         if routed is not None:
             tool_name, arguments = routed.choose(clean_text)
             if tool_name and tool_name in {"open_application","screenshot","set_volume","create_folder"}:
+                # A router suggestion is not authority. The parsed full-turn
+                # request must authorize the exact tool and arguments.
+                from core.tool_router import classify_action
+                if classify_action(clean_text).candidate() != (tool_name, arguments):
+                    return self.turn(clean_text)
                 if receipt_cleared: self.dialogue.state.save(self.dialogue.state_path)
                 # Phase 2: Phase-1 semantics become a Soar candidate evaluation.
                 # CognitiveSystem still owns the allow/deny decision and Jarvis
@@ -222,6 +227,10 @@ class CognitiveSystem:
         # Re-observe every step; only select one action. Successful verified actions alter the next decision.
         tool,args=router.choose(text)
         if not tool:return {"status":"safe_stop","reason":"no_grounded_action"}
+        if tool in {"open_application","screenshot","set_volume","create_folder"}:
+            from core.tool_router import classify_action
+            if classify_action(text).candidate() != (tool,args):
+                return {"status":"safe_stop","reason":"no_explicit_action_request"}
         if previous_actions and previous_actions[-1].get("tool")==tool:
             last=previous_actions[-1].get("transition_verification",{})
             if last.get("verified"):return {"status":"goal_complete","confidence":1.0}
