@@ -256,10 +256,11 @@ def _time_answer(state,order=None):
 def reason(text,prior=None):
     text=normalize(text)
     if len(text)>2000 or recognizes_schedule(text): return None
+    from core.price_reasoning import reason_price, result as price_result
     if text in ('چرا','چطور حساب کردی','چجوری حساب کردی','محاسبه را توضیح بده') and isinstance(prior,dict):
-        result = _count_answer(prior) if prior.get('kind')=='count' else _time_answer(prior) if prior.get('kind')=='time' else None
+        result = _count_answer(prior) if prior.get('kind')=='count' else _time_answer(prior) if prior.get('kind')=='time' else price_result(prior) if prior.get('kind')=='price' else None
         if result is not None and result.status=='SOLVED':
-            explanation = ('از تعداد اولیه شروع کردم؛ خرید و دریافت را جمع، فروش و واگذاری را کم کردم.' if prior.get('kind')=='count' else 'همهٔ مدت‌ها را به دقیقه تبدیل کردم، مدت کارها را جمع کردم و از کل وقت کم کردم.')
+            explanation = ('از تعداد اولیه شروع کردم؛ خرید و دریافت را جمع، فروش و واگذاری را کم کردم.' if prior.get('kind')=='count' else 'همهٔ مدت‌ها را به دقیقه تبدیل کردم، مدت کارها را جمع کردم و از کل وقت کم کردم.' if prior.get('kind')=='time' else 'با داده‌های مسئله، درصد یا نرخ واحد را محاسبه کردم؛ قیمت واقعی بازار را حدس نزدم.')
             return QuantityResult(result.status, explanation+'\n'+result.answer, result.state, result.proof)
         return result
-    return time_text(text,prior) or count_text(text,prior)
+    return reason_price(text,prior) or time_text(text,prior) or count_text(text,prior)

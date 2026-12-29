@@ -53,7 +53,7 @@ def _top_parts(text, conjunction=False):
             # on its own: the caller must validate independent clauses).
             if ch=='و' and i>0 and i+1<len(text) and text[i-1].isspace() and text[i+1].isspace():
                 parts.append(text[start:i].strip());start=i+1
-        elif ch in '؟?؛;،,\n.' and not (ch=='.' and i>0 and i+1<len(text) and text[i-1].isdigit() and text[i+1].isdigit()):
+        elif ch in '؟?؛;،,\n.' and not (ch in '.,' and i>0 and i+1<len(text) and text[i-1].isdigit() and text[i+1].isdigit()):
             end=i+1 if ch in '؟?' else i
             parts.append(text[start:end].strip());start=i+1
         i+=1
@@ -73,7 +73,7 @@ def explicit_declaration(text):
 
 def _question(text, punct=True):
     q=norm(text); outside=_outside_quotes(q)
-    if QWORD.search(outside):
+    if QWORD.search(re.sub(r"(?<!\w)هر\s+کدام(?!\w)", "", outside)):
         # «آیا X و Y ...؟» should stay a single question; a bare marker
         # before conjunction is not an independently answerable clause.
         if outside.startswith('آیا ') and len(outside.split())<4 and not outside.endswith(('؟','?')): return False
@@ -138,6 +138,10 @@ def analyze_compound(text):
         from core.tool_router import ToolRouter
         if ToolRouter().choose(_outside_quotes(norm(raw)))[0] in {'open_application','screenshot','set_volume','create_folder'}:
             return CompoundPlan((),blocked_reason='شرط یا فرض را از درخواست اجرای ابزار جدا کن؛ اقدام اجرا نشد.')
+        return None
+    from core.price_reasoning import reason_price
+    from core.quantity_reasoning import normalize as normalize_quantity
+    if reason_price(normalize_quantity(raw)) is not None:
         return None
     parts=[]
     for segment in _top_parts(raw): parts.extend(_conjoined(re.sub(r'^و\s+', '', segment)))
