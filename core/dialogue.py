@@ -389,9 +389,12 @@ class Verification:
     score: float = 0.0
 
 
+_UNPARSED_COMPOUND = object()
+
+
 class QuestionAnalyzer:
     """Small deterministic analyzer. Existing PersianLanguageEngine supplies richer signals."""
-    def analyze(self, text, parsed=None):
+    def analyze(self, text, parsed=None, *, compound_plan=_UNPARSED_COMPOUND):
         t=clean(text); p=parsed or {}; low=bare(t).lower(); units=[]
         explicit=[x.strip() for x in re.split(r"[؟?]",t) if x.strip()]
         if explicit:
@@ -402,8 +405,10 @@ class QuestionAnalyzer:
         )
         if len(pieces)>1:
             units=[x.strip() for x in pieces if x.strip()]
-        from core.compound_turn import analyze_compound
-        compound = analyze_compound(text)
+        if compound_plan is _UNPARSED_COMPOUND:
+            from core.compound_turn import analyze_compound
+            compound_plan = analyze_compound(text)
+        compound = compound_plan
         if compound is not None and not compound.overflow and not compound.blocked_reason:
             independent = [bare(unit.text) for unit in compound.units if unit.kind == "question"]
             if independent: units = independent
@@ -669,12 +674,12 @@ class LocalDialogueEngine:
         )
         self.last_chain_result = None
 
-    def _parse(self, text):
+    def _parse(self, text, *, compound_plan=_UNPARSED_COMPOUND):
         try:
             parsed = self.runtime.brain.language.parse(text, getattr(self.runtime.provider, "frame", {}))
         except Exception:
             parsed = {"text": clean(text), "intent": "general", "goal": clean(text), "entities": []}
-        parsed.update(self.analyzer.analyze(text, parsed))
+        parsed.update(self.analyzer.analyze(text, parsed, compound_plan=compound_plan))
         return parsed
 
     def _memory(self, text):

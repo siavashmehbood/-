@@ -1,4 +1,5 @@
 """Architecture regression for the canonical CognitivePipeline entrypoint."""
+import ast
 import inspect
 from pathlib import Path
 
@@ -7,7 +8,12 @@ from core.cognitive_pipeline import CognitivePipeline
 
 def test_cognitive_pipeline_has_one_canonical_run_owner():
     source=Path("core/cognitive_pipeline.py").read_text(encoding="utf-8")
-    assert source.count("    def run(self, text):") == 1
+    # Count the method regardless of optional parameters; this is stronger
+    # than checking one literal spelling of the signature.
+    owner = next(node for node in ast.parse(source).body
+                 if isinstance(node, ast.ClassDef) and node.name == "CognitivePipeline")
+    assert sum(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "run"
+               for node in owner.body) == 1
     assert CognitivePipeline.run.__qualname__ == "CognitivePipeline.run"
     assert inspect.isfunction(CognitivePipeline.run)
 
