@@ -1293,9 +1293,11 @@ class CognitivePipeline:
         from core.sequence_tutoring import KEY as TUTOR_KEY, respond as tutor_reply
         prior_tutor = e.state.references.pop(TUTOR_KEY, None)
         tutorial = tutor_reply(text, prior_tutor, e.state.turns)
+        from core.practical_support import KEY as STUDY_KEY, respond as support_reply
+        support = support_reply(text, e.state.references.pop(STUDY_KEY, None))
         rename_request = self._project_rename_request(text)
         selection = self._project_selection_request(text) if compound_plan is None else ""
-        goal_transition = None if tutorial is not None or compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
+        goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
@@ -1305,6 +1307,18 @@ class CognitivePipeline:
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
         from core.answer_provenance import is_source_query, explain
+        if support is not None:
+            for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
+                e.state.references.pop(key,None)
+            if support.state is not None:
+                e.state.references[STUDY_KEY] = support.state
+            self._emit("practical_support", {"status": support.status, "canonical": True})
+            answer = self._persist_answer(text,support.answer,"SOCIAL",.90,
+                        evidence=[],realize=False,reasoning_status="PRACTICAL_"+support.status)
+            if answer.startswith("UNKNOWN:"):
+                e.state.references.pop(STUDY_KEY,None)
+                e.state.save(e.state_path)
+            return answer
         if tutorial is not None:
             for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
                 e.state.references.pop(key,None)
