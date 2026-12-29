@@ -1409,6 +1409,13 @@ class CognitivePipeline:
                 evidence=[], realize=False, reasoning_status="PREMISE_" + deduction.status,
             )
 
+        from core.verified_relations import answer_relation
+        relational = answer_relation(self.runtime,text)
+        if relational is not None:
+            answer,evidence=relational
+            return self._persist_answer(text,answer,"DIRECT_FACT" if evidence else "UNKNOWN",
+                                        .95 if evidence else .60,evidence=evidence,realize=False,
+                                        reasoning_status="VERIFIED_RELATION" if evidence else "VERIFIED_RELATION_UNKNOWN")
         from core.answer_provenance import approved_topic_answer, prior_comparison_claim
         topic_answer = approved_topic_answer(self.runtime,text)
         if topic_answer is not None:

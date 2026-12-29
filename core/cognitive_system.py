@@ -326,7 +326,7 @@ class CognitiveSystem:
         # Premise proofs are independently scoped, not evidence of retrieval
         # mastery simply because their text happens to quote an approved claim.
         reasoning_status = str(getattr(self.last_trace, "reasoning_status", ""))
-        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_", "PROVENANCE_", "TUTOR_"))
+        if (not reasoning_status.startswith(("PREMISE_", "LEARNED_PREMISE_", "SCHEDULE_", "PROVENANCE_", "TUTOR_", "VERIFIED_RELATION"))
                 and getattr(self.last_trace, "answer_status", "") not in {"TOOL_ERROR", "TOOL_OBSERVATION", "FEEDBACK"}):
             self.runtime.observe_knowledge_use(text, answer)
         self.last_output = self.unified_output()

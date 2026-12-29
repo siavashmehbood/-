@@ -103,6 +103,11 @@ class CompoundResolver:
         return None
 
     def _knowledge(self,text):
+        from core.verified_relations import answer_relation
+        relational=answer_relation(self.runtime,text)
+        if relational is not None:
+            answer,evidence=relational
+            return known(answer,evidence,"verified_relation") if evidence else unknown(answer.removeprefix("UNKNOWN: "))
         from core.answer_provenance import approved_topic_answer
         approved=approved_topic_answer(self.runtime,text)
         if approved is not None:
