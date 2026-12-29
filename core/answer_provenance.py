@@ -126,7 +126,7 @@ def capture(runtime, question, answer, checked, evidence, trace, *, claim_notes=
             elif source=="verified_local_seed": categories.append("seed")
             elif source.startswith("explicit_user") or source in {"user_statement","conversation_state","user_profile","durable_explicit_memory"}:
                 categories.append("user")
-            elif source in {"local_calculate_tool","local_quantity_proof"}: categories.append("calculation")
+            elif source in {"local_calculate_tool","local_quantity_proof","local_sequence_calculation"}: categories.append("calculation")
             elif source in {"local_tool_observation","local_time_tool"}: categories.append("observation")
             else: categories.append("local")
         packet["records"].append({"unit":idx,"subject":subject,"predicate":predicate,
