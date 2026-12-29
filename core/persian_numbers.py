@@ -5,7 +5,7 @@ DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '012345678901
 UNITS = dict(zip('صفر یک دو سه چهار پنج شش هفت هشت نه'.split(), range(10)))
 TEENS = dict(zip('ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده'.split(), range(10,20)))
 TENS = dict(zip('بیست سی چهل پنجاه شصت هفتاد هشتاد نود'.split(), range(20,100,10)))
-HUNDREDS = dict(zip('صد یکصد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد'.split(), range(100,1000,100)))
+HUNDREDS = {'صد': 100, 'یکصد': 100, **dict(zip('دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد'.split(), range(200,1000,100)))}
 NUMBERS = {**UNITS, **TEENS, **TENS, **HUNDREDS}
 WORD = '(?:' + '|'.join(sorted(NUMBERS, key=len, reverse=True)) + ')'
 NUMBER = rf'(?:\d{{1,7}}|{WORD}(?:\s+و\s+{WORD}){{0,2}})'
