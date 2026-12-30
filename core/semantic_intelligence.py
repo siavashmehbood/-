@@ -21,12 +21,8 @@ import time
 
 
 def normalize_fa(text: str) -> str:
-    value = str(text or "")
-    value = value.replace("ي", "ی").replace("ى", "ی").replace("ك", "ک")
-    value = value.replace("\u200c", " ").replace("\u200f", "").replace("\u200e", "")
-    value = re.sub(r"[\u064b-\u065f\u0670\u06d6-\u06ed]", "", value)
-    value = re.sub(r"\s+", " ", value).strip()
-    return value
+    from core.persian_text import normalize_prose
+    return normalize_prose(text,joiners="space")
 
 
 @dataclass
@@ -427,6 +423,8 @@ class SemanticIntelligence:
             return "uncertain"
         if any(x in low for x in cls.SPECULATION_MARKERS):
             return "speculation"
+        from core.persian_numbers import parse_word_expression
+        if parse_word_expression(n) is not None:return "question"
         if low.startswith(("نه ", "نه،", "نه,")) or any(x in low for x in ("اسمش رو گذاشت", "اسمش شد", "اصلاح")):
             return "correction"
         if any(x in n for x in cls.QUESTION_MARKERS):

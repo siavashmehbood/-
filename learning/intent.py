@@ -70,6 +70,9 @@ def _finish_topic(value, *, references=False):
 def classify_learning(text):
     raw=str(text or "").strip()
     t=normalize_fa(raw)
+    from core.persian_text import ambiguous_action_text
+    if ambiguous_action_text(raw):
+        return LearningIntent("mention",reason="ambiguous_control_text") if _MENTION.search(t) else LearningIntent()
     if not t:return LearningIntent()
     # Quotation is data, not a command, whether standalone or embedded.
     # A comma following politeness is only a separator, not another clause.

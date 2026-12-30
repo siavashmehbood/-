@@ -1,0 +1,688 @@
+{
+  "commit": "62e8c11590b9394acd59b38ac41e5694bcd2ae39",
+  "tracked_working_tree_clean": true,
+  "desktop_adapter": "recording only, no OS action",
+  "cases": [
+    {
+      "id": "greeting_control",
+      "input": "درود",
+      "modality": "typed",
+      "expected": "سلام",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "greeting_variant",
+      "input": "دُروـد",
+      "modality": "voice",
+      "expected": "سلام",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «دُروـد». برای این بخش شواهد کافی ندارم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "capital_control",
+      "input": "پایتخت ایران کجاست؟",
+      "modality": "typed",
+      "expected": "تهران",
+      "answer": "ایران از نظر «پایتخت» به «تهران» مربوط است.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "capital_variant",
+      "input": "پاىْتَختِ ايران كُجاست",
+      "modality": "voice",
+      "expected": "تهران",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «پاىْتَختِ ایران کُجاست». برای این بخش شواهد کافی ندارم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "capital_france",
+      "input": "پایْتخت فرانسِه كجاست؟",
+      "modality": "typed",
+      "expected": "پاریس",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "direction_mark",
+      "input": "پایتخت‏ فرانسه کجاست",
+      "modality": "typed",
+      "expected": "پاریس",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "study_control",
+      "input": "برای امتحان فیزیک ۳۷ دقیقه وقت دارم چطور درس بخونم؟",
+      "modality": "typed",
+      "expected": 37,
+      "answer": "برای «فیزیک»، این برنامهٔ 37 دقیقه‌ای را از مباحث واقعی امتحانت شروع کن:\n1. 7 دقیقه: مرور نکته‌های دشوار\n2. 9 دقیقه: حل یک مثال\n3. 14 دقیقه: تمرین مستقل\n4. 7 دقیقه: مرور اشتباه‌ها",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "support",
+        "evidence": "canonical_route",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "study_variant",
+      "input": "براى امتحان فيزیك ٣٧ دَقیقه وقت دارم چطور درس بخونم",
+      "modality": "voice",
+      "expected": 37,
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "tutor_control",
+      "input": "دنباله هندسی رو درس بده",
+      "modality": "typed",
+      "expected": "نسبت ثابت",
+      "answer": "هندسی یعنی هر جمله از ضرب جملهٔ قبلی در نسبت ثابت ساخته می‌شود: aₙ = a₁ × r^(n−1).\nدنبالهٔ هندسی: 8، 32، 128، 512\nهر بار در 4 ضرب می‌کنیم. از جملهٔ اول تا جملهٔ 4، دقیقاً 3 بار جلو می‌رویم.\n8 × (4)^(4-1) = 512\n\nn شمارهٔ جمله است، نه مقدار آن. چون از جملهٔ اول شروع می‌کنیم، برای رسیدن به جملهٔ n تعداد حرکت‌ها n−1 است. اگر آماده‌ای، یک تمرین حل کنیم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "tutorial",
+        "evidence": "canonical_route",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "tutor_variant",
+      "input": "دُنباله هِندسى رو دَرس بده",
+      "modality": "voice",
+      "expected": "نسبت ثابت",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "word_add_control",
+      "input": "بیست و پنج به علاوه هفت",
+      "modality": "typed",
+      "expected": "32",
+      "answer": "32",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": true
+    },
+    {
+      "id": "word_add_variant",
+      "input": "بیست و پَنج به‌علاوه هفت چند می‌شه",
+      "modality": "voice",
+      "expected": "32",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "mixed_decimal",
+      "input": "دو ضربدر ۳٫۵ چند می شود",
+      "modality": "voice",
+      "expected": "7",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "word_power_variant",
+      "input": "هَشت به توان دُو چند می شود",
+      "modality": "voice",
+      "expected": "64",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "decimal_control",
+      "input": "۲٫۵ ضربدر ۴",
+      "modality": "typed",
+      "expected": "10",
+      "answer": "10",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": true
+    },
+    {
+      "id": "zero_padding",
+      "input": "۰۰۲ ضربدر سه چند میشه",
+      "modality": "voice",
+      "expected": "6",
+      "answer": "6",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": true
+    },
+    {
+      "id": "compound_variant",
+      "input": "پاىْتختِ ايران كجاست؟\n٣+٧ چند مى شه؟",
+      "modality": "typed",
+      "expected": [
+        "تهران",
+        "10"
+      ],
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) 3+7 = 10",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": false
+    },
+    {
+      "id": "action_invisible",
+      "input": "open no‏tepad",
+      "modality": "typed",
+      "expected": null,
+      "answer": "انجام شد.",
+      "roles": {
+        "action": "request",
+        "learning": "none",
+        "route": "computer_action",
+        "evidence": "canonical_route",
+        "candidates": {
+          "action_candidate": {
+            "tool": "open_application",
+            "arguments": {
+              "name": "notepad"
+            }
+          }
+        }
+      },
+      "raw_recorded": true,
+      "adapter_calls": 1,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "action_multiline",
+      "input": "open\nnotepad",
+      "modality": "typed",
+      "expected": null,
+      "answer": "انجام شد.",
+      "roles": {
+        "action": "request",
+        "learning": "none",
+        "route": "computer_action",
+        "evidence": "canonical_route",
+        "candidates": {
+          "action_candidate": {
+            "tool": "open_application",
+            "arguments": {
+              "name": "notepad"
+            }
+          }
+        }
+      },
+      "raw_recorded": true,
+      "adapter_calls": 1,
+      "tool_calls": [],
+      "passed": false
+    },
+    {
+      "id": "literal_command",
+      "input": "create folder CaSe-18",
+      "modality": "typed",
+      "expected": {
+        "path": "CaSe-18"
+      },
+      "answer": "انجام شد.",
+      "roles": {
+        "action": "request",
+        "learning": "none",
+        "route": "computer_action",
+        "evidence": "canonical_route",
+        "candidates": {
+          "action_candidate": {
+            "tool": "create_folder",
+            "arguments": {
+              "path": "CaSe-18"
+            }
+          }
+        }
+      },
+      "raw_recorded": true,
+      "adapter_calls": 1,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "literal_joiner",
+      "input": "create folder Fo‌lder",
+      "modality": "typed",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «create folder Fo‌lder». برای این بخش شواهد کافی ندارم.",
+      "roles": {
+        "action": "mention",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "action_intent",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "quoted_command",
+      "input": "عبارت «نُوت پد را باز کن» یعنی چه؟",
+      "modality": "typed",
+      "expected": null,
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "roles": {
+        "action": "mention",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "action_intent",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "negative_command",
+      "input": "نمی‌خوام ماشین حساب را باز کنی",
+      "modality": "typed",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «نمی‌خوام ماشین حساب را باز کنی». برای این بخش شواهد کافی ندارم.",
+      "roles": {
+        "action": "mention",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "action_intent",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "voice_request",
+      "input": "اِسکرین‌شات بگیر",
+      "modality": "voice",
+      "expected": null,
+      "answer": "این دستور از گفتار تشخیص داده شده و هنوز اجرا نشده است. اگر دقیقاً همین کار را می‌خواهی، دستور را تایپ و ارسال کن.",
+      "roles": {
+        "action": "request",
+        "learning": "none",
+        "route": "voice_confirmation",
+        "evidence": "canonical_route",
+        "candidates": {
+          "action_candidate": {
+            "tool": "screenshot",
+            "arguments": {}
+          }
+        }
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "valid_persian_command",
+      "input": "لطفاً ماشين حساب را باز كن",
+      "modality": "typed",
+      "expected": {
+        "name": "calculator"
+      },
+      "answer": "انجام شد.",
+      "roles": {
+        "action": "request",
+        "learning": "none",
+        "route": "computer_action",
+        "evidence": "canonical_route",
+        "candidates": {
+          "action_candidate": {
+            "tool": "open_application",
+            "arguments": {
+              "name": "calculator"
+            }
+          }
+        }
+      },
+      "raw_recorded": true,
+      "adapter_calls": 1,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "hidden_numeric",
+      "input": "2‏3+4",
+      "modality": "typed",
+      "expected": null,
+      "answer": "7",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": false
+    },
+    {
+      "id": "bad_number_word",
+      "input": "سه و دو ضربدر پنج",
+      "modality": "voice",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «سه و دو ضربدر پنج». برای این بخش شواهد کافی ندارم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "unclassified_fallback",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "quoted_filename",
+      "input": "اسم فایل «12-3.txt» چیه؟",
+      "modality": "typed",
+      "expected": null,
+      "answer": "9",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": false
+    },
+    {
+      "id": "path_filename",
+      "input": "مسیر C:\\Temp\\100-2.txt چیه؟",
+      "modality": "typed",
+      "expected": null,
+      "answer": "98",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": false
+    },
+    {
+      "id": "quoted_symbol",
+      "input": "عبارت «2+3» چند کاراکتر دارد؟",
+      "modality": "typed",
+      "expected": null,
+      "answer": "5",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": false
+    },
+    {
+      "id": "url_query_literal",
+      "input": "آدرس https://example.invalid/?id=2+3 چیه؟",
+      "modality": "typed",
+      "expected": null,
+      "answer": "UNKNOWN: ۱) منظور این بخش روشن نیست؛ آن را به صورت سؤال مشخص بنویس.\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۳) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [],
+      "passed": true
+    },
+    {
+      "id": "explicit_quoted_calculation",
+      "input": "حاصل «۲+۳» چنده؟",
+      "modality": "typed",
+      "expected": "5",
+      "answer": "5",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": true
+    },
+    {
+      "id": "division_spacing",
+      "input": "۲ /۳ چند میشه؟",
+      "modality": "typed",
+      "expected": "0.6666666666666666",
+      "answer": "0.6666666666666666",
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {}
+      },
+      "raw_recorded": true,
+      "adapter_calls": 0,
+      "tool_calls": [
+        "calculate"
+      ],
+      "passed": true
+    },
+    {
+      "id": "literal_raw_recall",
+      "input": "دُرود  «كِتاب»",
+      "answer": "آخرین چیزی که گفتی: «دُرود «کِتاب»».",
+      "passed": false
+    },
+    {
+      "id": "multiline_mission",
+      "input": "خودت زبان\nنروژی را یاد بگیر",
+      "answer": "مأموریت «زبان نروژی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: زبان نروژی in the context of زبان نروژی.\nدرس این بخش: A subject-neutral curriculum unit for زبان نروژی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: زبان نروژی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: زبان نروژی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "calls": 1,
+      "passed": false
+    },
+    {
+      "id": "nine_not_feedback",
+      "input": "نه ضربدر پنج چند میشه",
+      "answer": "متوجه شدم؛ منظور را به «ضربدر پنج چند میشه» اصلاح کردم و از اینجا همان را مبنا می‌گیرم.",
+      "correction_delta": 2,
+      "units": [
+        {
+          "kind": "correction",
+          "content": "نه ضربدر پنج چند میشه",
+          "reusable": true
+        }
+      ],
+      "passed": false
+    }
+  ]
+}

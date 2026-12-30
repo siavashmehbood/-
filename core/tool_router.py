@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 
 from core.semantic_intelligence import normalize_fa
+from core.persian_text import normalize_prose, ambiguous_action_text, hidden_numeric_boundary, mask_literals, literal_spans
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,9 @@ _ACTION_MENTION = re.compile(
 def classify_action(text):
     raw = str(text or "").strip()
     norm = normalize_fa(raw).lower()
+    if ambiguous_action_text(raw):
+        looks_like_action = _ACTION_MENTION.search(norm) or re.match(r"^(?:open|create|make|volume|mute|screenshot)\b",norm)
+        return ActionIntent("mention" if looks_like_action else "none")
     # Folder names are literal arguments, not prose to normalize. Keep
     # original casing and reject ambiguous punctuation/path traversal.
     folder = re.fullmatch(
@@ -81,7 +85,7 @@ def classify_action(text):
 
 def is_clock_query(text):
     """Clock/calendar observations are not inferred from a duration word."""
-    t = re.sub(r'\s+', ' ', str(text).lower().replace('ي','ی').replace('ك','ک').replace('\u200c',' ')).strip().rstrip('؟?!.')
+    t = normalize_prose(text,joiners='space').lower().rstrip('؟?!.')
     t = re.sub(r'^(?:لطفا|لطفاً)\s+', '', t)
     # Retain explicit clock/date-form requests (including old literal time/date
     # queries), not arbitrary sentences which happen to mention hours or time.
@@ -98,44 +102,40 @@ class ToolRouter:
         return re.search(rf'(?<![\wآ-ی]){re.escape(token)}(?![\wآ-ی])', text) is not None
 
     @staticmethod
-    def _persian_number(token):
-        token = re.sub(r'\s+', ' ', str(token).strip())
-        if re.fullmatch(r'[-+]?\d+(?:\.\d+)?', token):
-            return float(token) if '.' in token else int(token)
-        from core.persian_numbers import parse_word_number
-        return parse_word_number(token)
-
-    @classmethod
-    def _word_arithmetic(cls, text):
-        op_patterns = (
-            ('به توان', '**'), ('ضربدر', '*'), ('ضرب در', '*'),
-            ('تقسیم بر', '/'), ('به علاوه', '+'), ('بعلاوه', '+'), ('منهای', '-'),
-        )
-        clean = re.sub(r'[؟?!.،,]+', ' ', str(text).lower())
-        for phrase in ('چند میشه', 'چند می‌شود', 'چند میشود', 'فقط جواب بده'):
-            clean = clean.replace(phrase, ' ')
-        clean = re.sub(r'\s+', ' ', clean).strip()
-        for marker, op in op_patterns:
-            if marker not in clean:
-                continue
-            left, right = clean.split(marker, 1)
-            a, b = cls._persian_number(left.strip()), cls._persian_number(right.strip())
-            if a is not None and b is not None:
-                return f'{a}{op}{b}'
-        return None
+    def _word_arithmetic(text):
+        from core.persian_numbers import parse_word_expression
+        return parse_word_expression(text)
 
     def choose(self, text):
-        t = str(text).lower().strip()
+        t = normalize_prose(text,joiners="space").lower()
         action = classify_action(text)
         if action.kind == "request":
             return action.candidate()
         if is_clock_query(t):
             return 'time_now', {}
-        word_expression = self._word_arithmetic(t)
+        if hidden_numeric_boundary(text):
+            return None, {}
+        # Numbers inside names, paths, quotes or code are data, not a
+        # calculation request. Allow a quoted symbolic expression only when
+        # the *entire* surrounding sentence explicitly asks to calculate it.
+        calculation_text=mask_literals(t)
+        spans=literal_spans(t)
+        if len(spans)==1:
+            start,end=spans[0]
+            literal=t[start:end]
+            prefix=t[:start].strip(); suffix=t[end:].strip().rstrip("؟?!.").strip()
+            opening={"«":"»",'"':'"',"“":"”"}
+            if (literal[0] in opening and literal[-1]==opening[literal[0]]
+                    and re.fullmatch(r"[+*/().%\d٫×÷−\-\s]+",literal[1:-1])
+                    and ((re.fullmatch(r"(?:لطفا[، ]+)?(?:حاصل|نتیجه|مقدار)(?: عبارت)?",prefix)
+                          and re.fullmatch(r"چند(?:ه| است| میشه| می شه| می شود)?|چیست|چیه",suffix))
+                         or (prefix in {"","لطفا"} and suffix in {"را حساب کن","رو حساب کن"}))):
+                calculation_text=literal[1:-1]
+        word_expression = self._word_arithmetic(calculation_text)
         if word_expression:
             return 'calculate', {'expression': word_expression}
         digits = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫−', '01234567890123456789.-')
-        arithmetic = t.translate(digits)
+        arithmetic = calculation_text.translate(digits)
         words = {
             'به توان': '**', 'ضربدر': '*', 'ضرب در': '*', '×': '*',
             'تقسیم بر': '/', 'تقسیم': '/', '÷': '/',
@@ -156,6 +156,7 @@ class ToolRouter:
             candidates.append(expression)
         if len(candidates) == 1:
             return 'calculate', {'expression': candidates[0]}
+        t = mask_literals(t)
         if any(x in t for x in ('مشخصات سیستم','مشخصات کامپیوتر','سیستم من')):
             return 'system_info', {}
         if any(x in t for x in ('ساختار پروژه','فایل های پروژه','فایل‌های پروژه','چه فایل هایی','چه فایل‌هایی')):

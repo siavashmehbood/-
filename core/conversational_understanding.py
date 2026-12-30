@@ -54,13 +54,15 @@ class ConversationalUnderstanding:
             "کامل توضیح بده":"length_control","بعدش":"continuation","بعدش؟":"continuation"}
     def __init__(self,language_engine=None): self.language_engine=language_engine
     def normalize(self,text):
-        t=str(text or "").strip().replace("ي","ی").replace("ك","ک")
-        t=re.sub(r"\s+"," ",t)
+        from core.persian_text import normalize_prose, map_prose
+        t=normalize_prose(text)
         # meaning-preserving colloquial canonicalization, not response selection
         forms=((r"\bمیخام\b","می‌خواهم"),(r"\bمیخوام\b","می‌خواهم"),(r"\bمی خواهم\b","می‌خواهم"),
                (r"\bنمیدونم\b","نمی‌دانم"),(r"\bنمی دونم\b","نمی‌دانم"),(r"\bچجوری\b","چطور"))
-        for pattern,value in forms:t=re.sub(pattern,value,t)
-        return t
+        def canonical_words(segment):
+            for pattern,value in forms:segment=re.sub(pattern,value,segment)
+            return segment
+        return map_prose(t,canonical_words)
     @classmethod
     def style_request(cls,text):
         low=cls(None).normalize(text).rstrip("؟?!., ").lower()
@@ -108,6 +110,9 @@ class ConversationalUnderstanding:
             act = "study_request"
         elif learning_role == "mention":
             act = "learning_mention"
+        from core.persian_numbers import parse_word_expression
+        expression = parse_word_expression(norm) if act=="unknown" and route=="conversation" else None
+        if expression is not None:act="calculation_request"
         for marker,label in self.SOCIAL.items():
             if act=="unknown" and (low==marker or low.startswith(marker+" ")):act=label; break
         if act=="unknown":
@@ -134,7 +139,7 @@ class ConversationalUnderstanding:
         answer_type={"explanation_request":"explanation","example_request":"example","simplify":"simpler",
                      "comparison":"comparison","tool_request":"action","learning_request":"learning","information_request":"information",
                      "greeting":"social","meta_conversation":"meta","response_style":"style",
-                     "study_request":"study","learning_mention":"information"}.get(act,"")
+                     "study_request":"study","learning_mention":"information","calculation_request":"calculation"}.get(act,"")
         refs=[x for x in ("این","اون","آن","همین","همون","همینو","همونو","قبلی","بعدی","اولی","دومی","اون یکی","این قسمت","اون بخش","همین موضوع","اون پروژه","بحث قبلی") if x in low]
         incomplete=bool(len(bare.split())<=3 and act in {"follow_up","continuation","explanation_request","clarification","example_request","simplify"})
         language="unknown"
@@ -150,6 +155,7 @@ class ConversationalUnderstanding:
         elif learning_role in {"user_study","mention"}:role_evidence = "learning_intent"
         elif action_role != "none":role_evidence = "action_intent"
         details = {}
+        if expression is not None:details["calculation_candidate"]={"expression":expression}
         if action_role == "request":
             details["action_candidate"] = {"tool":action.tool, "arguments":dict(action.arguments)}
         if learning_role != "none":

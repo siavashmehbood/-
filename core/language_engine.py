@@ -28,9 +28,13 @@ class PersianLanguageEngine:
     SYNONYMS={'نمیشه':'نمی‌شود','نمیتونم':'نمی‌توانم','نمی‌تونم':'نمی‌توانم','میخوام':'می‌خواهم','قبلا':'قبلاً','بررسیش':'بررسی'}
     def __init__(self): self.advanced=AdvancedLanguage()
     def normalize(self,text):
+        from core.persian_text import map_prose
         t=self.advanced.normalize(text)
-        for a,b in self.SYNONYMS.items(): t=t.replace(a,b)
-        return t
+        def canonical_words(segment):
+            for a,b in self.SYNONYMS.items():
+                segment=re.sub(r"(?<!\w)"+re.escape(a)+r"(?!\w)",b,segment)
+            return segment
+        return map_prose(t,canonical_words)
     def keywords(self,text):
         words=re.findall(r'[آ-یA-Za-z][آ-یA-Za-z0-9‌_-]*',self.normalize(text).lower())
         return [w for w in words if len(w)>2 and w not in self.STOP]

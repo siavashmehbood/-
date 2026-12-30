@@ -34,14 +34,19 @@ class CompoundPlan:
 
 
 def norm(text):
-    return re.sub(r'\s+',' ',str(text or '').replace('\u200c',' ').replace('ي','ی').replace('ك','ک').replace('ى','ی')).strip()
+    from core.persian_text import normalize_prose
+    return normalize_prose(text,joiners='space')
 
 
 def _top_parts(text, conjunction=False):
     """Split at top-level punctuation/conjunction; protect quotes and decimals."""
+    from core.persian_text import literal_spans
+    protected=dict(literal_spans(text))
     parts=[]; start=0; stack=[]; i=0
     pairs={'«':'»','(' : ')','[':']','{':'}','"':'"','“':'”'}
     while i<len(text):
+        if i in protected:
+            i=protected[i];continue
         ch=text[i]
         if stack and ch==stack[-1]: stack.pop();i+=1;continue
         if stack:
@@ -124,7 +129,8 @@ def _conjoined(text):
 
 
 def analyze_compound(text):
-    raw=str(text or '').strip()
+    from core.persian_text import normalize_prose
+    raw=normalize_prose(text,collapse=False)
     if not raw or recognizes_schedule(raw): return None
     if len(raw)>MAX_TEXT:
         if raw.count("؟")+raw.count("?")>1 or (" و " in raw and QWORD.search(raw)): return CompoundPlan((),True)
