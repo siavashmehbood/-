@@ -43,13 +43,19 @@ class RasaFoundationAdapter:
                 "confidence":float(getattr(meaning,"confidence",0.0))}
         entities=list(getattr(meaning,"entities",[]) or parsed.get("entities") or [])
         msg={"text":getattr(meaning,"normalized_text",""),"intent":intent,"entities":entities,
-             "ambiguity":float(getattr(meaning,"ambiguity",0.0))}
+             "ambiguity":float(getattr(meaning,"ambiguity",0.0)),
+             "roles":{"action":getattr(meaning,"action_role","none"),
+                      "learning":getattr(meaning,"learning_role","none"),
+                      "route":getattr(meaning,"route","conversation"),
+                      "evidence":getattr(meaning,"role_evidence",""),
+                      "candidates":getattr(meaning,"role_details",{})}}
         self.state.latest_message=msg
         self._event("user",msg)
         topic=getattr(meaning,"topic","")
         if topic:self.set_slot("topic",topic)
         requested=getattr(meaning,"requested_action","")
-        if requested:self.set_slot("requested_action",requested)
+        if requested or "requested_action" in self.state.slots:
+            self.set_slot("requested_action",requested)
         return msg
     def set_slot(self,name,value):
         if value in ("",None):self.state.slots.pop(name,None)

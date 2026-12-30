@@ -1305,7 +1305,7 @@ class CognitivePipeline:
         # early return. It contributes only NLU/state events; CognitiveSystem remains
         # the sole decision owner and all answer/tool/learning decisions stay below.
         foundation_parsed = e._parse(text, compound_plan=compound_plan)
-        foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed)
+        foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed, preflight=preflight)
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
         from core.answer_provenance import is_source_query, explain
         if support is not None:
@@ -1352,6 +1352,14 @@ class CognitivePipeline:
             self._emit("learning_request_role",{"role":study_request.kind,"mission_action":False,"canonical":True})
             return self._persist_answer(text,answer,"META",.90,evidence=[],realize=False,
                                         reasoning_status="PRACTICAL_"+status)
+        # An unresolved short referential question in a genuinely empty
+        # conversation is not a request to invent an antecedent.
+        if (foundation_meaning.ambiguity >= .65 and foundation_meaning.incomplete
+                and foundation_meaning.references and not preflight.routes_to_conversation
+                and foundation_meaning.dialogue_act in {"clarification","follow_up","explanation_request","continuation"}):
+            return self._persist_answer(text, "منظورت کدام موضوع یا مورد است؟ هنوز مرجع مشخصی برای این عبارت ندارم.",
+                                        "META", .90, evidence=[], realize=False,
+                                        reasoning_status="REFERENCE_NEEDS_CLARIFICATION")
         if preflight.quantity is None and compound_plan is None:
             e.state.references.pop("quantity_context", None)
         if is_source_query(text):
@@ -2366,13 +2374,6 @@ class CognitivePipeline:
                     lines.append(f"• {labels[pred]}: {obj}")
             answer = "تا این لحظه این اطلاعات صریح را از تو دارم:\n" + "\n".join(lines) if lines else "فعلاً اطلاعات صریح قابل‌بازیابی از تو ندارم."
             return self._persist_answer(text, answer, "MEMORY", .99)
-        # Establish multi-turn conversational goals before generic retrieval.
-        try:
-            if foundation_meaning.dialogue_act=="learning_request":
-                e.state.active_goal=foundation_meaning.normalized_text
-                e.state.save(e.state_path)
-        except Exception: pass
-
         asks_previous_name = (
             any(marker in low for marker in ("قبلاً", "قبلا", "پیش‌تر", "پیشتر", "اسم قبلیم", "نام قبلیم"))
             and any(marker in low for marker in ("اسم من", "نام من", "اسمم"))

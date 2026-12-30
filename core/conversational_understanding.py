@@ -24,6 +24,12 @@ class UtteranceMeaning:
     tone_cues:list=field(default_factory=list)
     temporal:list=field(default_factory=list)
     incomplete:bool=False
+    # Classifier evidence, not execution or factual confidence.
+    action_role:str="none"
+    learning_role:str="none"
+    route:str="conversation"
+    role_evidence:str=""
+    role_details:dict=field(default_factory=dict)
     def to_dict(self): return asdict(self)
 
 class ConversationalUnderstanding:
@@ -70,11 +76,35 @@ class ConversationalUnderstanding:
         if any(x in low for x in ("فعلاً","فعلا","همین الان","الان")):return "temporary"
         return "conversation"
 
-    def analyze(self,text,state=None,parsed=None):
+    def analyze(self,text,state=None,parsed=None,*,preflight=None,route="conversation"):
         raw=str(text or ""); norm=self.normalize(raw); bare=norm.rstrip("؟?!., ").strip(); low=bare.lower()
         parsed=parsed or {}; act="unknown"; answer_type=""
+        if preflight is not None:
+            action, learning = preflight.action, preflight.learning
+        else:
+            from core.tool_router import classify_action
+            from learning.intent import classify_learning
+            action, learning = classify_action(raw), classify_learning(raw)
+        action_role = action.kind if action else "none"
+        learning_role = learning.kind if learning else "none"
+        # The selected side route is supplied by the sole decision owner.
+        # A syntactically valid candidate alone does not imply execution.
+        if route == "computer_action":
+            act = "tool_request"
+        elif route == "learning_mission":
+            act = "learning_control" if learning_role == "control" else "learning_request"
+        elif preflight is not None and preflight.tutorial is not None:
+            route = "tutorial"
+        elif preflight is not None and preflight.support is not None:
+            route = "support"
+        elif preflight is not None and preflight.compound is not None:
+            route = "compound"
+        elif learning_role == "user_study":
+            act = "study_request"
+        elif learning_role == "mention":
+            act = "learning_mention"
         for marker,label in self.SOCIAL.items():
-            if low==marker or low.startswith(marker+" "):act=label; break
+            if act=="unknown" and (low==marker or low.startswith(marker+" ")):act=label; break
         if act=="unknown":
             for marker,label in self.FOLLOW.items():
                 if low==marker or low.startswith(marker+" "):act=label; break
@@ -82,11 +112,9 @@ class ConversationalUnderstanding:
         if act=="unknown" and any(x in low for x in ("برگردیم","برگرد بحث","بحث قبلی","موضوع قبلی")):act="return_to_topic"
         if act=="unknown" and any(x in low for x in ("فرق ","تفاوت ","مقایسه")):act="comparison"
         if act=="unknown" and any(x in low for x in ("مطمئنی","از کجا فهمیدی","چرا این جواب","تو چی جواب دادی","من چی پرسیدم","بحثمون سر چی بود","آخرین چیزی که گفتم","قبل از این درباره چی","قبل از این درباره چه")):act="meta_conversation"
-        if any(x in low for x in ("یعنی چی","یعنی چه","منظورت چیه","منظورت چیست")):act="clarification"
+        if route=="conversation" and act not in {"study_request","learning_mention"} and any(x in low for x in ("یعنی چی","یعنی چه","منظورت چیه","منظورت چیست")):act="clarification"
         if act=="unknown" and any(x in low for x in ("اون یکی","کدوم یکی","کدام یکی")):act="clarification"
         if act=="unknown" and self.style_request(norm):act="response_style"
-        if act=="unknown" and any(x in low for x in ("باز کن","ببند","اجرا کن","بنویس","کلیک","اسکرین")):act="tool_request"
-        if act=="unknown" and any(x in low for x in ("یاد بگیر","یادگیری","از صفر تا صد یاد","می‌خواهم یاد بگیر","میخوام یاد بگیر")):act="learning_request"
         if act=="unknown" and any(x in low for x in ("واقعیت","اطلاعات","بگو","توضیح بده")) and not any(x in low for x in ("همون","قبلی","ادامه","بیشتر")) and ("؟" not in norm and "?" not in norm):act="information_request"
         if act=="unknown" and re.match(r"^(و\s+)?برای\s+.+[؟?]?$",norm):act="follow_up"
         if act=="unknown" and any(x in low for x in ("چرا سیستم","چطور حافظه","چگونه حافظه")):act="factual_question"
@@ -96,19 +124,33 @@ class ConversationalUnderstanding:
             spoken = re.sub(r"\s+", " ", low.replace("\u200c", " "))
             if re.search(r"(?:^|\s)(?:کی ام|کی هستم|چند|کجاست|میتونی|می تونی|می شناسی|میشناسی)(?:\s|$)", spoken):
                 act="factual_question"
-        if act=="unknown":act="casual_statement"
+        fallback = act == "unknown"
+        if fallback:act="casual_statement"
         answer_type={"explanation_request":"explanation","example_request":"example","simplify":"simpler",
                      "comparison":"comparison","tool_request":"action","learning_request":"learning","information_request":"information",
-                     "greeting":"social","meta_conversation":"meta","response_style":"style"}.get(act,"")
+                     "greeting":"social","meta_conversation":"meta","response_style":"style",
+                     "study_request":"study","learning_mention":"information"}.get(act,"")
         refs=[x for x in ("این","اون","آن","همین","همون","همینو","همونو","قبلی","بعدی","اولی","دومی","اون یکی","این قسمت","اون بخش","همین موضوع","اون پروژه","بحث قبلی") if x in low]
         incomplete=bool(len(bare.split())<=3 and act in {"follow_up","continuation","explanation_request","clarification","example_request","simplify"})
         language="unknown"
         if self.language_engine:
             try: language=self.language_engine.detect_language(norm)
             except Exception: pass
-        confidence=.95 if act!="unknown" else .35
-        ambiguity=.65 if refs and state is not None and not getattr(state,"current_topic","") and not getattr(state,"references",{}) else .15 if refs else 0.0
+        confidence=.35 if fallback else .95
+        # Presence of a topic is not proof that a pronoun is resolved.
+        ambiguity=.65 if refs and not (state and (getattr(state,"current_topic","") or getattr(state,"references",{}))) else .35 if refs else 0.0
+        if refs:confidence=min(confidence,1-ambiguity)
+        role_evidence = "unclassified_fallback" if fallback else "dialogue_rule"
+        if route != "conversation":role_evidence = "canonical_route"
+        elif learning_role in {"user_study","mention"}:role_evidence = "learning_intent"
+        elif action_role != "none":role_evidence = "action_intent"
+        details = {}
+        if action_role == "request":
+            details["action_candidate"] = {"tool":action.tool, "arguments":dict(action.arguments)}
+        if learning_role != "none":
+            details["learning_candidate"] = {"topic":learning.topic, "action":learning.action,
+                                             "scope":learning.scope, "reason":learning.reason}
         return UtteranceMeaning(raw,norm,language,act,[parsed.get("intent","general")],
             list(parsed.get("entities") or []),refs,getattr(state,"current_topic","") if state else "",
-            parsed.get("goal","") if act=="tool_request" else "",answer_type,ambiguity,confidence,
-            [],list(parsed.get("temporal") or []),incomplete)
+            action.tool if route=="computer_action" and action_role=="request" else "",answer_type,ambiguity,confidence,
+            [],list(parsed.get("temporal") or []),incomplete,action_role,learning_role,route,role_evidence,details)
