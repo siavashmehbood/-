@@ -30,6 +30,7 @@ class UtteranceMeaning:
     route:str="conversation"
     role_evidence:str=""
     role_details:dict=field(default_factory=dict)
+    input:dict=field(default_factory=dict)
     def to_dict(self): return asdict(self)
 
 class ConversationalUnderstanding:
@@ -77,7 +78,9 @@ class ConversationalUnderstanding:
         return "conversation"
 
     def analyze(self,text,state=None,parsed=None,*,preflight=None,route="conversation"):
-        raw=str(text or ""); norm=self.normalize(raw); bare=norm.rstrip("؟?!., ").strip(); low=bare.lower()
+        from core.turn_input import TurnInput
+        request = preflight.request if preflight is not None and preflight.request is not None else TurnInput.coerce(text)
+        raw=request.raw_text; norm=self.normalize(str(text or "")); bare=norm.rstrip("؟?!., ").strip(); low=bare.lower()
         parsed=parsed or {}; act="unknown"; answer_type=""
         if preflight is not None:
             action, learning = preflight.action, preflight.learning
@@ -89,7 +92,9 @@ class ConversationalUnderstanding:
         learning_role = learning.kind if learning else "none"
         # The selected side route is supplied by the sole decision owner.
         # A syntactically valid candidate alone does not imply execution.
-        if route == "computer_action":
+        if route == "voice_confirmation":
+            act = "confirmation_required"
+        elif route == "computer_action":
             act = "tool_request"
         elif route == "learning_mission":
             act = "learning_control" if learning_role == "control" else "learning_request"
@@ -153,4 +158,4 @@ class ConversationalUnderstanding:
         return UtteranceMeaning(raw,norm,language,act,[parsed.get("intent","general")],
             list(parsed.get("entities") or []),refs,getattr(state,"current_topic","") if state else "",
             action.tool if route=="computer_action" and action_role=="request" else "",answer_type,ambiguity,confidence,
-            [],list(parsed.get("temporal") or []),incomplete,action_role,learning_role,route,role_evidence,details)
+            [],list(parsed.get("temporal") or []),incomplete,action_role,learning_role,route,role_evidence,details,request.observed())

@@ -1,0 +1,292 @@
+{
+  "commit": "3df752944b6828d4a64d288c092ee6fa18d63549",
+  "tracked_working_tree_clean": true,
+  "fixture": "offscreen Qt, fake STT/TTS, mocked desktop and command adapter, no hardware or network",
+  "cases": [
+    {
+      "id": "typed_voice_typed",
+      "answers": [
+        "5",
+        "5",
+        "5"
+      ],
+      "typed": {
+        "text": "۲+۳",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "voice": {
+        "text": "۲+۳",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "after": {
+        "text": "۲+۳",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "spoken": [
+        "5"
+      ],
+      "listen_calls": 1,
+      "behavior_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "preserve_draft",
+      "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+      "draft": "",
+      "latest": {
+        "text": "پایتخت فرانسه کجاست؟",
+        "intent": {
+          "name": "factual_question",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "dialogue_rule",
+          "candidates": {}
+        }
+      },
+      "behavior_pass": false
+    },
+    {
+      "id": "send_during_capture",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «این متن هنوز آماده نیست». برای این بخش شواهد کافی ندارم.",
+      "draft": "۵+۶",
+      "busy_during_capture": true,
+      "behavior_pass": false
+    },
+    {
+      "id": "voice_action",
+      "answer": "انجام شد.",
+      "latest": {
+        "text": "open notepad",
+        "intent": {
+          "name": "tool_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "computer_action",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "open_application",
+              "arguments": {
+                "name": "notepad"
+              }
+            }
+          }
+        }
+      },
+      "calls": 1,
+      "behavior_pass": false
+    },
+    {
+      "id": "voice_slash",
+      "answer": "fixture command",
+      "latest": {
+        "text": "open notepad",
+        "intent": {
+          "name": "tool_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "computer_action",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "open_application",
+              "arguments": {
+                "name": "notepad"
+              }
+            }
+          }
+        }
+      },
+      "calls": 1,
+      "behavior_pass": false
+    },
+    {
+      "id": "typed_literal_action",
+      "answer": "انجام شد.",
+      "latest": {
+        "text": "create folder Fixture-Q7",
+        "intent": {
+          "name": "tool_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "computer_action",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "create_folder",
+              "arguments": {
+                "path": "Fixture-Q7"
+              }
+            }
+          }
+        }
+      },
+      "arguments": {
+        "path": "Fixture-Q7"
+      },
+      "behavior_pass": true
+    },
+    {
+      "id": "explicit_read",
+      "answer": "15",
+      "latest": {
+        "text": "۷+۸",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "spoken": [
+        "15"
+      ],
+      "behavior_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "raw_newline",
+      "answer": "۱) نام شما هنوز در حافظه ثبت نشده است.\n۲) 2+4 = 6",
+      "latest": {
+        "text": "اسم من چیه؟ ۲+۴ چند میشه؟",
+        "intent": {
+          "name": "factual_question",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "compound",
+          "evidence": "canonical_route",
+          "candidates": {}
+        }
+      },
+      "spoken": [],
+      "behavior_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "file_voice_action",
+      "answer": "انجام شد.",
+      "latest": {
+        "text": "open calculator",
+        "intent": {
+          "name": "tool_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "computer_action",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "open_application",
+              "arguments": {
+                "name": "calculator"
+              }
+            }
+          }
+        }
+      },
+      "calls": 1,
+      "behavior_pass": false
+    },
+    {
+      "id": "file_segments",
+      "transcript": "چند است",
+      "expected": "دو به علاوه سه برابر چند است",
+      "behavior_pass": false
+    },
+    {
+      "id": "microphone_segments",
+      "transcript": "چند است",
+      "expected": "دو به علاوه سه برابر چند است",
+      "behavior_pass": false
+    },
+    {
+      "id": "voice_mission_mutation",
+      "voice_answer": "مأموریت «آمار توصیفی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: آمار توصیفی in the context of آمار توصیفی.\nدرس این بخش: A subject-neutral curriculum unit for آمار توصیفی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: آمار توصیفی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: آمار توصیفی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "before_typed": 1,
+      "typed_answer": "مأموریت «آمار توصیفی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: آمار توصیفی in the context of آمار توصیفی.\nدرس این بخش: A subject-neutral curriculum unit for آمار توصیفی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: آمار توصیفی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: آمار توصیفی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "after_typed": 1,
+      "gate_unchanged": true,
+      "behavior_pass": false
+    },
+    {
+      "id": "speaker_failure",
+      "result": {
+        "error": "OSError"
+      },
+      "behavior_pass": false
+    }
+  ]
+}

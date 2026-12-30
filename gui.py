@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from runtime.app import IranRuntime
+from core.turn_input import TurnInput
 from learning.missions import format_mission_candidate_review
 
 _GUI_LOCK_HANDLE = None
@@ -195,7 +196,7 @@ class ChatWindow(QMainWindow):
         self.search_row.show(); self.search.setFocus()
 
     def play_last_answer(self):
-        if self.last_answer and self.voice is not None:
+        if self.last_answer and self.voice is not None and "voice_listen" not in self._jobs:
             self._speak_answer(self.last_answer)
 
     def _set_stop_state(self, active):
@@ -310,18 +311,19 @@ class ChatWindow(QMainWindow):
             return
         self.voice.prepare()
         self.voice_button.setEnabled(False)
+        self.send.setEnabled(False)
         self.status.setText("در حال شنیدن فارسی… چند ثانیه صحبت کن")
         self._start_job("voice_listen", self.voice.listen, self._on_voice_input)
 
     def _on_voice_input(self, result):
         if self._closing: return
-        text = str(result.get("text", "")).strip()
-        if not result.get("ok") or not text:
+        text = str(result.get("text", "") or "")
+        if not result.get("ok") or not text.strip():
             self.status.setText("گفتاری تشخیص داده نشد؛ دوباره میکروفون را بزن" if
                                 result.get("reason") == "no_speech" else "ورودی صوتی آماده نشد: " + str(result.get("reason", "")))
             return
-        self.input.setPlainText(text)
-        self.send_message(voice_input=True)
+        # A transcript is its own turn, never a replacement for a typed draft.
+        self._submit_turn(TurnInput(text, "voice", "audio"))
 
     def _speak_answer(self, text):
         if self.voice is None or self._closing or not str(text).strip(): return
@@ -339,15 +341,29 @@ class ChatWindow(QMainWindow):
         else:
             self.status.setText("پخش صدا انجام نشد: " + str(result.get("reason", "")))
 
-    def send_message(self, *, voice_input=False):
-        if self.busy or self._closing or "autonomy" in self._jobs: return
-        text = self.input.toPlainText().strip()
-        if not text: return
-        self._reply_audio_requested = bool(voice_input or self.voice_read.isChecked())
-        self.input.clear(); self.add("شما", text); self.busy = True; self.send.setEnabled(False); self.status.setText("در حال پردازش...")
+    def send_message(self):
+        if self.busy or self._closing or "autonomy" in self._jobs or "voice_listen" in self._jobs:
+            return
+        request = TurnInput(self.input.toPlainText(), "typed",
+                            "audio" if self.voice_read.isChecked() else "text")
+        if not request.text: return
+        # A new typed turn supersedes old requested playback; manual/opt-in
+        # reading of the new answer remains possible.
+        if "voice_speak" in self._jobs and self.voice is not None:
+            self._pending_voice_answer = ""
+            self.voice.cancel()
+            self._cancelled_jobs.add("voice_speak")
+        if self._submit_turn(request):
+            self.input.clear()
+
+    def _submit_turn(self, request):
+        if self.busy or self._closing or "autonomy" in self._jobs or not request.text:
+            return False
+        self._reply_audio_requested = request.reply_mode == "audio"
+        self.add("شما", request.raw_text); self.busy = True; self.send.setEnabled(False); self.status.setText("در حال پردازش...")
         self._chat_cancelled = False; self._set_stop_state(True)
         self.thread = QThread(self)
-        self.worker = Worker(self.runtime, text)
+        self.worker = Worker(self.runtime, request)
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.thread.finished.connect(self._chat_finished)
@@ -357,6 +373,7 @@ class ChatWindow(QMainWindow):
         self.worker.done.connect(self._finish_worker)
         self.worker.fail.connect(self._finish_worker)
         self.thread.start()
+        return True
     def on_done(self, text, elapsed):
         if self._chat_cancelled or self._closing: return
         self.add("ایران", text); self.elapsed.setText(f"زمان: {elapsed:.3f} ثانیه")
@@ -389,7 +406,7 @@ class ChatWindow(QMainWindow):
     def _chat_finished(self):
         self.thread = None; self.worker = None
         self.busy = False
-        self.send.setEnabled(not self._closing)
+        self.send.setEnabled(not self._closing and "voice_listen" not in self._jobs)
         self._set_stop_state(bool(self._jobs) and not self._closing)
         if self._chat_cancelled and not self._closing:
             self._reply_audio_requested = False
@@ -447,6 +464,7 @@ class ChatWindow(QMainWindow):
         self._cancelled_jobs.discard(name)
         if name == "voice_listen":
             self.voice_button.setEnabled(self.voice is not None and not self._closing)
+            self.send.setEnabled(not self.busy and not self._closing)
         if name == "voice_speak" and self._pending_voice_answer and not self._closing:
             pending, self._pending_voice_answer = self._pending_voice_answer, ""
             self._speak_answer(pending)

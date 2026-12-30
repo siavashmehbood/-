@@ -21,6 +21,21 @@ class VoskSpeechToText(SpeechToText):
         if self._model is None:
             self._model = Model(self.model_path)
         return KaldiRecognizer(self._model, self.sample_rate)
+    @staticmethod
+    def _decode_chunks(rec, chunks, cancel_event=None):
+        """Retain finalized Vosk segments as well as the final unfinished tail."""
+        segments=[]
+        def append_result(raw):
+            text=str(json.loads(raw).get("text","") or "").strip()
+            if text:segments.append(text)
+        for data in chunks:
+            if cancel_event is not None and cancel_event.is_set():return ""
+            if rec.AcceptWaveform(data):
+                append_result(rec.Result())
+        if cancel_event is not None and cancel_event.is_set():return ""
+        append_result(rec.FinalResult())
+        return " ".join(segments)
+
     def transcribe_file(self,path):
         with wave.open(str(path),"rb") as wf:
             if wf.getnchannels()!=1 or wf.getsampwidth()!=2:
@@ -28,11 +43,7 @@ class VoskSpeechToText(SpeechToText):
             if wf.getframerate()!=self.sample_rate or wf.getcomptype()!="NONE":
                 raise ValueError("Vosk WAV sample rate must match the configured PCM rate")
             rec=self._recognizer()
-            while True:
-                data=wf.readframes(4000)
-                if not data: break
-                rec.AcceptWaveform(data)
-        return str(json.loads(rec.FinalResult()).get("text","")).strip()
+            return self._decode_chunks(rec,iter(lambda:wf.readframes(4000),b""))
     def listen(self, duration=5, cancel_event=None):
         try: import sounddevice as sd
         except ImportError as exc: raise VoiceUnavailable("sounddevice optional dependency is not installed") from exc
@@ -47,8 +58,7 @@ class VoskSpeechToText(SpeechToText):
                         return ""
                     if cancel_event is None: _time.sleep(.05)
         except Exception as exc: raise VoiceUnavailable(f"microphone unavailable: {type(exc).__name__}") from exc
-        for chunk in chunks: rec.AcceptWaveform(chunk)
-        return str(json.loads(rec.FinalResult()).get("text","")).strip()
+        return self._decode_chunks(rec,chunks,cancel_event)
 
 class TextToSpeech:
     def speak(self,text): raise NotImplementedError
@@ -95,9 +105,21 @@ class VoiceAssistant:
     def __init__(self,runtime,stt,tts=None,wake_word=None):
         self.runtime=runtime; self.stt=stt; self.tts=tts; self.wake_word=wake_word
     def handle_audio_file(self,path):
-        text=self.stt.transcribe_file(path)
+        return self.handle_transcript(self.stt.transcribe_file(path))
+    def handle_transcript(self,text,*,on_answer=None):
+        from core.turn_input import TurnInput
+        text=str(text or "")
+        if not text.strip():
+            return {"accepted":False,"transcript":text,"reason":"no_speech"}
         if self.wake_word and self.wake_word.enabled and not self.wake_word.detect(text):
             return {"accepted":False,"transcript":text}
-        answer=self.runtime.handle(text)
-        speech=self.tts.speak(answer) if self.tts else None
+        answer=self.runtime.handle(TurnInput(text,"voice","audio" if self.tts else "text"))
+        if on_answer is not None:on_answer(answer)
+        speech=None
+        if self.tts:
+            try:speech=self.tts.speak(answer)
+            except Exception as exc:
+                # The cognitive answer was already produced; a speaker failure
+                # must not erase it or invite repeating the request.
+                speech={"spoken":False,"reason":type(exc).__name__}
         return {"accepted":True,"transcript":text,"answer":answer,"speech":speech}

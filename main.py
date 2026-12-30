@@ -54,10 +54,9 @@ def run_cli():
                     assistant=VoiceAssistant(runtime,VoskSpeechToText(model),
                         WindowsTextToSpeech() if sys.platform=="win32" else None,WakeWord(os.environ.get("IRAN_WAKE_WORD","ایران"),True))
                     transcript=assistant.stt.listen()
-                    if assistant.wake_word.detect(transcript):
-                        answer=runtime.handle(transcript); print("ایران > "+answer)
-                        if assistant.tts: assistant.tts.speak(answer)
-                    else: print("Wake word detected نشد.")
+                    result=assistant.handle_transcript(transcript,on_answer=lambda answer:print("ایران > "+answer))
+                    if not result.get("accepted"): print("گفتار یا کلمهٔ بیدارباش تشخیص داده نشد.")
+                    elif (result.get("speech") or {}).get("reason"): print("پخش صدا انجام نشد: "+result["speech"]["reason"])
                 except Exception as exc: print(f"Voice unavailable: {type(exc).__name__}: {exc}")
                 continue
             if cmd=='/evaluate': print(evaluator.smoke_test()); continue

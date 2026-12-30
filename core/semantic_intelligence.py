@@ -139,6 +139,7 @@ class SemanticTurn:
     evidence: list[EvidenceRecord] = field(default_factory=list)
     semantic_answer: str = ""
     elapsed_ms: float = 0.0
+    input: dict = field(default_factory=dict)
 
     def public_trace(self):
         return {
@@ -151,6 +152,8 @@ class SemanticTurn:
             "resolved_reference_count": len(self.resolved_references),
             "evidence_count": len(self.evidence),
             "elapsed_ms": self.elapsed_ms,
+            "input_modality": self.input.get("modality","typed"),
+            "reply_mode": self.input.get("reply_mode","text"),
         }
 
 
@@ -650,7 +653,7 @@ class SemanticIntelligence:
             q.confidence=.92 if q.entity_id or q.subject else .78
         return q
 
-    def analyze(self,text,slots=None,source_turn=0):
+    def analyze(self,text,slots=None,source_turn=0,*,input_metadata=None):
         started=time.perf_counter(); slots=slots or {}
         linguistic=self.linguistic.analyze(text)
         utterance=self._utterance_type(text)
@@ -671,7 +674,7 @@ class SemanticIntelligence:
         resolved=[]
         if query.entity_id:
             resolved.append({"reference":query.reference or query.entity_type,"entity_id":query.entity_id,"confidence":query.confidence})
-        return SemanticTurn(linguistic,utterance,facts,query,resolved,elapsed_ms=round((time.perf_counter()-started)*1000,3))
+        return SemanticTurn(linguistic,utterance,facts,query,resolved,elapsed_ms=round((time.perf_counter()-started)*1000,3),input=dict(input_metadata or {}))
 
     def persist_explicit_facts(self,turn,user_model):
         if not turn.facts:return []

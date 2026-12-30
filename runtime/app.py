@@ -206,8 +206,10 @@ class IranRuntime:
     def handle(self, text):
         # One public ingress: capture the learning signal first, then let CognitiveSystem
         # own the decision between conversation, learning missions and tools.
-        self.input_fabric.ingest(text, source="user", input_type="conversation",
-                                 provenance={"channel": "runtime.handle"}, create_goal=True)
+        from core.turn_input import TurnInput
+        text = TurnInput.coerce(text)
+        self.input_fabric.ingest(text.raw_text, source="user", input_type="conversation",
+                                 provenance={"channel": "runtime.handle", **text.provenance()}, create_goal=True)
         return self.cognitive_system.dispatch(text)
 
     def _handle_learning_mission_intent(self, intent, source_request=""):

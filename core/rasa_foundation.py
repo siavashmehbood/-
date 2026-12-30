@@ -44,6 +44,7 @@ class RasaFoundationAdapter:
         entities=list(getattr(meaning,"entities",[]) or parsed.get("entities") or [])
         msg={"text":getattr(meaning,"normalized_text",""),"intent":intent,"entities":entities,
              "ambiguity":float(getattr(meaning,"ambiguity",0.0)),
+             "input":getattr(meaning,"input",{}),
              "roles":{"action":getattr(meaning,"action_role","none"),
                       "learning":getattr(meaning,"learning_role","none"),
                       "route":getattr(meaning,"route","conversation"),
