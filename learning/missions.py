@@ -109,51 +109,19 @@ class LearningMissionManager:
 
     @staticmethod
     def parse_intent(text):
-        """Return an intent only for clear learning/status/pause/resume language."""
-        raw = _clean(text)
-        t = raw.lower().replace("ي", "ی").replace("ك", "ک")
-        if not raw:
-            return None
-        status_marks = ("تا کجا", "چقدر یاد", "وضعیت مأموریت", "وضعیت ماموریت", "mission status", "how far")
-        if any(mark in t for mark in status_marks):
-            topic = re.split(r"تا کجا|چقدر یاد|وضعیت مأموریت|وضعیت ماموریت|mission status|how far", raw, flags=re.I)[0]
-            topic = re.sub(r"(رو|را|ـ|موضوع)\s*$", "", topic).strip()
-            return {"action": "status", "topic": topic}
-        if any(mark in t for mark in ("فعلا", "فعلاً", "موقتاً", "موقتا")) and any(x in t for x in ("متوقف", "pause", "بس کن")):
-            topic = re.sub(r"^(فعلا|فعلاً|موقتا|موقتاً)\s*", "", raw, flags=re.I)
-            topic = re.sub(r"\s*(رو|را)?\s*(متوقف کن|متوقف|pause|بس کن).*$", "", topic, flags=re.I)
-            return {"action": "pause", "topic": topic.strip()}
-        if any(x in t for x in ("ادامه بده", "ادامه‌ش بده", "ادامه اش بده", "ادامه کن", "ادامه بدهید", "continue", "resume")):
-            topic = re.split(r"ادامه(?:ش| اش)?\s*(?:بده|کن|بدهید)?|continue|resume", raw, maxsplit=1, flags=re.I)[0]
-            topic = re.sub(r"\s*(رو|را)\s*$", "", topic).strip()
-            reference_only = ("موضوع قبلی", "همون قبلی", "همان قبلی", "قبلی رو", "قبلی را",
-                              "همونو", "همان را", "اون رو", "آن را", "previous topic", "the previous one", "that")
-            if any(marker in t for marker in reference_only) or _key(topic) in {"", "یادگیری", "مأموریت", "ماموریت", "موضوع"}:
-                return None
-            return {"action": "continue", "topic": topic}
-        add_marks = ("به یادگیری اضافه کن", "به یادگیری اضافه", "اضافه کن به یادگیری", "add to learning", "add .* to my learning")
-        if any(re.search(mark, t) for mark in add_marks):
-            topic = re.split(r"(?:رو|را)?\s*(?:هم\s*)?(?:به یادگیری اضافه کن|به یادگیری اضافه|اضافه کن به یادگیری|add to learning)", raw, maxsplit=1, flags=re.I)[0]
-            topic = re.sub(r"\s*(رو|را)\s*$", "", topic).strip()
-            topic = re.sub(r"^(این موضوع|موضوع)\s*", "", topic)
-            return {"action": "create", "topic": topic, "scope": "full", "explicit_add": True} if topic else None
-        learn_marks = ("یادش بده", "یاد بده", "یاد بدهید", "آموزش بده", "آموزش بدهید", "یاد بگیر", "یاد بگیرم", "teach me", "teach ", "learn ")
-        if any(mark in t for mark in learn_marks):
-            # Topic is the explicit object before the learning verb.
-            matches = [t.find(mark) for mark in learn_marks if mark in t]
-            topic = raw[:min(matches)] if matches else ""
-            topic = re.sub(r"\b(?:teach me|teach|learn)\b.*$", "", topic, flags=re.I)
-            topic = re.sub(r"^(?:لطفا|لطفاً)\s*", "", topic, flags=re.I)
-            topic = re.sub(r"^(فقط|صرفا|صرفاً|only|just)\s*", "", topic, flags=re.I)
-            topic = re.sub(r"\s*(رو|را|را به من|رو به من)\s*$", "", topic, flags=re.I)
-            topic = re.sub(r"\s*(?:از صفر تا صد|از پایه تا پیشرفته|از پایه|از صفر|کامل|از ابتدا|from scratch|from the beginning|from basics to advanced).*$", "", topic, flags=re.I)
-            topic = re.sub(r"\s*(رو|را)\s*$", "", topic, flags=re.I)
-            if not topic:
-                return None
-            narrow = bool(re.search(r"(?:^|\s)(?:فقط|صرفا|صرفاً|only|just)(?:\s|$)", t))
-            full = bool(re.search(r"از صفر تا صد|از پایه تا پیشرفته|کامل|from scratch|from basics to advanced|full course", t))
-            return {"action": "create", "topic": _clean(topic), "scope": "narrow" if narrow and not full else "full", "explicit_add": False}
-        return None
+        """Compatibility projection for explicit mission commands only."""
+        from learning.intent import classify_learning
+        return classify_learning(text).mission_payload()
+
+    def exact_missions(self, topic):
+        """No substring matching for a state-changing control command."""
+        from core.semantic_intelligence import normalize_fa
+        key = normalize_fa(_key(topic)).lower()
+        if not key:
+            return []
+        return [m for m in self.list()
+                if normalize_fa(m.get("normalized_topic","")).lower() == key
+                or normalize_fa(_key(m.get("title"))).lower() == key]
 
     @staticmethod
     def _stable_id(topic, scope):

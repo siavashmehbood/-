@@ -1,0 +1,241 @@
+{
+  "commit": "504d28442fab0ceaed8bcf9211695bf58a2c1dab",
+  "tracked_working_tree_clean": false,
+  "cases": [
+    {
+      "id": "quoted",
+      "input": "عبارت «هندسه فضایی را یاد بگیر» یعنی چه؟",
+      "expected": "unchanged",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "goal": "",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "negative",
+      "input": "نمی‌خوام زبان ایتالیایی رو یاد بگیری",
+      "expected": "unchanged",
+      "answer": "باشه؛ مأموریت یادگیری جدیدی شروع نمی‌کنم و مأموریت‌های قبلی را تغییر نمی‌دهم.",
+      "goal": "",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "conditional",
+      "input": "اگر زبان اسپانیایی رو یاد بگیرم چی میشه؟",
+      "expected": "unchanged",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "goal": "",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "reported",
+      "input": "دوستم گفت زبان هلندی را یاد بگیر",
+      "expected": "unchanged",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "goal": "",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "user_goal",
+      "input": "می‌خوام اخترشناسی رو یاد بگیرم",
+      "expected": "study:اخترشناسی",
+      "answer": "می‌خواهی «اخترشناسی» را خودت یاد بگیری. برای این موضوع هنوز درس مستند آماده‌ای ندارم. کدام مبحث را می‌خواهی شروع کنی؟ اگر متن جزوه یا یک مثال داری، بفرست تا همان را قدم‌به‌قدم بررسی کنیم.",
+      "goal": "study:اخترشناسی",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "user_teach",
+      "input": "به من جبر خطی یاد بده",
+      "expected": "study:جبر خطی",
+      "answer": "می‌خواهی «جبر خطی» را خودت یاد بگیری. برای این موضوع هنوز درس مستند آماده‌ای ندارم. کدام مبحث را می‌خواهی شروع کنی؟ اگر متن جزوه یا یک مثال داری، بفرست تا همان را قدم‌به‌قدم بررسی کنیم.",
+      "goal": "study:جبر خطی",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "user_how",
+      "input": "چطور زبان سوئدی رو یاد بگیرم؟",
+      "expected": "study:زبان سوئدی",
+      "answer": "می‌خواهی «زبان سوئدی» را خودت یاد بگیری. برای این موضوع هنوز درس مستند آماده‌ای ندارم. کدام مبحث را می‌خواهی شروع کنی؟ اگر متن جزوه یا یک مثال داری، بفرست تا همان را قدم‌به‌قدم بررسی کنیم.",
+      "goal": "study:زبان سوئدی",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "ordinary_continue",
+      "input": "داستانم را ادامه بده",
+      "expected": "unchanged",
+      "answer": "کدام موضوع یا پاسخ قبلی را ادامه بدهم؟",
+      "goal": "",
+      "before": [],
+      "after": [],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "self_learn",
+      "input": "خودت زبان ترکی را یاد بگیر",
+      "expected": "create:زبان ترکی",
+      "answer": "مأموریت «زبان ترکی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: زبان ترکی in the context of زبان ترکی.\nدرس این بخش: A subject-neutral curriculum unit for زبان ترکی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: زبان ترکی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: زبان ترکی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "goal": "learning:mission_fbfd8af5e1b3d60bcca7:زبان ترکی",
+      "before": [],
+      "after": [
+        [
+          "زبان ترکی",
+          "active"
+        ]
+      ],
+      "explicit_mission_handler_calls": 1,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "explicit_add",
+      "input": "زبان فرانسوی رو هم به یادگیری اضافه کن",
+      "expected": "create:زبان فرانسوی",
+      "answer": "مأموریت «زبان فرانسوی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: زبان فرانسوی in the context of زبان فرانسوی.\nدرس این بخش: A subject-neutral curriculum unit for زبان فرانسوی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: زبان فرانسوی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: زبان فرانسوی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "goal": "learning:mission_bb8fbc980f5fcab22306:زبان فرانسوی",
+      "before": [],
+      "after": [
+        [
+          "زبان فرانسوی",
+          "active"
+        ]
+      ],
+      "explicit_mission_handler_calls": 1,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "legacy_narrow",
+      "input": "فقط احتمال شرطی رو یاد بده",
+      "expected": "create:احتمال شرطی",
+      "answer": "مأموریت «احتمال شرطی» ایجاد/بازیابی شد (narrow). برنامهٔ درسی 2 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Prerequisite check for احتمال شرطی in the context of احتمال شرطی.\nدرس این بخش: Identify and verify the concepts needed before studying احتمال شرطی; record gaps rather than assuming prior knowledge. هدف آن Learner can accurately explain Prerequisite check for احتمال شرطی. و مهارت قابل‌سنجش آن Learner can apply Prerequisite check for احتمال شرطی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "goal": "learning:mission_b1f82c93e1cdc8eb867c:احتمال شرطی",
+      "before": [],
+      "after": [
+        [
+          "احتمال شرطی",
+          "active"
+        ]
+      ],
+      "explicit_mission_handler_calls": 1,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "fuzzy_pause",
+      "input": "فعلا زبان سوئدی را متوقف کن",
+      "expected": "unchanged",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «فعلا زبان سوئدی را متوقف کن». برای این بخش شواهد کافی ندارم.",
+      "goal": "فعلا زبان سوئدی را متوقف کن",
+      "before": [
+        [
+          "زبان سوئدی پیشرفته",
+          "active"
+        ]
+      ],
+      "after": [
+        [
+          "زبان سوئدی پیشرفته",
+          "active"
+        ]
+      ],
+      "explicit_mission_handler_calls": 0,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "explicit_pause",
+      "input": "مأموریت زبان سوئدی پیشرفته را متوقف کن",
+      "expected": "pause:زبان سوئدی پیشرفته",
+      "answer": "مأموریت «زبان سوئدی پیشرفته» متوقف شد؛ نقطهٔ ادامه ذخیره شد.",
+      "goal": "",
+      "before": [
+        [
+          "زبان سوئدی پیشرفته",
+          "active"
+        ]
+      ],
+      "after": [
+        [
+          "زبان سوئدی پیشرفته",
+          "paused"
+        ]
+      ],
+      "explicit_mission_handler_calls": 1,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "status",
+      "input": "زبان سوئدی پیشرفته تا کجا یاد گرفته؟",
+      "expected": "status",
+      "answer": "مأموریت یادگیری: زبان سوئدی پیشرفته\nپیشرفت: 0.0٪\nمرحله: foundation\nدرس جاری: Foundations and prerequisite concepts: زبان سوئدی پیشرفته\nدرس‌های گذرانده: هنوز هیچ‌کدام\nنقاط نیازمند تقویت: ندارد\nگام بعدی: prepare_lesson",
+      "goal": "",
+      "before": [
+        [
+          "زبان سوئدی پیشرفته",
+          "active"
+        ]
+      ],
+      "after": [
+        [
+          "زبان سوئدی پیشرفته",
+          "active"
+        ]
+      ],
+      "explicit_mission_handler_calls": 1,
+      "gate_unchanged": true,
+      "pass": true
+    },
+    {
+      "id": "explicit_resume",
+      "input": "زبان سوئدی پیشرفته را ادامه بده",
+      "expected": "resume:زبان سوئدی پیشرفته",
+      "answer": "مأموریت «زبان سوئدی پیشرفته» از checkpoint ادامه یافت.\nدرس این بخش: A subject-neutral curriculum unit for زبان سوئدی پیشرفته; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: زبان سوئدی پیشرفته. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: زبان سوئدی پیشرفته to a new example.\nتمرین: attempt a worked example and a novel transfer task",
+      "goal": "learning:mission_2eb9f92f8bff81d4a5fc:زبان سوئدی پیشرفته",
+      "before": [
+        [
+          "زبان سوئدی پیشرفته",
+          "paused"
+        ]
+      ],
+      "after": [
+        [
+          "زبان سوئدی پیشرفته",
+          "active"
+        ]
+      ],
+      "explicit_mission_handler_calls": 1,
+      "gate_unchanged": true,
+      "pass": true
+    }
+  ]
+}

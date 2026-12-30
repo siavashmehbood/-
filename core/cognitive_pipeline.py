@@ -1297,7 +1297,9 @@ class CognitivePipeline:
         tutorial, support = preflight.tutorial, preflight.support
         rename_request = self._project_rename_request(text)
         selection = self._project_selection_request(text) if compound_plan is None else ""
-        goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection else self._preflight_conversation_route(text)
+        study_request = preflight.learning
+        study_only = study_request is not None and study_request.kind in {"user_study","mention"}
+        goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection or study_only else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
@@ -1332,6 +1334,24 @@ class CognitivePipeline:
                 e.state.references.pop(TUTOR_KEY,None)
                 e.state.save(e.state_path)
             return answer
+        if study_only:
+            from core.turn_preflight import expire_scopes
+            expire_scopes(e.state)
+            if study_request.kind == "user_study":
+                e.state.active_goal = "study:" + study_request.topic
+                answer = (f"می‌خواهی «{study_request.topic}» را خودت یاد بگیری. "
+                          "برای این موضوع هنوز درس مستند آماده‌ای ندارم. کدام مبحث را می‌خواهی شروع کنی؟ "
+                          "اگر متن جزوه یا یک مثال داری، بفرست تا همان را قدم‌به‌قدم بررسی کنیم.")
+                status = "USER_STUDY"
+            else:
+                answer = ("باشه؛ مأموریت یادگیری جدیدی شروع نمی‌کنم و مأموریت‌های قبلی را تغییر نمی‌دهم."
+                          if study_request.reason == "negated" else
+                          "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. "
+                          "اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.")
+                status = "LEARNING_MENTION"
+            self._emit("learning_request_role",{"role":study_request.kind,"mission_action":False,"canonical":True})
+            return self._persist_answer(text,answer,"META",.90,evidence=[],realize=False,
+                                        reasoning_status="PRACTICAL_"+status)
         if preflight.quantity is None and compound_plan is None:
             e.state.references.pop("quantity_context", None)
         if is_source_query(text):
