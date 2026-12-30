@@ -1312,6 +1312,16 @@ class CognitivePipeline:
         foundation_parsed["input"] = foundation_meaning.input
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
         from core.answer_provenance import is_source_query, explain
+        from core.persian_text import ambiguous_action_text, hidden_numeric_boundary
+        if (compound_plan is None and preflight.action is not None
+                and preflight.action.kind == "mention" and ambiguous_action_text(preflight.raw_text)):
+            return self._persist_answer(text,"این دستور به‌دلیل نشانهٔ نامرئی یا چندخطی بودن روشن نیست و اجرا نشد؛ یک دستور مشخص را جداگانه بنویس.",
+                                        "META", .90, evidence=[], realize=False, reasoning_status="INPUT_NEEDS_CLARIFICATION")
+        if (hidden_numeric_boundary(preflight.raw_text)
+                and re.match(r"^(?:حاصل |نتیجه |محاسبه )?[+−-]?\d",text)
+                and re.search(r"[+*/×÷−-]|به توان|ضربدر|تقسیم بر|به علاوه|منهای",text)):
+            return self._persist_answer(text,"بین رقم‌های عبارت نشانهٔ نامرئی هست. لطفاً عدد و عملگر را روشن و جداگانه بنویس تا نتیجهٔ اشتباه ندهم.",
+                                        "META", .90, evidence=[], realize=False, reasoning_status="INPUT_NEEDS_CLARIFICATION")
         if support is not None:
             for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
                 e.state.references.pop(key,None)
@@ -1707,7 +1717,16 @@ class CognitivePipeline:
         if foundation_meaning.dialogue_act == "meta_conversation" or asks_last_user_turn:
             users=list(getattr(e.state,"recent_user_turns",[]) or [])
             assistants=list(getattr(e.state,"recent_assistant_turns",[]) or [])
-            prior_users=[clean(x) for x in users if clean(x) and clean(x)!=text]
+            # The tracker has the original input, including orthography and
+            # newlines. The current user event is already ingested; skip just
+            # that event, not every prior occurrence of the same text.
+            observed = [event.get("data",{}) for event in self.conversation_foundation.current_state()["events"]
+                        if event.get("type")=="user"]
+            prior_users = [event.get("input",{}).get("raw_text",event.get("text",""))
+                           for event in observed[:-1]]
+            prior_users = [x for x in prior_users if str(x).strip()]
+            if not prior_users:
+                prior_users=[str(x) for x in users if str(x).strip()]
             if asks_last_user_turn or any(x in low for x in ("آخرین چیزی که گفتم","من چی پرسیدم")):
                 answer=(f"آخرین چیزی که گفتی: «{prior_users[-1]}»." if prior_users else
                         "هنوز پیام قبلی مشخصی در این گفتگو نداریم.")
@@ -2301,7 +2320,7 @@ class CognitivePipeline:
         if explicit_correction and previous_question and previous_answer:
             result = self.self_correction.record_correction(previous_question, previous_answer, text)
             self._emit("self_correction_recorded", {"question": previous_question, "correction": result.get("correction", ""), "lesson": result.get("lesson", "")})
-        if feedback_kind == "neutral" and not explicit_correction:
+        if feedback_kind == "neutral" and not explicit_correction and foundation_meaning.dialogue_act!="calculation_request":
             learned = self.self_correction.retrieve(text, limit=5, threshold=.20)
             strong = next((row for row in learned if row.get("kind") == "correction" and float(row.get("question_match", 0)) >= .88 and row.get("correction")), None)
             if strong:

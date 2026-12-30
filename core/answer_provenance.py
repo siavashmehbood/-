@@ -9,8 +9,9 @@ KEY = "last_answer_provenance"
 
 
 def normalize(text):
-    return re.sub(r"\s+", " ", str(text or "").replace("‌"," ").replace("ي","ی").replace("ك","ک")
-                  .translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩","01234567890123456789"))).strip()
+    from core.persian_text import normalize_prose
+    from core.persian_numbers import DIGITS
+    return normalize_prose(text,joiners="space").translate(DIGITS)
 
 
 def is_source_query(text):

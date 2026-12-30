@@ -29,3 +29,36 @@ def parse_quantity_integer(text):
         n = int(text)
         return n if n <= MAX_QUANTITY else None
     return parse_word_number(text)
+
+def _expression_operand(token):
+    from core.persian_text import normalize_prose
+    token = normalize_prose(token,joiners="space").translate(DIGITS).replace("٫",".").replace("−","-")
+    if re.fullmatch(r'[-+]?[0-9]+(?:\.[0-9]+)?', token):
+        sign = token[0] if token[0] in '+-' else ''
+        whole, dot, fraction = token[len(sign):].partition('.')
+        return sign+(whole.lstrip('0') or '0')+dot+fraction
+    return parse_word_number(token)
+
+
+
+def parse_word_expression(text):
+    """Closed single-operation grammar: expression text only, no execution."""
+    from core.persian_text import normalize_prose
+    op_patterns = (
+        ('به توان', '**'), ('ضربدر', '*'), ('ضرب در', '*'),
+        ('تقسیم بر', '/'), ('به علاوه', '+'), ('بعلاوه', '+'), ('منهای', '-'),
+    )
+    # Full expressions only. Keep decimal marks; remove only bounded
+    # request suffixes, not punctuation/syllables inside numbers.
+    clean = normalize_prose(text,joiners="space").lower().rstrip("؟?!،").strip()
+    if re.search(r"[آ-ی]\.$",clean):clean=clean[:-1]
+    clean = re.sub(r"^(?:فقط جواب بده)[،,]? +","",clean)
+    clean = re.sub(r"(?:[؟?!.،,]+ *| +)فقط جواب بده$","",clean).rstrip("؟?!،").strip()
+    clean = re.sub(r"(?:[،,]? +)(?:چند(?: میشه| می شه| می شود| میشود| است| هست)?|چنده)$","",clean)
+    for marker, op in op_patterns:
+        pieces=re.split(r"(?<!\w)"+re.escape(marker)+r"(?!\w)",clean)
+        if len(pieces)!=2:continue
+        a,b=(_expression_operand(x) for x in pieces)
+        if a is not None and b is not None:
+            return f'{a}{op}{b}'
+    return None

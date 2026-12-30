@@ -65,6 +65,10 @@ class InputFabric:
         if not text:
             return []
         units=[]
+        if input_type=="conversation":
+            from core.persian_numbers import parse_word_expression
+            if parse_word_expression(text) is not None:
+                return [{"kind":"question","content":text,"reusable":False}]
         correction_re=r"^(نه|اشتباه|اصلاح|درستش|غلط|تصحیح|تصحيح|اصلاح کن|درست کن)\b"
         is_question = "؟" in text or "?" in text or re.match(r"^(آیا|چرا|چطور|چگونه|کدام|کی|چه|مگر|ممکن است)\b",text)
         if is_question:

@@ -41,9 +41,8 @@ class AdvancedLanguage:
         'status': ('وضعیت','سلامت','آنلاین','آماده','کار می‌کنی'),
     }
     def normalize(self, text):
-        t=str(text).strip().replace('ي','ی').replace('ى','ی').replace('ك','ک')
-        t=re.sub(r'[\u200c]{2,}','‌',t); t=re.sub(r'\s+',' ',t)
-        return t
+        from core.persian_text import normalize_prose
+        return normalize_prose(str(text))
 
     def tokens(self, text):
         return re.findall(r'[آ-یA-Za-z][آ-یA-Za-z0-9‌_-]*', self.normalize(text).lower())

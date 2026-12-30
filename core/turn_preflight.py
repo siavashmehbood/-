@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
-from core.dialogue import clean
+from core.persian_text import normalize_prose
 from core.compound_turn import CompoundPlan
 from core.turn_input import TurnInput
 
@@ -75,7 +75,7 @@ def prepare_turn(pipeline, text):
     state = pipeline.engine.state
     request = TurnInput.coerce(text)
     raw = request.text
-    normalized = clean(raw)
+    normalized = normalize_prose(raw)
     refs = {key: deepcopy(state.references.get(key)) for key in SCOPE_KEYS}
     identity = (raw, normalized, state.turns, id(state), _scope_stamp(state))
     # Compound splitting must see newlines and quote boundaries before clean()

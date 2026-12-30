@@ -25,7 +25,8 @@ CORRECTION_PREFIXES = ("نه", "منظورم", "اشتباهه", "اشتباه �
 
 
 def clean(text):
-    return re.sub(r"\s+", " ", str(text).strip().replace("ي", "ی").replace("ك", "ک"))
+    from core.persian_text import normalize_prose
+    return normalize_prose(str(text), strip_marks=False)
 
 
 def bare(text):
@@ -49,6 +50,9 @@ def is_follow_up(text):
 
 def is_correction(text):
     b = bare(text)
+    if b.startswith("نه "):
+        from core.persian_numbers import parse_word_expression
+        if parse_word_expression(b) is not None:return False
     return any(b.startswith(p) for p in CORRECTION_PREFIXES) and len(b) > 2
 
 

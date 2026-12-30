@@ -280,6 +280,10 @@ class CognitiveSystem:
         except Exception:
             pass
         answer = self.pipeline.run(text, preflight=preflight)
+        # Verify the same orthographic recognition view used to derive the
+        # answer; the original input remains in the per-turn observation.
+        from core.persian_text import normalize_prose
+        text = normalize_prose(text)
         # All legacy short routes must pass the same actual consistency check.
         # This is a narrow check, not proof that a factual claim is true.
         final_evidence = getattr(self.pipeline, "last_verification_evidence", None)
