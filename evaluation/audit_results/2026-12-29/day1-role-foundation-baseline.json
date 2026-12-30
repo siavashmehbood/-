@@ -1,0 +1,257 @@
+{
+  "commit": "0a996dbdf207e6fa2684f596fb557306610c89b6",
+  "tracked_working_tree_clean": true,
+  "desktop_adapter": "recorded mock, no actual OS action",
+  "cases": [
+    {
+      "id": "action_mention",
+      "input": "دوستم گفت نوت پد را باز کن",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «دوستم گفت نوت پد را باز کن». برای این بخش شواهد کافی ندارم.",
+      "latest": {
+        "text": "دوستم گفت نوت پد را باز کن",
+        "intent": {
+          "name": "tool_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {
+        "requested_action": "دوستم گفت نوت پد را باز کن"
+      },
+      "outcome": {
+        "answer_type": "ACTION",
+        "verification": "REPAIR"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "action_negative",
+      "input": "نمی‌خوام صدا رو بیشتر کنی",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "latest": {
+        "text": "نمی‌خوام صدا رو بیشتر کنی",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "GROUNDED",
+        "verification": "REPAIR"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "action_request",
+      "input": "لطفا ماشین حساب را باز کن",
+      "answer": "انجام شد.",
+      "latest": {},
+      "slots": {},
+      "outcome": {},
+      "adapter_calls": 1,
+      "gate_unchanged": true,
+      "behavioral_pass": false,
+      "contract_pass": false
+    },
+    {
+      "id": "action_failure",
+      "input": "صدا رو قطع کن",
+      "answer": "عملیات تأیید نشد: fixture",
+      "latest": {},
+      "slots": {},
+      "outcome": {},
+      "adapter_calls": 1,
+      "gate_unchanged": true,
+      "behavioral_pass": false,
+      "contract_pass": false
+    },
+    {
+      "id": "user_study",
+      "input": "به من زیست شناسی سلولی یاد بده",
+      "answer": "می‌خواهی «زیست شناسی سلولی» را خودت یاد بگیری. برای این موضوع هنوز درس مستند آماده‌ای ندارم. کدام مبحث را می‌خواهی شروع کنی؟ اگر متن جزوه یا یک مثال داری، بفرست تا همان را قدم‌به‌قدم بررسی کنیم.",
+      "latest": {
+        "text": "به من زیست شناسی سلولی یاد بده",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "META",
+        "verification": "PASS"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "learning_mention",
+      "input": "دوستم گفت زبان عربی را یاد بگیر",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "latest": {
+        "text": "دوستم گفت زبان عربی را یاد بگیر",
+        "intent": {
+          "name": "learning_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "META",
+        "verification": "PASS"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "learning_info",
+      "input": "در مورد یادگیری زبان پرتغالی اطلاعات بده",
+      "answer": "هدف یادگیری را گرفتم: «در مورد یادگیری زبان پرتغالی اطلاعات بده». آن را به‌عنوان هدف فعال مکالمه نگه می‌دارم و مسیر یادگیری باید از Learning Mission و Gate موجود عبور کند.",
+      "latest": {
+        "text": "در مورد یادگیری زبان پرتغالی اطلاعات بده",
+        "intent": {
+          "name": "learning_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "LEARNING",
+        "verification": "REPAIR"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": false,
+      "contract_pass": false
+    },
+    {
+      "id": "mission",
+      "input": "خودت هندسه تحلیلی را یاد بگیر",
+      "answer": "مأموریت «هندسه تحلیلی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: هندسه تحلیلی in the context of هندسه تحلیلی.\nدرس این بخش: A subject-neutral curriculum unit for هندسه تحلیلی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: هندسه تحلیلی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: هندسه تحلیلی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "latest": {},
+      "slots": {},
+      "outcome": {},
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": false,
+      "contract_pass": false
+    },
+    {
+      "id": "ordinary_continue",
+      "input": "داستان را ادامه بده",
+      "answer": "کدام موضوع یا پاسخ قبلی را ادامه بدهم؟",
+      "latest": {
+        "text": "داستان را ادامه بده",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "CONTINUATION",
+        "verification": "PASS"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": true,
+      "contract_pass": false
+    },
+    {
+      "id": "unknown_input",
+      "input": "غزرچطشپ",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «غزرچطشپ». برای این بخش شواهد کافی ندارم.",
+      "latest": {
+        "text": "غزرچطشپ",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "GROUNDED",
+        "verification": "REPAIR"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": false,
+      "contract_pass": false
+    },
+    {
+      "id": "missing_reference",
+      "input": "اون یکی؟",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "latest": {
+        "text": "اون یکی؟",
+        "intent": {
+          "name": "clarification",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.65
+      },
+      "slots": {},
+      "outcome": {
+        "answer_type": "GROUNDED",
+        "verification": "PASS"
+      },
+      "adapter_calls": 0,
+      "gate_unchanged": true,
+      "behavioral_pass": false,
+      "contract_pass": false
+    },
+    {
+      "id": "action_scope_restart",
+      "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+      "first": {},
+      "second": {
+        "text": "پایتخت فرانسه کجاست؟",
+        "intent": {
+          "name": "factual_question",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "restored": {
+        "text": "پایتخت فرانسه کجاست؟",
+        "intent": {
+          "name": "factual_question",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0
+      },
+      "first_slots": {},
+      "restored_slots": {},
+      "adapter_calls": 1,
+      "contract_pass": false,
+      "behavioral_pass": false
+    }
+  ]
+}

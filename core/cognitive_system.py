@@ -86,6 +86,28 @@ class CognitiveSystem:
         self.dialogue._canonical_pipeline = pipeline
         return pipeline
 
+    def _observe_side_route(self, preflight, route):
+        """Observe a selected natural-language side route exactly once.
+
+        Tracking intent is not a receipt; the outcome is recorded separately
+        by the decision owner only after the corresponding handler returns.
+        """
+        parsed = self.dialogue._parse(preflight.text, compound_plan=preflight.compound)
+        meaning = self.dialogue.understanding.analyze(
+            preflight.text, self.dialogue.state, parsed,
+            preflight=preflight, route=route)
+        self.pipeline.conversation_foundation.ingest(meaning, parsed)
+
+    def _record_side_outcome(self, route, verification):
+        foundation = self.pipeline.conversation_foundation
+        foundation.record_outcome(route, verification)
+        try:
+            foundation.save()
+        except OSError:
+            # Tracking failure must not turn a completed operation into an
+            # apparent failure or encourage a duplicate action retry.
+            self.pipeline._emit("foundation_save_failed", {"route":route})
+
     def dispatch(self, text: str) -> str:
         """Single ingress for every user interaction.
 
@@ -129,7 +151,9 @@ class CognitiveSystem:
         if learning_intent:
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
+            self._observe_side_route(preflight, "learning_mission")
             result=self.runtime._handle_learning_mission_intent(learning_intent,clean_text)
+            self._record_side_outcome("LEARNING_MISSION", "NOT_VERIFIED")
             matches = self.runtime.learning_missions.exact_missions(learning.topic)
             if learning.action == "create":
                 matches = [m for m in matches if m.get("requested_scope") == learning.scope]
@@ -149,11 +173,11 @@ class CognitiveSystem:
             if tool_name and tool_name in {"open_application","screenshot","set_volume","create_folder"}:
                 # A router suggestion is not authority. The parsed full-turn
                 # request must authorize the exact tool and arguments.
-                from core.tool_router import classify_action
-                if classify_action(clean_text).candidate() != (tool_name, arguments):
+                if preflight.action is None or preflight.action.candidate() != (tool_name, arguments):
                     return self.turn(clean_text, preflight=preflight)
                 if expire_scopes(state) or receipt_cleared:
                     state.save(self.dialogue.state_path)
+                self._observe_side_route(preflight, "computer_action")
                 # Phase 2: Phase-1 semantics become a Soar candidate evaluation.
                 # CognitiveSystem still owns the allow/deny decision and Jarvis
                 # remains a subordinate executor.
@@ -175,14 +199,17 @@ class CognitiveSystem:
                         self.last_answer="عملیات اجرا نشد: موتور شناختی اقدام قابل اتکایی انتخاب نکرد."
                         self.last_output={"computer_action":{"success":False,"reason":"soar_not_authorized"},
                                           "cognitive_cycle":cycle.to_dict(),"answer":self.last_answer}
+                        self._record_side_outcome("COMPUTER_ACTION", "NOT_EXECUTED")
                         return self.last_answer
                 except Exception as exc:
                     self.last_answer="عملیات اجرا نشد: ارزیابی شناختی اقدام در دسترس نیست."
                     self.last_output={"computer_action":{"success":False,"reason":"cognitive_engine_error",
                                                          "error_type":type(exc).__name__},
                                       "answer":self.last_answer}
+                    self._record_side_outcome("COMPUTER_ACTION", "NOT_EXECUTED")
                     return self.last_answer
                 outcome = self.runtime.computer_use.execute(clean_text, tool_name, arguments)
+                self._record_side_outcome("COMPUTER_ACTION", "PASS" if outcome.get("success") else "UNKNOWN")
                 self.last_answer = ("انجام شد." if outcome.get("success") else
                                     f"عملیات تأیید نشد: {outcome.get('verification',{}).get('reason','unknown')}")
                 self.last_output = {"computer_action": outcome,

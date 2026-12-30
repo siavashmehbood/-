@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from core.sequence_tutoring import TutorReply
     from core.quantity_reasoning import QuantityResult
     from learning.intent import LearningIntent
+    from core.tool_router import ActionIntent
 
 from core.practical_support import KEY as STUDY_KEY
 from core.sequence_tutoring import KEY as TUTOR_KEY
@@ -38,6 +39,7 @@ class TurnPreflight:
     owned_property: tuple | None = None
     schedule: bool = False
     learning: "LearningIntent | None" = None
+    action: "ActionIntent | None" = None
 
     @property
     def routes_to_conversation(self):
@@ -73,14 +75,16 @@ def prepare_turn(pipeline, text):
     identity = (raw, normalized, state.turns, id(state), _scope_stamp(state))
     # Compound splitting must see newlines and quote boundaries before clean()
     # collapses whitespace. The answer analyzer shares this exact plan.
+    from core.tool_router import classify_action
+    action = classify_action(raw)
     compound = analyze_compound(raw)
     support = support_reply(normalized, refs[STUDY_KEY])
     tutorial = None if support is not None else tutor_reply(normalized, refs[TUTOR_KEY], state.turns)
     if support is not None or tutorial is not None or compound is not None:
-        return TurnPreflight(*identity, compound, support, tutorial)
+        return TurnPreflight(*identity, compound, support, tutorial, action=action)
     quantity = pipeline.reasoning_planning.reason_quantities(normalized, refs["quantity_context"])
     if quantity is not None:
-        return TurnPreflight(*identity, quantity=quantity)
+        return TurnPreflight(*identity, quantity=quantity, action=action)
     schedule = recognizes(normalized)
     user_model = pipeline.runtime.user_model
     # Preserve pipeline priority: owned property is checked before scheduling.
@@ -89,7 +93,7 @@ def prepare_turn(pipeline, text):
     learning = classify_learning(raw) if owned is None and not schedule else None
     return TurnPreflight(*identity,
                          owned_property=tuple(owned.items()) if owned is not None else None,
-                         schedule=schedule, learning=learning)
+                         schedule=schedule, learning=learning, action=action)
 
 
 def expire_scopes(state):
