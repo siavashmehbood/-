@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from core.dialogue import clean
 from core.compound_turn import CompoundPlan
+from core.turn_input import TurnInput
 
 if TYPE_CHECKING:
     from core.practical_support import Reply
@@ -40,6 +41,7 @@ class TurnPreflight:
     schedule: bool = False
     learning: "LearningIntent | None" = None
     action: "ActionIntent | None" = None
+    request: TurnInput | None = None
 
     @property
     def routes_to_conversation(self):
@@ -49,7 +51,9 @@ class TurnPreflight:
                 or (self.learning is not None and self.learning.kind in {"user_study", "mention"}))
 
     def matches(self, text, state):
-        return (self.raw_text == str(text) and self.turn == state.turns
+        return (self.raw_text == TurnInput.coerce(text).text
+                and (not isinstance(text, TurnInput) or self.request == text)
+                and self.turn == state.turns
                 and self.state_id == id(state) and self.scope_stamp == _scope_stamp(state))
 
 
@@ -69,7 +73,8 @@ def prepare_turn(pipeline, text):
     from core.sequence_tutoring import respond as tutor_reply
     from core.constraint_planning import recognizes
     state = pipeline.engine.state
-    raw = str(text)
+    request = TurnInput.coerce(text)
+    raw = request.text
     normalized = clean(raw)
     refs = {key: deepcopy(state.references.get(key)) for key in SCOPE_KEYS}
     identity = (raw, normalized, state.turns, id(state), _scope_stamp(state))
@@ -81,10 +86,10 @@ def prepare_turn(pipeline, text):
     support = support_reply(normalized, refs[STUDY_KEY])
     tutorial = None if support is not None else tutor_reply(normalized, refs[TUTOR_KEY], state.turns)
     if support is not None or tutorial is not None or compound is not None:
-        return TurnPreflight(*identity, compound, support, tutorial, action=action)
+        return TurnPreflight(*identity, compound, support, tutorial, action=action, request=request)
     quantity = pipeline.reasoning_planning.reason_quantities(normalized, refs["quantity_context"])
     if quantity is not None:
-        return TurnPreflight(*identity, quantity=quantity, action=action)
+        return TurnPreflight(*identity, quantity=quantity, action=action, request=request)
     schedule = recognizes(normalized)
     user_model = pipeline.runtime.user_model
     # Preserve pipeline priority: owned property is checked before scheduling.
@@ -93,7 +98,7 @@ def prepare_turn(pipeline, text):
     learning = classify_learning(raw) if owned is None and not schedule else None
     return TurnPreflight(*identity,
                          owned_property=tuple(owned.items()) if owned is not None else None,
-                         schedule=schedule, learning=learning, action=action)
+                         schedule=schedule, learning=learning, action=action, request=request)
 
 
 def expire_scopes(state):

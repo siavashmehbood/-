@@ -1286,7 +1286,10 @@ class CognitivePipeline:
             return "چیزی برای پردازش دریافت نکردم."
         from core.turn_preflight import prepare_turn, STUDY_KEY, TUTOR_KEY
         if preflight is None or not preflight.matches(text, e.state):
-            preflight = prepare_turn(self, text)
+            # Recompute stale recognizers without silently relabelling a
+            # transcript as typed input.
+            original = getattr(preflight, "request", None)
+            preflight = prepare_turn(self, original if original and original.text == str(text).strip() else text)
         compound_plan = preflight.compound
         text = preflight.text
         explicit_why_question = bool(re.match(r"^چرا\s+\S+", text))
@@ -1306,6 +1309,7 @@ class CognitivePipeline:
         # the sole decision owner and all answer/tool/learning decisions stay below.
         foundation_parsed = e._parse(text, compound_plan=compound_plan)
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed, preflight=preflight)
+        foundation_parsed["input"] = foundation_meaning.input
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
         from core.answer_provenance import is_source_query, explain
         if support is not None:
@@ -2145,7 +2149,8 @@ class CognitivePipeline:
             foundation_slots=self.conversation_foundation.current_state().get("slots",{})
             source_turn=int(getattr(e.state,"turns",0) or 0) + 1
             semantic_turn=self.semantic_intelligence.analyze(
-                text,slots=foundation_slots,source_turn=source_turn)
+                text,slots=foundation_slots,source_turn=source_turn,
+                input_metadata=foundation_meaning.input)
             self.last_semantic_turn=semantic_turn
             semantic_stored=self.semantic_intelligence.persist_explicit_facts(
                 semantic_turn,self.runtime.user_model)
@@ -2176,7 +2181,8 @@ class CognitivePipeline:
 
             self._emit("semantic_analysis",semantic_turn.public_trace())
             e.last_semantic_trace={
-                "raw_input": text,
+                "raw_input": foundation_meaning.raw_text,
+                "input": foundation_meaning.input,
                 "linguistic_analysis": semantic_turn.linguistic.to_dict(),
                 "entities": [__import__("dataclasses").asdict(x) for x in semantic_turn.linguistic.entities],
                 "facts": [__import__("dataclasses").asdict(x) for x in semantic_turn.facts],

@@ -1,0 +1,341 @@
+{
+  "commit": "3df752944b6828d4a64d288c092ee6fa18d63549",
+  "tracked_working_tree_clean": false,
+  "fixture": "offscreen Qt, fake STT/TTS, mocked desktop and command adapter, no hardware or network",
+  "cases": [
+    {
+      "id": "typed_voice_typed",
+      "answers": [
+        "5",
+        "5",
+        "5"
+      ],
+      "typed": {
+        "text": "۲+۳",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "typed",
+          "reply_mode": "text",
+          "raw_text": "۲+۳"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "voice": {
+        "text": "۲+۳",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "voice",
+          "reply_mode": "audio",
+          "raw_text": "۲+۳"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "after": {
+        "text": "۲+۳",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "typed",
+          "reply_mode": "text",
+          "raw_text": "۲+۳"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "spoken": [
+        "5"
+      ],
+      "listen_calls": 1,
+      "behavior_pass": true,
+      "contract_pass": true
+    },
+    {
+      "id": "preserve_draft",
+      "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+      "draft": "این پیش‌نویس را نگه دار",
+      "latest": {
+        "text": "پایتخت فرانسه کجاست؟",
+        "intent": {
+          "name": "factual_question",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "voice",
+          "reply_mode": "audio",
+          "raw_text": "پایتخت فرانسه کجاست؟"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "dialogue_rule",
+          "candidates": {}
+        }
+      },
+      "behavior_pass": true
+    },
+    {
+      "id": "send_during_capture",
+      "answer": "11",
+      "draft": "این متن هنوز آماده نیست",
+      "busy_during_capture": false,
+      "behavior_pass": true
+    },
+    {
+      "id": "voice_action",
+      "answer": "این دستور از گفتار تشخیص داده شده و هنوز اجرا نشده است. اگر دقیقاً همین کار را می‌خواهی، دستور را تایپ و ارسال کن.",
+      "latest": {
+        "text": "open notepad",
+        "intent": {
+          "name": "confirmation_required",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "voice",
+          "reply_mode": "audio",
+          "raw_text": "open notepad"
+        },
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "voice_confirmation",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "open_application",
+              "arguments": {
+                "name": "notepad"
+              }
+            }
+          }
+        }
+      },
+      "calls": 0,
+      "behavior_pass": true
+    },
+    {
+      "id": "voice_slash",
+      "answer": "این دستور از گفتار تشخیص داده شده و هنوز اجرا نشده است. اگر دقیقاً همین کار را می‌خواهی، دستور را تایپ و ارسال کن.",
+      "latest": {
+        "text": "/internet on",
+        "intent": {
+          "name": "confirmation_required",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "voice",
+          "reply_mode": "audio",
+          "raw_text": "/internet on"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "voice_confirmation",
+          "evidence": "canonical_route",
+          "candidates": {}
+        }
+      },
+      "calls": 0,
+      "behavior_pass": true
+    },
+    {
+      "id": "typed_literal_action",
+      "answer": "انجام شد.",
+      "latest": {
+        "text": "create folder Fixture-Q7",
+        "intent": {
+          "name": "tool_request",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "typed",
+          "reply_mode": "text",
+          "raw_text": "create folder Fixture-Q7"
+        },
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "computer_action",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "create_folder",
+              "arguments": {
+                "path": "Fixture-Q7"
+              }
+            }
+          }
+        }
+      },
+      "arguments": {
+        "path": "Fixture-Q7"
+      },
+      "behavior_pass": true
+    },
+    {
+      "id": "explicit_read",
+      "answer": "15",
+      "latest": {
+        "text": "۷+۸",
+        "intent": {
+          "name": "casual_statement",
+          "confidence": 0.35
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "typed",
+          "reply_mode": "audio",
+          "raw_text": "۷+۸"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "conversation",
+          "evidence": "unclassified_fallback",
+          "candidates": {}
+        }
+      },
+      "spoken": [
+        "15"
+      ],
+      "behavior_pass": true,
+      "contract_pass": true
+    },
+    {
+      "id": "raw_newline",
+      "answer": "۱) نام شما هنوز در حافظه ثبت نشده است.\n۲) 2+4 = 6",
+      "latest": {
+        "text": "اسم من چیه؟ ۲+۴ چند میشه؟",
+        "intent": {
+          "name": "factual_question",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "typed",
+          "reply_mode": "text",
+          "raw_text": "اسم من چیه؟\n۲+۴ چند میشه؟"
+        },
+        "roles": {
+          "action": "none",
+          "learning": "none",
+          "route": "compound",
+          "evidence": "canonical_route",
+          "candidates": {}
+        }
+      },
+      "spoken": [],
+      "behavior_pass": true,
+      "contract_pass": true
+    },
+    {
+      "id": "file_voice_action",
+      "answer": "این دستور از گفتار تشخیص داده شده و هنوز اجرا نشده است. اگر دقیقاً همین کار را می‌خواهی، دستور را تایپ و ارسال کن.",
+      "latest": {
+        "text": "open calculator",
+        "intent": {
+          "name": "confirmation_required",
+          "confidence": 0.95
+        },
+        "entities": [],
+        "ambiguity": 0.0,
+        "input": {
+          "modality": "voice",
+          "reply_mode": "text",
+          "raw_text": "open calculator"
+        },
+        "roles": {
+          "action": "request",
+          "learning": "none",
+          "route": "voice_confirmation",
+          "evidence": "canonical_route",
+          "candidates": {
+            "action_candidate": {
+              "tool": "open_application",
+              "arguments": {
+                "name": "calculator"
+              }
+            }
+          }
+        }
+      },
+      "calls": 0,
+      "behavior_pass": true
+    },
+    {
+      "id": "file_segments",
+      "transcript": "دو به علاوه سه برابر چند است",
+      "expected": "دو به علاوه سه برابر چند است",
+      "behavior_pass": true
+    },
+    {
+      "id": "microphone_segments",
+      "transcript": "دو به علاوه سه برابر چند است",
+      "expected": "دو به علاوه سه برابر چند است",
+      "behavior_pass": true
+    },
+    {
+      "id": "voice_mission_mutation",
+      "voice_answer": "این دستور از گفتار تشخیص داده شده و هنوز اجرا نشده است. اگر دقیقاً همین کار را می‌خواهی، دستور را تایپ و ارسال کن.",
+      "before_typed": 0,
+      "typed_answer": "مأموریت «آمار توصیفی» ایجاد/بازیابی شد (full). برنامهٔ درسی 7 بخش دارد.\n\nدرس آغازین — Explain, apply, and assess Foundations and prerequisite concepts: آمار توصیفی in the context of آمار توصیفی.\nدرس این بخش: A subject-neutral curriculum unit for آمار توصیفی; scope is refined using objectives and evidence, not keyword-only search. هدف آن Learner can accurately explain Foundations and prerequisite concepts: آمار توصیفی. و مهارت قابل‌سنجش آن Learner can apply Foundations and prerequisite concepts: آمار توصیفی to a new example.\nتمرین: attempt a worked example and a novel transfer task\nآزمون: recall plus application/transfer where applicable\nپس از انجام تمرین، نتیجه و شواهد واقعی را ارسال کنید تا ارزیابی ثبت شود؛ تا آن زمان هیچ دانشی به مخزن پایدار اضافه نمی‌شود.",
+      "after_typed": 1,
+      "gate_unchanged": true,
+      "behavior_pass": true
+    },
+    {
+      "id": "speaker_failure",
+      "result": {
+        "accepted": true,
+        "transcript": "۸+۹",
+        "answer": "17",
+        "speech": {
+          "spoken": false,
+          "reason": "OSError"
+        }
+      },
+      "behavior_pass": true
+    }
+  ]
+}

@@ -92,11 +92,21 @@ class CognitiveSystem:
         Tracking intent is not a receipt; the outcome is recorded separately
         by the decision owner only after the corresponding handler returns.
         """
+        # Side-route answers have their own receipt, not the previous
+        # conversational answer's language, semantic or verification trace.
+        self.last_trace = None
+        self.pipeline.last_language_status = "not_used"
+        self.pipeline.last_semantic_turn = None
+        self.pipeline.last_cognitive_cycle = None
+        self.dialogue.last_semantic_trace = {}
+        self.dialogue.last_cognitive_trace = {}
         parsed = self.dialogue._parse(preflight.text, compound_plan=preflight.compound)
         meaning = self.dialogue.understanding.analyze(
             preflight.text, self.dialogue.state, parsed,
             preflight=preflight, route=route)
+        parsed["input"] = meaning.input
         self.pipeline.conversation_foundation.ingest(meaning, parsed)
+        return meaning
 
     def _record_side_outcome(self, route, verification):
         foundation = self.pipeline.conversation_foundation
@@ -108,6 +118,18 @@ class CognitiveSystem:
             # apparent failure or encourage a duplicate action retry.
             self.pipeline._emit("foundation_save_failed", {"route":route})
 
+    def _defer_voice_action(self, preflight, reason):
+        from core.turn_preflight import expire_scopes
+        expire_scopes(self.dialogue.state)
+        self.dialogue.state.save(self.dialogue.state_path)
+        self._observe_side_route(preflight, "voice_confirmation")
+        self._record_side_outcome("VOICE_CONFIRMATION", "NOT_EXECUTED")
+        self.last_answer = ("این دستور از گفتار تشخیص داده شده و هنوز اجرا نشده است. "
+                            "اگر دقیقاً همین کار را می‌خواهی، دستور را تایپ و ارسال کن.")
+        self.last_trace = None
+        self.last_output = {"answer":self.last_answer, "reason":reason, "executed":False}
+        return self.last_answer
+
     def dispatch(self, text: str) -> str:
         """Single ingress for every user interaction.
 
@@ -115,7 +137,9 @@ class CognitiveSystem:
         Command execution remains a runtime adapter, while all natural language uses
         the canonical cognitive pipeline. This prevents parallel public entry paths.
         """
-        clean_text = str(text or "").strip()
+        from core.turn_input import TurnInput
+        request = TurnInput.coerce(text)
+        clean_text = request.text
         from core.answer_provenance import KEY, is_source_query
         from core.turn_preflight import prepare_turn, expire_scopes
         state = self.dialogue.state
@@ -126,6 +150,8 @@ class CognitiveSystem:
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             return "چیزی برای پردازش دریافت نکردم."
+        if clean_text.startswith("/") and request.modality == "voice":
+            return self._defer_voice_action(prepare_turn(self.pipeline, request), "voice_command")
         if clean_text.startswith("/"):
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
@@ -136,7 +162,7 @@ class CognitiveSystem:
                 self.last_trace = getattr(self.dialogue, "last_trace", None)
                 self.last_output = self.unified_output()
                 return str(result)
-        preflight = prepare_turn(self.pipeline, clean_text)
+        preflight = prepare_turn(self.pipeline, request)
         if preflight.routes_to_conversation:
             return self.turn(clean_text, preflight=preflight)
         # The same typed intent controls the existing mission manager. A bare
@@ -149,6 +175,8 @@ class CognitiveSystem:
                 and not self.runtime.learning_missions.exact_missions(learning.topic)):
             learning_intent = None
         if learning_intent:
+            if request.modality == "voice" and learning.action != "status":
+                return self._defer_voice_action(preflight, "voice_mission_mutation")
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight, "learning_mission")
@@ -175,9 +203,11 @@ class CognitiveSystem:
                 # request must authorize the exact tool and arguments.
                 if preflight.action is None or preflight.action.candidate() != (tool_name, arguments):
                     return self.turn(clean_text, preflight=preflight)
+                if request.modality == "voice":
+                    return self._defer_voice_action(preflight, "voice_computer_action")
                 if expire_scopes(state) or receipt_cleared:
                     state.save(self.dialogue.state_path)
-                self._observe_side_route(preflight, "computer_action")
+                meaning = self._observe_side_route(preflight, "computer_action")
                 # Phase 2: Phase-1 semantics become a Soar candidate evaluation.
                 # CognitiveSystem still owns the allow/deny decision and Jarvis
                 # remains a subordinate executor.
@@ -185,7 +215,8 @@ class CognitiveSystem:
                     slots=self.pipeline.conversation_foundation.current_state().get("slots",{})
                     semantic_turn=self.pipeline.semantic_intelligence.analyze(
                         clean_text,slots=slots,
-                        source_turn=int(getattr(self.dialogue.state,"turns",0) or 0)+1)
+                        source_turn=int(getattr(self.dialogue.state,"turns",0) or 0)+1,
+                        input_metadata=meaning.input)
                     cycle=self.cognitive_engine.cycle(
                         semantic_turn,self.dialogue.state,
                         parsed={"goal":clean_text,"intent":"tool","constraints":[]},
