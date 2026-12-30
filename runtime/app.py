@@ -220,7 +220,10 @@ class IranRuntime:
                 topic = previous.get("title", "") if previous else ""
             if not topic:
                 return "برای افزودن این موضوع، ابتدا موضوع را در گفت‌وگو مشخص کنید."
-        mission = self.learning_missions.find(topic)
+        matches = self.learning_missions.exact_missions(topic)
+        if action != "create" and len(matches)>1:
+            return f"بیش از یک مأموریت دقیق با عنوان «{topic}» وجود دارد؛ ابتدا مأموریت مورد نظر را در فهرست مشخص کنید. تغییری انجام نشد."
+        mission = matches[0] if len(matches)==1 else None
         if action == "create":
             mission = self.learning_missions.create(
                 topic, intent.get("scope", "full"), source_request,

@@ -117,21 +117,29 @@ class CognitiveSystem:
         preflight = prepare_turn(self.pipeline, clean_text)
         if preflight.routes_to_conversation:
             return self.turn(clean_text, preflight=preflight)
-        # Learning requests are still decided at the canonical brain boundary; the
-        # mission manager owns curriculum/progress only and cannot approve learning.
-        try:
-            from learning.missions import LearningMissionManager
-            learning_intent=LearningMissionManager.parse_intent(clean_text)
-        except Exception:
-            learning_intent=None
+        # The same typed intent controls the existing mission manager. A bare
+        # "continue X" is a mission command only for an exact existing mission,
+        # not merely a similar name or a generic continuation of conversation.
+        learning = preflight.learning
+        learning_intent = learning.mission_payload() if learning else None
+        if (learning_intent and learning.kind == "control"
+                and learning.action in {"pause", "continue"} and not learning.explicit_mission
+                and not self.runtime.learning_missions.exact_missions(learning.topic)):
+            learning_intent = None
         if learning_intent:
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             result=self.runtime._handle_learning_mission_intent(learning_intent,clean_text)
-            mission=self.runtime.learning_missions.find(learning_intent.get("topic",""))
-            if mission:
-                self.dialogue.state.active_goal=f"learning:{mission['mission_id']}:{mission['title']}"
-                self.dialogue.state.save(self.dialogue.state_path)
+            matches = self.runtime.learning_missions.exact_missions(learning.topic)
+            if learning.action == "create":
+                matches = [m for m in matches if m.get("requested_scope") == learning.scope]
+            mission = matches[0] if len(matches)==1 else None
+            if mission and learning.action in {"create","continue"}:
+                state.active_goal=f"learning:{mission['mission_id']}:{mission['title']}"
+                state.save(self.dialogue.state_path)
+            elif mission and learning.action=="pause" and state.active_goal.startswith(f"learning:{mission['mission_id']}:"):
+                state.active_goal=""
+                state.save(self.dialogue.state_path)
             self.last_answer=str(result)
             self.last_output={"learning_mission":mission.get("mission_id") if mission else None,"answer":self.last_answer}
             return self.last_answer

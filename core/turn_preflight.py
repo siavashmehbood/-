@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from core.practical_support import Reply
     from core.sequence_tutoring import TutorReply
     from core.quantity_reasoning import QuantityResult
+    from learning.intent import LearningIntent
 
 from core.practical_support import KEY as STUDY_KEY
 from core.sequence_tutoring import KEY as TUTOR_KEY
@@ -36,12 +37,14 @@ class TurnPreflight:
     quantity: "QuantityResult | None" = None
     owned_property: tuple | None = None
     schedule: bool = False
+    learning: "LearningIntent | None" = None
 
     @property
     def routes_to_conversation(self):
         return (self.support is not None or self.tutorial is not None
                 or self.compound is not None or self.quantity is not None
-                or self.owned_property is not None or self.schedule)
+                or self.owned_property is not None or self.schedule
+                or (self.learning is not None and self.learning.kind in {"user_study", "mention"}))
 
     def matches(self, text, state):
         return (self.raw_text == str(text) and self.turn == state.turns
@@ -82,9 +85,11 @@ def prepare_turn(pipeline, text):
     user_model = pipeline.runtime.user_model
     # Preserve pipeline priority: owned property is checked before scheduling.
     owned = user_model.parse_owned_property(normalized, refs["active_owned_property_entity"] or "")
+    from learning.intent import classify_learning
+    learning = classify_learning(raw) if owned is None and not schedule else None
     return TurnPreflight(*identity,
                          owned_property=tuple(owned.items()) if owned is not None else None,
-                         schedule=schedule)
+                         schedule=schedule, learning=learning)
 
 
 def expire_scopes(state):
