@@ -90,6 +90,8 @@ class ConversationalUnderstanding:
             from core.tool_router import classify_action
             from learning.intent import classify_learning
             action, learning = classify_action(raw), classify_learning(raw)
+        from core.read_intent import classify_read
+        read = preflight.read if preflight is not None and preflight.read is not None else classify_read(raw)
         action_role = action.kind if action else "none"
         learning_role = learning.kind if learning else "none"
         # The selected side route is supplied by the sole decision owner.
@@ -110,6 +112,8 @@ class ConversationalUnderstanding:
             act = "study_request"
         elif learning_role == "mention":
             act = "learning_mention"
+        elif read.kind=="request":act="observation_request"
+        elif read.kind=="clarify":act="clarification"
         from core.persian_numbers import parse_word_expression
         expression = parse_word_expression(norm) if act=="unknown" and route=="conversation" else None
         if expression is not None:act="calculation_request"
@@ -134,12 +138,15 @@ class ConversationalUnderstanding:
             spoken = re.sub(r"\s+", " ", low.replace("\u200c", " "))
             if re.search(r"(?:^|\s)(?:کی ام|کی هستم|چند|کجاست|میتونی|می تونی|می شناسی|میشناسی)(?:\s|$)", spoken):
                 act="factual_question"
+        from core.question_form import recognize_question
+        form = preflight.question if preflight is not None and preflight.question is not None else recognize_question(raw)
+        if act in {"unknown","correction"} and form.kind=="question":act="factual_question"
         fallback = act == "unknown"
         if fallback:act="casual_statement"
         answer_type={"explanation_request":"explanation","example_request":"example","simplify":"simpler",
                      "comparison":"comparison","tool_request":"action","learning_request":"learning","information_request":"information",
                      "greeting":"social","meta_conversation":"meta","response_style":"style",
-                     "study_request":"study","learning_mention":"information","calculation_request":"calculation"}.get(act,"")
+                     "study_request":"study","learning_mention":"information","calculation_request":"calculation","observation_request":"observation"}.get(act,"")
         refs=[x for x in ("این","اون","آن","همین","همون","همینو","همونو","قبلی","بعدی","اولی","دومی","اون یکی","این قسمت","اون بخش","همین موضوع","اون پروژه","بحث قبلی") if x in low]
         incomplete=bool(len(bare.split())<=3 and act in {"follow_up","continuation","explanation_request","clarification","example_request","simplify"})
         language="unknown"
@@ -154,8 +161,9 @@ class ConversationalUnderstanding:
         if route != "conversation":role_evidence = "canonical_route"
         elif learning_role in {"user_study","mention"}:role_evidence = "learning_intent"
         elif action_role != "none":role_evidence = "action_intent"
-        details = {}
+        details = {"question_form":{"kind":form.kind,"type":form.question_type,"marker":form.marker}}
         if expression is not None:details["calculation_candidate"]={"expression":expression}
+        if read.kind!="none":details["read_intent"]={"kind":read.kind,"tool":read.tool,"arguments":dict(read.arguments),"slot":read.slot}
         if action_role == "request":
             details["action_candidate"] = {"tool":action.tool, "arguments":dict(action.arguments)}
         if learning_role != "none":

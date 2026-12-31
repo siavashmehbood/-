@@ -50,10 +50,9 @@ def is_follow_up(text):
 
 def is_correction(text):
     b = bare(text)
-    if b.startswith("نه "):
-        from core.persian_numbers import parse_word_expression
-        if parse_word_expression(b) is not None:return False
-    return any(b.startswith(p) for p in CORRECTION_PREFIXES) and len(b) > 2
+    if not any(b.startswith(p) for p in CORRECTION_PREFIXES) or len(b)<=2:return False
+    from core.question_form import recognize_question
+    return recognize_question(text).kind!="question"
 
 
 @dataclass
@@ -398,7 +397,7 @@ _UNPARSED_COMPOUND = object()
 
 class QuestionAnalyzer:
     """Small deterministic analyzer. Existing PersianLanguageEngine supplies richer signals."""
-    def analyze(self, text, parsed=None, *, compound_plan=_UNPARSED_COMPOUND):
+    def analyze(self, text, parsed=None, *, compound_plan=_UNPARSED_COMPOUND, question_form=None):
         t=clean(text); p=parsed or {}; low=bare(t).lower(); units=[]
         explicit=[x.strip() for x in re.split(r"[؟?]",t) if x.strip()]
         if explicit:
@@ -418,15 +417,9 @@ class QuestionAnalyzer:
             if independent: units = independent
         if not units and substantive(t):
             units=[bare(t)]
-        qtype="general"
-        if "چرا" in low:
-            qtype="why"
-        elif any(x in low for x in ("چطور","چگونه","چه جوری","چجوری")):
-            qtype="how"
-        elif any(x in low for x in ("چیست","چیه","چی ")):
-            qtype="what"
-        elif "آیا" in low:
-            qtype="yes_no"
+        from core.question_form import recognize_question
+        form=question_form or recognize_question(t)
+        qtype=form.question_type
         if is_follow_up(t) or any(x in t for x in ("موضوع قبلی","بحث اول","بحث دوم")):
             qtype="follow_up"
         if is_correction(t):
@@ -678,12 +671,12 @@ class LocalDialogueEngine:
         )
         self.last_chain_result = None
 
-    def _parse(self, text, *, compound_plan=_UNPARSED_COMPOUND):
+    def _parse(self, text, *, compound_plan=_UNPARSED_COMPOUND, question_form=None):
         try:
             parsed = self.runtime.brain.language.parse(text, getattr(self.runtime.provider, "frame", {}))
         except Exception:
             parsed = {"text": clean(text), "intent": "general", "goal": clean(text), "entities": []}
-        parsed.update(self.analyzer.analyze(text, parsed, compound_plan=compound_plan))
+        parsed.update(self.analyzer.analyze(text, parsed, compound_plan=compound_plan, question_form=question_form))
         return parsed
 
     def _memory(self, text):

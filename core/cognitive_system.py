@@ -100,7 +100,7 @@ class CognitiveSystem:
         self.pipeline.last_cognitive_cycle = None
         self.dialogue.last_semantic_trace = {}
         self.dialogue.last_cognitive_trace = {}
-        parsed = self.dialogue._parse(preflight.text, compound_plan=preflight.compound)
+        parsed = self.dialogue._parse(preflight.text, compound_plan=preflight.compound, question_form=preflight.question)
         meaning = self.dialogue.understanding.analyze(
             preflight.text, self.dialogue.state, parsed,
             preflight=preflight, route=route)

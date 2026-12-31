@@ -59,6 +59,10 @@ class CompoundResolver:
 
     def _personal(self,text,active_entity):
         q=self._clean(text)
+        personal=self.model.answer_personal_slot(text)
+        if personal is not None:
+            answer,rows=personal
+            return known(answer,resolved(rows),"personal_slot") if rows else unknown(answer.removeprefix("UNKNOWN: "))
         if norm(text).endswith(("؟","?")) and SLOT.fullmatch(q):
             q += " چیه"; text=q+"؟"
         if PERSONAL_NAME.fullmatch(q):
@@ -171,14 +175,17 @@ class CompoundResolver:
         evidence=[{'subject':expr,'predicate':'calculation_result','object':result,'source':'local_calculate_tool','resolved':True}]
         return known(f'{expr} = {result}',evidence,'local_calculate_tool')
 
-    def _clock(self,text):
-        from core.tool_router import is_clock_query
-        if not is_clock_query(text): return None
-        try: receipt=self.runtime.orchestrator._auto_tool_outcome(text)
-        except Exception: return unknown('ساعت سیستم قابل مشاهده نبود.')
-        if not receipt or not receipt.get('success') or receipt.get('name')!='time_now': return unknown('ساعت سیستم قابل مشاهده نبود.')
-        answer=str(receipt['answer'])
-        return known(answer,[{'subject':'سیستم','predicate':'زمان','object':answer,'source':'local_tool_observation','resolved':True}], 'local_tool_observation')
+    def _read(self,text):
+        from core.read_intent import classify_read
+        read=classify_read(text)
+        if read.kind!="request":return None
+        try:receipt=self.runtime.orchestrator._auto_tool_outcome(text,read_intent=read)
+        except Exception:return unknown("اطلاعات محلی در دسترس قرار نگرفت.")
+        if not receipt or not receipt.get("success") or receipt.get("name")!=read.tool:
+            return unknown("خواندن اطلاعات محلی تأیید نشد.")
+        answer=str(receipt["answer"])
+        return known(answer,[{"subject":read.tool,"predicate":"observed_output","object":answer,
+                             "source":"local_tool_observation","resolved":True}],"local_tool_observation")
 
     def _quantity(self,text,prior):
         result=self.pipeline.reasoning_planning.reason_quantities(text,prior)
@@ -194,7 +201,7 @@ class CompoundResolver:
         if unit.kind=='social': return UnitResult('سلام!','SOCIAL',source='greeting')
         if unit.kind=='action': return UnitResult('این بخش یک اقدام جداگانه است؛ آن را مستقل درخواست کن. اجرا نکردم.','DEFERRED',source='action_deferred')
         if unit.kind!='question': return unknown('منظور این بخش روشن نیست؛ آن را به صورت سؤال مشخص بنویس.')
-        for getter in (lambda:self._quantity(unit.text,quantity_context),lambda:self._personal(unit.text,active_entity),lambda:self._calculate(unit.text),lambda:self._clock(unit.text),lambda:self._knowledge(unit.text)):
+        for getter in (lambda:self._quantity(unit.text,quantity_context),lambda:self._personal(unit.text,active_entity),lambda:self._calculate(unit.text),lambda:self._read(unit.text),lambda:self._knowledge(unit.text)):
             result=getter()
             if result is not None: return result
         return unknown()

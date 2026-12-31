@@ -105,11 +105,22 @@ class Orchestrator:
                 f"reason={verified.get('reason','unknown')}; "
                 f"task_id={task.get('task_id','unknown') if isinstance(task,dict) else 'unknown'}")
 
-    def _auto_tool_outcome(self,text):
+    def _auto_tool_outcome(self,text,*,read_intent=None):
         """Return a typed receipt; action execution stays with ComputerUse."""
-        name,kwargs=self.router.choose(text)
-        if name not in {"calculate","time_now","system_info","project_summary","project_files","memory_search","get_battery"}:
-            return None
+        from core.read_intent import classify_read
+        read=read_intent if read_intent is not None else classify_read(text)
+        if read.kind=="request":
+            # A supplied packet is an optimization, not a capability token.
+            # Check the exact scope against this invocation before observing.
+            if read_intent is not None and classify_read(text).candidate()!=read.candidate():return None
+            name,kwargs=read.candidate()
+        else:
+            name,kwargs=self.router.choose(text)
+            # A router suggestion alone cannot inspect local data. The
+            # existing calculator is pure; all observation calls require
+            # the exact bounded read intent above.
+            if name!="calculate":return None
+        if name not in {"calculate","time_now","system_info","project_summary","project_files","memory_search","get_battery"}:return None
         try:
             result=self.run_tool(name,**kwargs)
         except (ZeroDivisionError, ValueError) as exc:
@@ -122,8 +133,22 @@ class Orchestrator:
             return {"name":name,"arguments":kwargs,"answer":answer,"success":False}
         labels={'time_now':'زمان سیستم','project_summary':'خلاصه پروژه','system_info':'مشخصات سیستم',
                 'project_files':'فایل‌های پروژه','memory_search':'حافظه مرتبط','get_battery':'وضعیت باتری'}
-        if name == "get_battery" and isinstance(result,dict) and not result.get("available"):
-            answer="وضعیت باتری: اطلاعات باتری در دسترس قرار نگرفت."
+        if name=="system_info" and kwargs.get("section")=="ram":
+            total=result.get("total_bytes") if isinstance(result,dict) and result.get("available") is True else None
+            answer=(f"رم کل سیستم: {total/(1024**3):.2f} گیگابایت (GiB)." if type(total) is int and total>0
+                    else "رم کل سیستم: اندازهٔ واقعی در دسترس قرار نگرفت.")
+        elif name=="system_info" and kwargs.get("section")=="cpu":
+            model=result.get("model") if isinstance(result,dict) else None
+            answer=f"مدل پردازنده: {model}." if model else "مدل پردازنده از سیستم در دسترس قرار نگرفت."
+            count=result.get("logical_cores") if isinstance(result,dict) else None
+            if type(count) is int and count>0:answer+=f" تعداد پردازندهٔ منطقی: {count}."
+        elif name=="get_battery":
+            percent=result.get("percent") if isinstance(result,dict) and result.get("available") is True else None
+            if type(percent) in {int,float} and 0<=percent<=100:
+                answer=f"وضعیت باتری: {percent:g} درصد."
+                plugged=result.get("plugged")
+                if type(plugged) is bool:answer+=" وضعیت اتصال به برق: متصل." if plugged else " وضعیت اتصال به برق: قطع."
+            else:answer="وضعیت باتری: اطلاعات باتری در دسترس قرار نگرفت."
         else:
             answer=str(result) if name == "calculate" else f"{labels[name]}: {result}"
         return {"name":name,"arguments":kwargs,"answer":answer,"success":True}

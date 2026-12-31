@@ -63,8 +63,8 @@ class SelfCorrectionEngine:
 
     @classmethod
     def classify_feedback(cls, text):
-        from core.persian_numbers import parse_word_expression
-        if parse_word_expression(text) is not None:return "neutral"
+        from core.question_form import recognize_question
+        if recognize_question(text).kind=="question":return "neutral"
         t = cls.clean(text).lower()
         if any(x in t for x in cls.NEGATIVE):
             return "negative"
@@ -74,8 +74,8 @@ class SelfCorrectionEngine:
 
     @classmethod
     def extract_correction(cls, text):
-        from core.persian_numbers import parse_word_expression
-        if parse_word_expression(text) is not None:return ""
+        from core.question_form import recognize_question
+        if recognize_question(text).kind=="question":return ""
         t = cls.clean(text)
         patterns = (
             r"^(?:نه[،,]?|اشتباهه[،,]?|اشتباه است[،,]?|غلطه[،,]?|غلط است[،,]?)\s*(.+)$",
