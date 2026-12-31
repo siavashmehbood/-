@@ -118,6 +118,9 @@ class ConversationalUnderstanding:
         calculation = preflight.calculation if preflight is not None and preflight.calculation is not None else classify_calculation(raw)
         expression = calculation.expression if calculation.kind=="request" and act=="unknown" and route=="conversation" else None
         if expression is not None:act="calculation_request"
+        from core.compound_turn import standalone_greeting
+        if act == "unknown" and route == "conversation" and standalone_greeting(norm):
+            act = "greeting"
         for marker,label in self.SOCIAL.items():
             if act=="unknown" and (low==marker or low.startswith(marker+" ")):act=label; break
         if act=="unknown":
@@ -163,6 +166,8 @@ class ConversationalUnderstanding:
         elif learning_role in {"user_study","mention"}:role_evidence = "learning_intent"
         elif action_role != "none":role_evidence = "action_intent"
         details = {"question_form":{"kind":form.kind,"type":form.question_type,"marker":form.marker}}
+        if preflight is not None and preflight.preamble is not None:
+            details["social_preamble"]={"kind":preflight.preamble.kind,"text":preflight.preamble.text,"body":preflight.preamble.body}
         if expression is not None:details["calculation_candidate"]={"expression":expression}
         if read.kind!="none":details["read_intent"]={"kind":read.kind,"tool":read.tool,"arguments":dict(read.arguments),"slot":read.slot}
         if action_role == "request":

@@ -1,0 +1,516 @@
+{
+  "commit": "41fe2384eac7574c115136e321278ab365da1b45",
+  "cases": [
+    {
+      "input": "سلام",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [
+        "سلام"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، پایتخت فرانسه کجاست؟",
+      "answer": "۱) سلام!\n۲) پایتخت فرانسه: «پاریس».",
+      "required": [
+        "سلام",
+        "پاریس"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "درود پایتخت ایران کجاست",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "required": [
+        "سلام",
+        "تهران"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام ایران لطفاً پایتخت فرانسه کجاست؟",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "required": [
+        "سلام",
+        "پاریس"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام و پایتخت ایران کجاست؟",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "required": [
+        "سلام",
+        "تهران"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام! ۲۳ + ۸ چند میشه؟",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [
+        "سلام",
+        "31"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "درود لطفا هفده ضربدر سه",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [
+        "سلام",
+        "51"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "ممنون، ۳۶/۴ چنده؟",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "required": [
+        "9"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام خوبی؟ لطفاً ۱۶*۳ چند میشه",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) 16*3 = 48",
+      "required": [
+        "سلام",
+        "48"
+      ],
+      "scope": null,
+      "calculations": [
+        "16*3"
+      ],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام، پایتخت ایران کجاست و نتیجه ۷*۶ چنده؟",
+      "answer": "۱) سلام!\n۲) پایتخت ایران: «تهران».\n۳) 7*6 = 42",
+      "required": [
+        "سلام",
+        "تهران",
+        "42"
+      ],
+      "scope": null,
+      "calculations": [
+        "7*6"
+      ],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام. برای امتحان آمار ۴۰ دقیقه وقت دارم، چطور درس بخونم؟",
+      "answer": "UNKNOWN: ۱) سلام!\n۲) منظور این بخش روشن نیست؛ آن را به صورت سؤال مشخص بنویس.\n۳) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "سلام",
+        "40 دقیقه",
+        "تمرین"
+      ],
+      "scope": "study_plan_context",
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام ایران، لطفا برای امتحان آمار ۵۵ دقیقه وقت دارم، چطور درس بخونم؟",
+      "answer": "UNKNOWN: ۱) سلام!\n۲) منظور این بخش روشن نیست؛ آن را به صورت سؤال مشخص بنویس.\n۳) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "سلام",
+        "55 دقیقه",
+        "تمرین"
+      ],
+      "scope": "study_plan_context",
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "درود لطفاً برای امتحان فیزیک چطور درس بخونم؟",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "required": [
+        "سلام",
+        "فیزیک",
+        "مرور"
+      ],
+      "scope": "study_plan_context",
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "لطفا برای امتحان جبر ۳۵ دقیقه وقت دارم چطور درس بخونم؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "required": [
+        "35 دقیقه",
+        "تمرین"
+      ],
+      "scope": "study_plan_context",
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام، امروز روز سختی داشتم، می تونی کمکم کنی یکم آروم بشم؟",
+      "answer": "سلام! متأسفم که این‌طور گذشت. اگر می‌تونی چند دقیقه استراحت کن، در جای راحتی بنشین و کمی آب بخور. بعد اگر دوست داری بگو چه چیزی بیشترین فشار را بهت وارد کرد؛ قدم بعدی را با هم مشخص می‌کنیم.",
+      "required": [
+        "سلام",
+        "استراحت"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "درود ایران. لطفاً امروز روز سختی داشتم، کمکم کن آروم بشم",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [
+        "سلام",
+        "استراحت"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام لطفاً تمرین دنباله هندسی با جمله اول ۵ و نسبت ۳ و شماره جمله ۶ بده",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [
+        "سلام",
+        "جمله",
+        "6"
+      ],
+      "scope": "sequence_tutor",
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "ممنون، تمرین دنباله حسابی با جمله اول ۷ و اختلاف ۴ و شماره جمله ۵ بده",
+      "answer": "خواهش می‌کنم. زمینه این گفت‌وگو را نگه می‌دارم و می‌توانیم دقیقاً از همین نقطه ادامه بدهیم.",
+      "required": [
+        "جمله",
+        "5"
+      ],
+      "scope": "sequence_tutor",
+      "calculations": [],
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "درود ایران، میخوام شیمی رو یاد بگیرم",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "required": [
+        "شیمی",
+        "خودت یاد بگیری"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "learning_mention",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام به من اخترشناسی یاد بده",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "required": [
+        "اخترشناسی",
+        "خودت یاد بگیری"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "learning_mention",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام، من ۱۸ کتاب دارم، ۴ تا قرض دادم و ۵ تا خریدم. چند کتاب دارم؟",
+      "answer": "۱) سلام!\n۲) شما 19 کتاب دارید.\nمحاسبه: 18 − 4 + 5 = 19",
+      "required": [
+        "سلام",
+        "19 کتاب"
+      ],
+      "scope": "quantity_context",
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، پایتخت ایران کجاست و ماشین حساب رو باز کن",
+      "answer": "۱) سلام!\n۲) پایتخت ایران: «تهران».\n۳) این بخش یک اقدام جداگانه است؛ آن را مستقل درخواست کن. اجرا نکردم.",
+      "required": [
+        "تهران",
+        "اجرا نکردم"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام ماشین حساب رو باز کن",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [
+        "اجرا نکردم"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "greeting",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام، خودت زبان ترکی یاد بگیر",
+      "answer": "این را درخواست صریح شروع یا تغییر یادگیری خودم در نظر نمی‌گیرم. اگر منظورت پرسش آموزشی است، موضوع را دقیق‌تر بگو.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "learning_mention",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، نمیخوام ۳+۵ رو حساب کنی",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، دوستم گفت ۲+۳ رو حساب کن",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، اگر ۳+۴ را حساب کنی",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "«سلام لطفا ۳+۴ رو حساب کن»",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "گفتم سلام، ۳+۵ رو حساب نکن",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، عبارت ۲+۳ چند رقم دارد؟",
+      "answer": "UNKNOWN: ۱) سلام!\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "سلام، پایتخت شهر خیالی زینورا کجاست؟",
+      "answer": "UNKNOWN: ۱) سلام!\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "اطلاعات قابل اتکا"
+      ],
+      "scope": null,
+      "calculations": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "raw_preserved": true,
+      "unchanged": true,
+      "passed": true
+    }
+  ]
+}

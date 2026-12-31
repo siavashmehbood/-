@@ -195,7 +195,11 @@ class CompoundResolver:
         return known(result.answer,evidence,'quantity_solver',context=result.state)
 
     def answer_unit(self,unit,active_entity='',quantity_context=None):
-        if unit.kind=='social': return UnitResult('سلام!','SOCIAL',source='greeting')
+        if unit.kind=='social':
+            from core.compound_turn import social_acknowledgement
+            return UnitResult(social_acknowledgement(unit.text),'SOCIAL',source='social_preamble')
+        if unit.kind=='mention':
+            return UnitResult('این بخش را درخواست صریح اجرای محاسبه یا ابزار در نظر نمی‌گیرم؛ اقدامی انجام ندادم.','DEFERRED',source='nonrequest_scope')
         if unit.kind=='action': return UnitResult('این بخش یک اقدام جداگانه است؛ آن را مستقل درخواست کن. اجرا نکردم.','DEFERRED',source='action_deferred')
         if unit.kind!='question': return unknown('منظور این بخش روشن نیست؛ آن را به صورت سؤال مشخص بنویس.')
         for getter in (lambda:self._quantity(unit.text,quantity_context),lambda:self._personal(unit.text,active_entity),lambda:self._calculate(unit.text),lambda:self._read(unit.text),lambda:self._knowledge(unit.text)):

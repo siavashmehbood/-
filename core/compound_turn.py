@@ -32,6 +32,90 @@ class CompoundPlan:
     blocked_reason:str=""
 
 
+
+@dataclass(frozen=True)
+class SocialPreamble:
+    """Bounded leading discourse marker, distinct from the substantive clause.
+
+    A greeting/polite marker is not a speech-act permission. Callers retain
+    the original input for action/learning authority and observation.
+    """
+    text: str
+    body: str
+    kind: str
+
+    @property
+    def acknowledgement(self):
+        return "سلام! " if self.kind == "greeting" else "خواهش می‌کنم! " if self.kind == "gratitude" else ""
+
+
+# A finite discourse grammar, not a list of task/answer pairs. Require an
+# actual boundary. Never strip a negation, condition, quote, or report marker.
+_GREETING = re.compile(r"^(?:سلام|درود)(?:\s+ایران)?(?=[\s،,؛;.!؟?]|$)")
+_THANKS = re.compile(r"^(?:خیلی\s+)?(?:ممنونم?|مرسی|متشکرم|سپاس)(?=[\s،,؛;.!؟?]|$)")
+_POLITE = re.compile(r"^(?:لطفا|لطفاً|خواهش می کنم|خواهش می‌کنم)(?=[\s،,؛;.!؟?]|$)")
+_PHATIC = re.compile(r"^(?:خوبی|حالت چطوره|حالت چطور است|هستی)\s*[؟?]")
+_BOUNDARY = " \t\r\n،,؛;.!؟?"
+_PURE_SOCIAL = re.compile(r"^(?:خوبی|هستی|حالت چطوره|حالت چطور است|(?:و )?(?:درود|سلام)(?: ایران)?)[؟?!.، ]*$")
+
+
+def _after_preamble(value):
+    # A separator dot may be sentence punctuation, but a leading decimal
+    # point is part of the new clause (e.g. «سلام، .5+1»).
+    i = 0
+    while i < len(value) and value[i] in _BOUNDARY:
+        if value[i] == "." and i + 1 < len(value) and value[i + 1].isdigit():
+            break
+        i += 1
+    return value[i:]
+
+
+def standalone_greeting(text):
+    from core.persian_text import normalize_prose
+    raw = normalize_prose(text, collapse=False).strip()
+    match = _GREETING.match(raw)
+    if not match:
+        return False
+    body = _after_preamble(raw[match.end():])
+    return not body or bool(_PURE_SOCIAL.fullmatch(body))
+
+
+def split_social_preamble(text):
+    from core.persian_text import normalize_prose
+    raw = normalize_prose(text, collapse=False).strip()
+    match = _GREETING.match(raw)
+    kind = "greeting" if match else ""
+    if not match:
+        match = _THANKS.match(raw)
+        kind = "gratitude" if match else ""
+    if not match:
+        match = _POLITE.match(raw)
+        kind = "polite" if match else ""
+    if not match:
+        return None
+    end = match.end()
+    body = _after_preamble(raw[end:])
+    # A bounded conventional greeting question may precede a separate task.
+    if kind == "greeting":
+        phatic = _PHATIC.match(body)
+        if phatic and body[phatic.end():].strip(_BOUNDARY):
+            body = _after_preamble(body[phatic.end():])
+        body = re.sub(r"^و\s+", "", body, count=1)
+    if kind != "polite":
+        polite = _POLITE.match(body)
+        if polite:
+            body = _after_preamble(body[polite.end():])
+    if not body or _PURE_SOCIAL.fullmatch(body) or (kind == "gratitude" and re.match(r"^از(?!\w)", body)):
+        return None
+    # Text is a recognition view; original literals and input metadata are
+    # retained by TurnInput. Do not recursively peel arbitrary clauses.
+    return SocialPreamble(raw[:len(raw)-len(body)].strip(), body, kind)
+
+
+def social_acknowledgement(text):
+    return "خواهش می‌کنم!" if _THANKS.match(norm(text)) else "سلام!"
+
+
 def norm(text):
     from core.persian_text import normalize_prose
     return normalize_prose(text,joiners='space')
@@ -134,7 +218,7 @@ def _conjoined(text):
     return combined
 
 
-def analyze_compound(text, *, calculation=None):
+def _analyze_independent(text, *, calculation=None):
     from core.persian_text import normalize_prose
     raw=normalize_prose(text,collapse=False)
     if not raw or recognizes_schedule(raw): return None
@@ -193,3 +277,50 @@ def analyze_compound(text, *, calculation=None):
         return None
     if len(units)>MAX_UNITS: return CompoundPlan(units[:MAX_UNITS],True)
     return CompoundPlan(units)
+
+
+_UNPARSED_PREAMBLE = object()
+
+def analyze_compound(text, *, calculation=None, preamble=_UNPARSED_PREAMBLE):
+    """Compose a social preface with independent content, once per turn.
+
+    A single substantive question can use the same evidence-scoped resolver
+    as multiple questions. Domain-specific full-clause solvers retain priority
+    in TurnPreflight. Never decompose a quoted or conditional action into an
+    executable side route.
+    """
+    frame = split_social_preamble(text) if preamble is _UNPARSED_PREAMBLE else preamble
+    if frame is None and standalone_greeting(text):
+        return None
+    if frame is None or frame.kind == "polite" or len(str(text)) > MAX_TEXT:
+        return _analyze_independent(text, calculation=calculation)
+    from core.persian_text import hidden_numeric_boundary
+    if hidden_numeric_boundary(frame.body):
+        return CompoundPlan((), blocked_reason="بین رقم‌های عبارت نشانهٔ نامرئی هست؛ لطفاً عددها را روشن و جداگانه بنویس.")
+    body_plan = _analyze_independent(frame.body)
+    if body_plan is not None and (body_plan.overflow or body_plan.blocked_reason):
+        return body_plan
+    if body_plan is None:
+        kind = _kind(frame.body)
+        from core.calculation_intent import reported_calculation_scope
+        from core.tool_router import classify_action
+        if reported_calculation_scope(frame.body) or (
+                kind in {"other", "action"} and classify_action(frame.body).kind == "mention"):
+            kind = "mention"
+        if kind == "other":
+            # A bare greeting plus ordinary statement isn't an invented
+            # question; the usual dialogue path still sees the original turn.
+            return _analyze_independent(text, calculation=calculation)
+        units = (Clause(frame.body, kind),)
+    else:
+        units = body_plan.units
+    # Stripping a preamble must not turn ambiguous raw text into permission
+    # to inspect local data. Read-only observations still require a request.
+    from core.persian_text import ambiguous_action_text
+    from core.read_intent import classify_read
+    if ambiguous_action_text(text):
+        units = tuple(Clause(unit.text, "mention")
+                      if classify_read(unit.text).kind in {"request", "clarify"}
+                      else unit for unit in units)
+    combined = (Clause(frame.text, "social"), *units)
+    return CompoundPlan(combined[:MAX_UNITS], len(combined) > MAX_UNITS)
