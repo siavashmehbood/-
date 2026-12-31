@@ -423,12 +423,10 @@ class SemanticIntelligence:
             return "uncertain"
         if any(x in low for x in cls.SPECULATION_MARKERS):
             return "speculation"
-        from core.persian_numbers import parse_word_expression
-        if parse_word_expression(n) is not None:return "question"
+        from core.question_form import recognize_question
+        if recognize_question(text).kind=="question":return "question"
         if low.startswith(("نه ", "نه،", "نه,")) or any(x in low for x in ("اسمش رو گذاشت", "اسمش شد", "اصلاح")):
             return "correction"
-        if any(x in n for x in cls.QUESTION_MARKERS):
-            return "question"
         if any(x in low for x in ("دوست دارم", "ترجیح میدم", "ترجیح می‌دم")):
             return "preference"
         return "statement"

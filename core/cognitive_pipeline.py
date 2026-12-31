@@ -1203,6 +1203,26 @@ class CognitivePipeline:
             state.save(self.engine.state_path)
         return goal_transition
 
+    def _answer_tool_receipt(self,text,receipt):
+        """Render an actual result; no observation from a guessed intent."""
+        tool_name, tool_args = receipt["name"], receipt["arguments"]
+        tool_answer = receipt["answer"]
+        succeeded = receipt["success"]
+        calculation = tool_name == "calculate"
+        if succeeded:
+            try:
+                self.runtime.memory.add("tool_result", tool_answer, .78)
+            except Exception:
+                pass
+        answer_type = ("DIRECT_FACT" if calculation else "TOOL_OBSERVATION") if succeeded else "TOOL_ERROR"
+        predicate = ("calculation_result" if calculation else "observed_output") if succeeded else "execution_error"
+        return self._persist_answer(text, tool_answer, answer_type, .99, evidence=[{
+            "subject": tool_args.get("expression", tool_name),
+            "predicate": predicate, "object": str(tool_answer),
+            "source": "local_calculate_tool" if calculation else "local_tool_observation",
+            "resolved": True,
+        }])
+
     def _answer_compound(self, text, plan):
         from core.compound_answer import CompoundResolver, unknown
         e = self.engine
@@ -1302,12 +1322,12 @@ class CognitivePipeline:
         selection = self._project_selection_request(text) if compound_plan is None else ""
         study_request = preflight.learning
         study_only = study_request is not None and study_request.kind in {"user_study","mention"}
-        goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection or study_only else self._preflight_conversation_route(text)
+        goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection or study_only or (preflight.question is not None and preflight.question.kind=="question") else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
         # the sole decision owner and all answer/tool/learning decisions stay below.
-        foundation_parsed = e._parse(text, compound_plan=compound_plan)
+        foundation_parsed = e._parse(text, compound_plan=compound_plan, question_form=preflight.question)
         foundation_meaning = e.understanding.analyze(text, e.state, foundation_parsed, preflight=preflight)
         foundation_parsed["input"] = foundation_meaning.input
         self.conversation_foundation.ingest(foundation_meaning, foundation_parsed)
@@ -1408,6 +1428,18 @@ class CognitivePipeline:
 
         if compound_plan is not None:
             return self._answer_compound(text, compound_plan)
+
+        if preflight.read is not None and preflight.read.kind in {"request","clarify"}:
+            from core.turn_preflight import expire_scopes
+            expire_scopes(e.state)
+            if preflight.read.kind=="clarify":
+                return self._persist_answer(text,"در حافظه دنبال چه موضوع یا عبارتی بگردم؟",
+                                            "META",.90,evidence=[],realize=False,reasoning_status="READ_NEEDS_QUERY")
+            try:receipt=self.runtime.orchestrator._auto_tool_outcome(text,read_intent=preflight.read)
+            except Exception:
+                receipt={"name":preflight.read.tool,"arguments":dict(preflight.read.arguments),
+                         "answer":"خواندن اطلاعات محلی با خطا متوقف شد.","success":False}
+            if receipt is not None:return self._answer_tool_receipt(text,receipt)
 
         e.state.references.pop("active_owned_property_entity", None)
         property_turn = dict(preflight.owned_property) if preflight.owned_property is not None else None
@@ -1754,6 +1786,13 @@ class CognitivePipeline:
                 "META", .98, evidence=[])
         if normalized_social == "سلام هستی":
             return self._persist_answer(text, "سلام، آره هستم. بگو از کجا شروع کنیم.", "SOCIAL", .99)
+        personal_slot=self.runtime.user_model.answer_personal_slot(text)
+        if personal_slot is not None:
+            answer,rows=personal_slot
+            return self._persist_answer(text,answer,"MEMORY_RECALL" if rows else "UNKNOWN",
+                                        .99 if rows else .55,
+                                        evidence=[{**row,"resolved":True} for row in rows],realize=False)
+
         # Spoken questions have no punctuation and must still retrieve structured identity.
         if self.runtime.user_model.is_identity_query(text):
             names = self.runtime.user_model.current_belief("name", limit=1)
@@ -2453,30 +2492,14 @@ class CognitivePipeline:
         except Exception:
             pass
         try:
-            receipt = self.runtime.orchestrator._auto_tool_outcome(text)
+            receipt = self.runtime.orchestrator._auto_tool_outcome(text, read_intent=preflight.read)
         except Exception:
             # A failed read/calculation is not a successful tool result or a
             # reason to fall through to an unrelated generated answer.
             receipt = {"name": "local_tool", "arguments": {},
                        "answer": "اجرای ابزار محلی با خطا متوقف شد.", "success": False}
         if receipt is not None:
-            tool_name, tool_args = receipt["name"], receipt["arguments"]
-            tool_answer = receipt["answer"]
-            succeeded = receipt["success"]
-            calculation = tool_name == "calculate"
-            if succeeded:
-                try:
-                    self.runtime.memory.add("tool_result", tool_answer, .78)
-                except Exception:
-                    pass
-            answer_type = ("DIRECT_FACT" if calculation else "TOOL_OBSERVATION") if succeeded else "TOOL_ERROR"
-            predicate = ("calculation_result" if calculation else "observed_output") if succeeded else "execution_error"
-            return self._persist_answer(text, tool_answer, answer_type, .99, evidence=[{
-                "subject": tool_args.get("expression", tool_name),
-                "predicate": predicate, "object": str(tool_answer),
-                "source": "local_calculate_tool" if calculation else "local_tool_observation",
-                "resolved": True,
-            }])
+            return self._answer_tool_receipt(text,receipt)
 
         # Compound Persian questions are realized before generic synthesis so the verified
         # answer and the persisted answer are identical (legacy v41c/v41d mutated them later).
@@ -2688,7 +2711,7 @@ class CognitivePipeline:
             answer = f"حتماً؛ ادامه را از «{reference}» می‌دهم و همان موضوع را مبنا می‌گیرم."
 
         unknown_candidate = (not knowledge and not memory and
-            (context.question_type in {"what", "why", "how", "where", "yes_no"} or meaning.dialogue_act in {"information_request","factual_question"}) and
+            (context.question_type in {"what", "why", "how", "where", "yes_no", "who", "which", "when", "amount"} or meaning.dialogue_act in {"information_request","factual_question"}) and
             not is_contextual_follow_up() and not is_correction(text))
         if not knowledge and meaning.dialogue_act=="information_request" and not is_contextual_follow_up() and not is_correction(text):
             answer = "UNKNOWN: برای این درخواست اطلاعات قابل اتکای محلی ندارم؛ نمی‌خواهم چیزی را بدون شاهد بسازم."

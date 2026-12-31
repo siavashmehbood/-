@@ -57,6 +57,18 @@ class UserModel:
     def extract_explicit_facts(self, text):
         """Extract and canonicalize explicit user facts in one class-owned path."""
         raw=self._clean(text)
+        from core.question_form import recognize_question
+        if recognize_question(raw).kind=="question":
+            # Preserve genuinely separate declarations in a mixed message,
+            # but do not store the interrogative slot as the user's answer.
+            from core.compound_turn import _top_parts
+            parts=_top_parts(raw,hard_only=True)
+            if len(parts)<2:return []
+            facts=[]
+            for clause in parts:
+                if recognize_question(clause).kind!="question":
+                    facts.extend(self.extract_explicit_facts(clause))
+            return facts
         # Memory directives are not part of the fact value.
         declarative=re.sub(
             r"(?:[،,]\s*)?(?:یادت\s+(?:بماند|بمونه)|یادت\s+باشه|به\s+خاطر\s+بسپار)\.?$",
@@ -257,7 +269,12 @@ class UserModel:
         raw = str(text or "").replace("ي", "ی").replace("ى", "ی").replace("ك", "ک")
         raw = re.sub(r"[\u064b-\u065f\u0670]", "", raw).replace("\u200c", " ")
         raw = re.sub(r"\s+", " ", raw).strip()
-        question_mark = raw.endswith(("؟", "?"))
+        from core.question_form import recognize_question
+        form=recognize_question(raw)
+        question_mark = form.kind=="question"
+        raw = re.sub(r"^آیا +","",raw)
+        if form.marker=="confirmation_tag":
+            raw=re.sub(r"(?:[،,] *| +)(?:درسته|درست است|صحیحه|صحیح است|مگه نه|درست می گم|درست میگم)[؟?!.]*$","",raw)
         correction = bool(re.match(r"^نه(?:[،,]\s*|\s+)", raw))
         raw = re.sub(r"^نه(?:[،,]\s*|\s+)", "", raw).rstrip(".!?؟").strip()
         attrs = "|".join(cls.OWNED_PROPERTIES)
@@ -296,7 +313,9 @@ class UserModel:
             target=candidates[0]
         if not target:
             return {"mode": "ambiguous", "attribute": attribute, "entity": ""}
-        if re.fullmatch(r"(?:چی|چیه|چیست|چه|کدام|کدوم)(?:\s+(?:بود|است|هست|بوده))?", tail):
+        amount = r"(?:چند(?:ه| تا| کیلو(?:گرم)?| گرم| لیتر| میلی لیتر| متر| سانتی متر| سال| تومان| ریال| درصد| گیگ(?:ابایت)?)?|چقدر(?:ه)?|چه قدر|چه مقدار)"
+        slot = r"(?:چی|چیه|چیست|چه|کدام|کدوم|چه رنگی|چه مدلی|چه جنسی|کدام رنگ|کدام مدل)"
+        if re.fullmatch(rf"(?:{slot}|{amount})(?:\s+(?:بود|است|هست|بوده))?", tail):
             return {"mode": "query", "attribute": attribute, "entity": target}
         value_match = re.fullmatch(r"(?P<value>.+?)\s+(?P<copula>است|هست|بود|نیست|نبود)", tail)
         if not value_match:
@@ -531,7 +550,7 @@ class UserModel:
     def is_identity_query(text):
         q = re.sub(r"\s+", " ", str(text).replace("\u200c", " ")).strip()
         return bool(re.search(
-            r"(?:من\s+کی\s*(?:ام|هستم)|(?:منو|من\s+رو|مرا)\s+(?:می\s*شناسی|میشناسی|یادت\s*(?:هست|میاد))|یادت(?:ه| هست)\s+من\s+کی)",
+            r"(?:من\s+(?:کی|چه کسی)\s*(?:م|ام|هستم)|(?:منو|من\s+رو|مرا)\s+(?:می\s*شناسی|میشناسی|یادت\s*(?:هست|میاد))|یادت(?:ه| هست)\s+من\s+کی)",
             q))
 
     @staticmethod
@@ -551,6 +570,44 @@ class UserModel:
                   "گرسنه", "تشنه", "نگران", "عصبانی", "تنها", "مشغول", "بیدار", "خواب",
                   "شاد", "غمگین", "بی حوصله", "بیحوصله", "کنجکاو", "سرد", "گرم"}
         return q in states
+
+    def answer_personal_slot(self, text):
+        """Exact read-only personal slots; no inference from a question."""
+        from core.persian_text import normalize_prose
+        from core.question_form import recognize_question
+        form=recognize_question(text)
+        q=normalize_prose(text,joiners="space").rstrip("؟?!.").strip()
+        if form.kind=="question" and form.question_type=="yes_no":
+            candidate=re.sub(r"^آیا +","",q)
+            if form.marker=="confirmation_tag":
+                candidate=re.sub(r"(?:[،,] *| +)(?:درسته|درست است|صحیحه|صحیح است|مگه نه|درست می گم|درست میگم)$","",candidate)
+            name_check=re.fullmatch(r"(?:اسم|نام) من (.+?) (?:است|هست)",candidate)
+            if name_check:
+                rows=self.current_belief("name",limit=1)
+                return (f"طبق نامی که قبلاً گفتی، اسم شما «{rows[0]['object']}» است.",rows) if rows else ("UNKNOWN: نامت را هنوز ثبت نکرده‌ام.",[])
+        end=r"(?:چی|چیه|چیست|چه|چه چیزی|کدوم|کدام)(?: (?:بود|است|هست))?"
+        if re.fullmatch(rf"هدف(?:م| من) {end}",q):
+            rows=self.current_belief("goal",limit=1)
+            return ((f"هدف ثبت‌شدهٔ شما «{rows[0]['object']}» است.", rows) if rows
+                    else ("UNKNOWN: هدف شخصی‌ات را هنوز ثبت نکرده‌ام.", []))
+        m=re.fullmatch(r"من (چی|چه چیزی|چه|کدام(?: [آ-ی]+)?|کدوم(?: [آ-ی]+)?)(?: را| رو)? دوست (دارم|ندارم)",q)
+        if m:
+            predicate="likes" if m[2]=="دارم" else "dislikes"
+            rows=self.facts(predicate=predicate,limit=10)
+            requested=m[1].split(" ",1)
+            if requested[0] in {"کدام","کدوم"} and len(requested)>1:
+                category=requested[1]
+                rows=[row for row in rows if re.search(r"(?<!\w)"+re.escape(category)+r"(?!\w)",row["object"])]
+            if not rows:return "UNKNOWN: برای این ترجیح دادهٔ صریح کافی ندارم.", []
+            values="، ".join("«"+row["object"]+"»" for row in rows)
+            return f"طبق گفتهٔ قبلی تو {values} را {'دوست داری' if predicate=='likes' else 'دوست نداری'}.", rows
+        if re.fullmatch(r"(?:من )?(?:روی|در) (?:چه|کدام|کدوم) پروژه(?: ای)? کار می کنم",q):
+            rows=self.current_belief("work_on",limit=1)
+            if rows:return f"طبق گفتهٔ قبلی تو روی «{rows[0]['object']}» کار می‌کنی.",rows
+            names=self.current_belief("owned_name:پروژه",limit=1)
+            if names:return f"نام پروژه‌ای که قبلاً گفتی «{names[0]['object']}» است؛ کار فعلی‌ات روی آن را صریحاً نگفته‌ای.",names
+            return "UNKNOWN: پروژه‌ای که روی آن کار می‌کنی را ثبت نکرده‌ام.",[]
+        return None
 
     def answer_identity(self, text):
         query=self._clean(text)

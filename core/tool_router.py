@@ -91,8 +91,10 @@ def is_clock_query(text):
     # queries), not arbitrary sentences which happen to mention hours or time.
     if re.fullmatch(r'(?:ساعت|زمان|تاریخ)(?: (?:الان|فعلی|سیستم|امروز|امشب|دقیق))?(?: (?:چنده|چند است|چند هست|چند شده|چیست|چیه|را بگو|رو بگو))?',t): return True
     if re.fullmatch(r'(?:الان|همین الان|امروز) (?:ساعت|زمان|تاریخ)(?: (?:چنده|چند است|چند هست|چیست|چیه|چندمه|را بگو|رو بگو))?',t): return True
-    if re.fullmatch(r'(?:ساعت|تاریخ)\s+[0-9۰-۹٠-٩][0-9۰-۹٠-٩ +\-:/]*(?:\s+(?:چیست|چیه|را بگو|رو بگو))?',t): return True
-    return bool(re.fullmatch(r'(?:امروز چندمه|امروز چه تاریخی است|الان ساعت چند(?:ه| است)?|ساعت چنده الان|الان چندمه)',t))
+    # Preserve the legacy explicitly phrased clock/date requests; bare
+    # timestamps are data, not requests for the current clock.
+    if re.fullmatch(r'(?:ساعت|تاریخ)\s+[0-9۰-۹٠-٩][0-9۰-۹٠-٩ +\-:/]* (?:چیست|چیه|را بگو|رو بگو)',t):return True
+    return bool(re.fullmatch(r'(?:امروز چندمه|امروز چه تاریخی است|الان ساعت چند(?:ه| است)?|ساعت چنده الان|الان چندمه|what time is it|current time|what is the date)',t))
 
 
 class ToolRouter:
@@ -111,8 +113,13 @@ class ToolRouter:
         action = classify_action(text)
         if action.kind == "request":
             return action.candidate()
-        if is_clock_query(t):
-            return 'time_now', {}
+        from core.read_intent import classify_read
+        read=classify_read(text)
+        if read.kind=="request":return read.candidate()
+        if read.kind=="clarify":return None, {}
+        # A bare date/time value is not a current clock query or division.
+        if re.fullmatch(r"(?:ساعت|تاریخ) \d+(?: *[/:-] *\d+){0,2}",t.rstrip("؟?!.").strip()):
+            return None, {}
         if hidden_numeric_boundary(text):
             return None, {}
         # Numbers inside names, paths, quotes or code are data, not a
@@ -156,17 +163,4 @@ class ToolRouter:
             candidates.append(expression)
         if len(candidates) == 1:
             return 'calculate', {'expression': candidates[0]}
-        t = mask_literals(t)
-        if any(x in t for x in ('مشخصات سیستم','مشخصات کامپیوتر','سیستم من')):
-            return 'system_info', {}
-        if any(x in t for x in ('ساختار پروژه','فایل های پروژه','فایل‌های پروژه','چه فایل هایی','چه فایل‌هایی')):
-            return 'project_summary', {}
-        if any(x in t for x in ('لیست فایل','فهرست فایل','فایل‌ها را لیست','فایل ها را لیست')):
-            return 'project_files', {}
-        if any(x in t for x in ('حافظه را جستجو','حافظه را پیدا','در حافظه جستجو','حافظه پروژه را نشان','memory search')):
-            return 'memory_search', {'query': str(text), 'limit': 8}
-        if any(self._has_token(t, x) for x in ('cpu','ram','رم','پردازنده')):
-            return 'system_info', {}
-        if any(x in t for x in ('باتری چقدره','وضعیت باتری','battery')):
-            return 'get_battery', {}
         return None, {}

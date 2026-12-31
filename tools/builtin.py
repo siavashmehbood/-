@@ -89,7 +89,11 @@ def build_registry(root, memory, internet_access=None):
         return target.read_text(encoding='utf-8', errors='replace')[:int(max_chars)]
     registry.register(Tool('read_project_file', 'خواندن فایل پروژه بدون تغییر', read_project_file, safe=True, permission='read'))
 
-    def system_info():
+    def system_info(section=None):
+        if section in {"ram","cpu"}:
+            from tools.system_observation import observe_system_section
+            return observe_system_section(section)
+        if section is not None:raise ValueError("unsupported system section")
         return {'platform': platform.platform(), 'python': platform.python_version(), 'machine': platform.machine()}
     registry.register(Tool('system_info', 'اطلاعات پایه سیستم', system_info, safe=True, permission='read'))
 

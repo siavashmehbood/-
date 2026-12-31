@@ -38,7 +38,7 @@ def norm(text):
     return normalize_prose(text,joiners='space')
 
 
-def _top_parts(text, conjunction=False):
+def _top_parts(text, conjunction=False, hard_only=False):
     """Split at top-level punctuation/conjunction; protect quotes and decimals."""
     from core.persian_text import literal_spans
     protected=dict(literal_spans(text))
@@ -58,7 +58,7 @@ def _top_parts(text, conjunction=False):
             # on its own: the caller must validate independent clauses).
             if ch=='و' and i>0 and i+1<len(text) and text[i-1].isspace() and text[i+1].isspace():
                 parts.append(text[start:i].strip());start=i+1
-        elif ch in '؟?؛;،,\n.' and not (ch in '.,' and i>0 and i+1<len(text) and text[i-1].isdigit() and text[i+1].isdigit()):
+        elif ch in ('؟?\n.!' if hard_only else '؟?؛;،,\n.') and not (ch in '.,' and i>0 and i+1<len(text) and text[i-1].isdigit() and text[i+1].isdigit()):
             end=i+1 if ch in '؟?' else i
             parts.append(text[start:end].strip());start=i+1
         i+=1
@@ -95,6 +95,8 @@ def _kind(text):
     from core.tool_router import ToolRouter
     if ToolRouter().choose(unquoted)[0] in {'open_application','screenshot','set_volume','create_folder'}:
         return 'action'
+    from core.read_intent import classify_read
+    if classify_read(text).kind=="request":return "question"
     if _question(text): return 'question'
     return 'other'
 
@@ -132,6 +134,8 @@ def analyze_compound(text):
     from core.persian_text import normalize_prose
     raw=normalize_prose(text,collapse=False)
     if not raw or recognizes_schedule(raw): return None
+    from core.question_form import recognize_question
+    if recognize_question(raw).marker=="confirmation_tag":return None
     if len(raw)>MAX_TEXT:
         if raw.count("؟")+raw.count("?")>1 or (" و " in raw and QWORD.search(raw)): return CompoundPlan((),True)
         return None

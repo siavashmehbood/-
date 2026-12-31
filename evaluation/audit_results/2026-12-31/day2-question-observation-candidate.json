@@ -1,0 +1,963 @@
+{
+  "commit": "d1e081923421e82be289667eb45bb51c90d6dcd3",
+  "tracked_working_tree_clean": false,
+  "observation_adapter": "recording synthetic fixture, no local device/files or user data",
+  "cases": [
+    {
+      "id": "goal_1",
+      "input": "هدفم چیه",
+      "answer": "هدف ثبت‌شدهٔ شما «یادگیری آمار» است.",
+      "expected": "یادگیری آمار",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "goal_2",
+      "input": "هدفم چه بود",
+      "answer": "هدف ثبت‌شدهٔ شما «یادگیری آمار» است.",
+      "expected": "یادگیری آمار",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "goal_3",
+      "input": "هدفم کدوم بود",
+      "answer": "هدف ثبت‌شدهٔ شما «یادگیری آمار» است.",
+      "expected": "یادگیری آمار",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "which",
+            "marker": "کدوم"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "goal_4",
+      "input": "هدف من چیست",
+      "answer": "هدف ثبت‌شدهٔ شما «یادگیری آمار» است.",
+      "expected": "یادگیری آمار",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیست"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "identity",
+      "input": "من چه کسی هستم",
+      "answer": "آره، تو «نیما» هستی.",
+      "expected": "نیما",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "who",
+            "marker": "چه کسی"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "likes",
+      "input": "من کدام کتاب را دوست دارم",
+      "answer": "طبق گفتهٔ قبلی تو «کتاب تاریخ» را دوست داری.",
+      "expected": "کتاب تاریخ",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "which",
+            "marker": "کدام"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "weight",
+      "input": "وزن بسته من چند کیلو است",
+      "answer": "وزن بسته شما «2 کیلو» است.",
+      "expected": "2 کیلو",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چند"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "age",
+      "input": "سن برادرم چنده",
+      "answer": "سن برادر شما «20» است.",
+      "expected": "20",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چنده"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "price",
+      "input": "قیمت گوشی من چقدره",
+      "answer": "قیمت گوشی شما «5000 تومان» است.",
+      "expected": "5000 تومان",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چقدره"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "capacity",
+      "input": "ظرفیت کوله من چند لیتر است",
+      "answer": "ظرفیت کوله شما «15 لیتر» است.",
+      "expected": "15 لیتر",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چند"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "check_color",
+      "input": "آیا رنگ کیف من سبز است",
+      "answer": "طبق گفتهٔ قبلی تو رنگ کیف شما «آبی» است.",
+      "expected": "آبی",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "yes_no",
+            "marker": "آیا"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "work",
+      "input": "من روی چه پروژه ای کار می کنم",
+      "answer": "طبق گفتهٔ قبلی تو روی «پروژه آذر» کار می‌کنی.",
+      "expected": "آذر",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "project_goal",
+      "input": "هدف پروژه من چیه",
+      "answer": "هدف ثبت‌شده برای «آذر»: «مدیریت کتابخانه».",
+      "expected": "مدیریت کتابخانه",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "name",
+      "input": "اسم من چی بود",
+      "answer": "اسم تو «نیما» است.",
+      "expected": "نیما",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چی"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "name_confirmation_voice",
+      "input": "اسم من بهرام است، درسته",
+      "answer": "طبق نامی که قبلاً گفتی، اسم شما «نیما» است.",
+      "expected": "نیما",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "yes_no",
+            "marker": "confirmation_tag"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "name_confirmation_typed",
+      "input": "اسم من بهرام است، درست است؟",
+      "answer": "طبق نامی که قبلاً گفتی، اسم شما «نیما» است.",
+      "expected": "نیما",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "yes_no",
+            "marker": "confirmation_tag"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "name_yes_no",
+      "input": "آیا اسم من بهرام است",
+      "answer": "طبق نامی که قبلاً گفتی، اسم شما «نیما» است.",
+      "expected": "نیما",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "yes_no",
+            "marker": "آیا"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "color_confirmation",
+      "input": "رنگ کیف من سبز است، درسته",
+      "answer": "طبق گفتهٔ قبلی تو رنگ کیف شما «آبی» است.",
+      "expected": "آبی",
+      "profile_changes": [],
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "yes_no",
+            "marker": "confirmation_tag"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "mention_0",
+      "input": "رم چیست",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_1",
+      "input": "CPU مخفف چیست",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_2",
+      "input": "چطور رم کامپیوترم را ارتقا بدم",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_3",
+      "input": "سیستم من کند است",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «سیستم من کند است». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_4",
+      "input": "رم ۶ گیگ است",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «رم ۶ گیگ است». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_5",
+      "input": "نمیخوام مشخصات سیستم رو بخونی",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_6",
+      "input": "دوستم گفت مشخصات سیستم رو بگو",
+      "answer": "UNKNOWN: برای این درخواست اطلاعات قابل اتکای محلی ندارم؛ نمی‌خواهم چیزی را بدون شاهد بسازم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_7",
+      "input": "وضعیت باتری یعنی چی",
+      "answer": "منظورت دقیقاً کدام بخش است؟",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_8",
+      "input": "چطور وضعیت باتری رو بررسی کنم",
+      "answer": "مسیر عملی: فهم سؤال → استفاده از حافظه و زمینه → بررسی شواهد → ساخت پاسخ → راستی‌آزمایی نتیجه.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_9",
+      "input": "battery چیست",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_10",
+      "input": "ساختار پروژه چیست",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_11",
+      "input": "من ساختار پروژه را تغییر دادم",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «من ساختار پروژه را تغییر دادم». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_12",
+      "input": "نمیخوام فایل های پروژه رو ببینی",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_13",
+      "input": "حافظه را جستجو نکن",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «حافظه را جستجو نکن». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_14",
+      "input": "چطور در حافظه جستجو کنم",
+      "answer": "مسیر عملی: فهم سؤال → استفاده از حافظه و زمینه → بررسی شواهد → ساخت پاسخ → راستی‌آزمایی نتیجه.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_15",
+      "input": "ساعت ۳",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «ساعت ۳». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_16",
+      "input": "تاریخ ۱۴۰۵/۱۰/۱",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «تاریخ ۱۴۰۵/۱۰/۱». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_17",
+      "input": "ساختار پروژه دانا را بررسی کن",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «ساختار پروژه دانا را بررسی کن». برای این بخش شواهد کافی ندارم.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "mention_18",
+      "input": "عبارت «مشخصات سیستم» یعنی چی؟",
+      "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+      "calls": [],
+      "passed": true
+    },
+    {
+      "id": "read_0",
+      "input": "مشخصات سیستم",
+      "answer": "مشخصات سیستم: {'platform': 'fixture-platform'}",
+      "expected": [
+        "system_info",
+        {},
+        "fixture-platform"
+      ],
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_1",
+      "input": "مشخصات کامپیوترم رو بگو",
+      "answer": "مشخصات سیستم: {'platform': 'fixture-platform'}",
+      "expected": [
+        "system_info",
+        {},
+        "fixture-platform"
+      ],
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_2",
+      "input": "رم سیستم من چقدره",
+      "answer": "رم کل سیستم: 6.00 گیگابایت (GiB).",
+      "expected": [
+        "system_info",
+        {
+          "section": "ram"
+        },
+        "6.00"
+      ],
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {
+            "section": "ram"
+          }
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_3",
+      "input": "چقدر رم دارم",
+      "answer": "رم کل سیستم: 6.00 گیگابایت (GiB).",
+      "expected": [
+        "system_info",
+        {
+          "section": "ram"
+        },
+        "6.00"
+      ],
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {
+            "section": "ram"
+          }
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_4",
+      "input": "پردازنده سیستم من چیه",
+      "answer": "مدل پردازنده: fixture-CPU. تعداد پردازندهٔ منطقی: 4.",
+      "expected": [
+        "system_info",
+        {
+          "section": "cpu"
+        },
+        "fixture-CPU"
+      ],
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {
+            "section": "cpu"
+          }
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_5",
+      "input": "وضعیت باتری",
+      "answer": "وضعیت باتری: 65 درصد. وضعیت اتصال به برق: قطع.",
+      "expected": [
+        "get_battery",
+        {},
+        "65 درصد"
+      ],
+      "calls": [
+        [
+          [
+            "get_battery"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_6",
+      "input": "وضعیت باتری لپ تاپم چیه",
+      "answer": "وضعیت باتری: 65 درصد. وضعیت اتصال به برق: قطع.",
+      "expected": [
+        "get_battery",
+        {},
+        "65 درصد"
+      ],
+      "calls": [
+        [
+          [
+            "get_battery"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_7",
+      "input": "get system information",
+      "answer": "مشخصات سیستم: {'platform': 'fixture-platform'}",
+      "expected": [
+        "system_info",
+        {},
+        "fixture-platform"
+      ],
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_8",
+      "input": "battery status",
+      "answer": "وضعیت باتری: 65 درصد. وضعیت اتصال به برق: قطع.",
+      "expected": [
+        "get_battery",
+        {},
+        "65 درصد"
+      ],
+      "calls": [
+        [
+          [
+            "get_battery"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_9",
+      "input": "ساختار پروژه",
+      "answer": "خلاصه پروژه: {'fixture': 'fixture-summary'}",
+      "expected": [
+        "project_summary",
+        {},
+        "fixture-summary"
+      ],
+      "calls": [
+        [
+          [
+            "project_summary"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_10",
+      "input": "فهرست فایل های پروژه را نشان بده",
+      "answer": "فایل‌های پروژه: ['fixture-file']",
+      "expected": [
+        "project_files",
+        {},
+        "fixture-file"
+      ],
+      "calls": [
+        [
+          [
+            "project_files"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_11",
+      "input": "در حافظه درباره آذر جستجو کن",
+      "answer": "حافظه مرتبط: ['fixture-memory']",
+      "expected": [
+        "memory_search",
+        {
+          "query": "آذر",
+          "limit": 8
+        },
+        "fixture-memory"
+      ],
+      "calls": [
+        [
+          [
+            "memory_search"
+          ],
+          {
+            "query": "آذر",
+            "limit": 8
+          }
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_12",
+      "input": "در حافظه درباره «Case A  نسخه» جستجو کن",
+      "answer": "حافظه مرتبط: ['fixture-memory']",
+      "expected": [
+        "memory_search",
+        {
+          "query": "Case A  نسخه",
+          "limit": 8
+        },
+        "fixture-memory"
+      ],
+      "calls": [
+        [
+          [
+            "memory_search"
+          ],
+          {
+            "query": "Case A  نسخه",
+            "limit": 8
+          }
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "read_13",
+      "input": "ساعت الان چنده",
+      "answer": "زمان سیستم: FIXTURE-CLOCK",
+      "expected": [
+        "time_now",
+        {},
+        "FIXTURE-CLOCK"
+      ],
+      "calls": [
+        [
+          [
+            "time_now"
+          ],
+          {}
+        ]
+      ],
+      "intent": {
+        "name": "observation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_search_term",
+      "answer": "در حافظه دنبال چه موضوع یا عبارتی بگردم؟",
+      "calls": 0,
+      "passed": true
+    },
+    {
+      "id": "compound_read",
+      "answer": "۱) رم کل سیستم: 6.00 گیگابایت (GiB).\n۲) وضعیت باتری: 65 درصد. وضعیت اتصال به برق: قطع.",
+      "calls": [
+        [
+          [
+            "system_info"
+          ],
+          {
+            "section": "ram"
+          }
+        ],
+        [
+          [
+            "get_battery"
+          ],
+          {}
+        ]
+      ],
+      "passed": true
+    }
+  ]
+}
