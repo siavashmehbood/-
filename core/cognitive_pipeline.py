@@ -1376,6 +1376,8 @@ class CognitivePipeline:
                 answer = (f"می‌خواهی «{study_request.topic}» را خودت یاد بگیری. "
                           "برای این موضوع هنوز درس مستند آماده‌ای ندارم. کدام مبحث را می‌خواهی شروع کنی؟ "
                           "اگر متن جزوه یا یک مثال داری، بفرست تا همان را قدم‌به‌قدم بررسی کنیم.")
+                if preflight.preamble is not None:
+                    answer = preflight.preamble.acknowledgement + answer
                 status = "USER_STUDY"
             else:
                 answer = ("باشه؛ مأموریت یادگیری جدیدی شروع نمی‌کنم و مأموریت‌های قبلی را تغییر نمی‌دهم."
@@ -1433,7 +1435,8 @@ class CognitivePipeline:
             from core.turn_preflight import expire_scopes
             expire_scopes(e.state)
             if preflight.read.kind=="clarify":
-                return self._persist_answer(text,"در حافظه دنبال چه موضوع یا عبارتی بگردم؟",
+                acknowledgement = preflight.preamble.acknowledgement if preflight.preamble else ""
+                return self._persist_answer(text,acknowledgement + "در حافظه دنبال چه موضوع یا عبارتی بگردم؟",
                                             "META",.90,evidence=[],realize=False,reasoning_status="READ_NEEDS_QUERY")
             try:receipt=self.runtime.orchestrator._auto_tool_outcome(text,read_intent=preflight.read)
             except Exception:
