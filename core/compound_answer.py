@@ -198,6 +198,10 @@ class CompoundResolver:
         if unit.kind=='social':
             from core.compound_turn import social_acknowledgement
             return UnitResult(social_acknowledgement(unit.text),'SOCIAL',source='social_preamble')
+        if unit.kind=='reported':
+            return UnitResult('این بخش را نقل پرسش دیگری در نظر گرفتم، نه درخواست پاسخ از من. اگر پاسخ آن را می‌خواهی، صریح بپرس.','ACKNOWLEDGED',source='reported_question_scope')
+        if unit.kind=='declined':
+            return UnitResult('باشه، به این بخش پاسخ نمی‌دهم.','ACKNOWLEDGED',source='declined_question_scope')
         if unit.kind=='mention':
             return UnitResult('این بخش را درخواست صریح اجرای محاسبه یا ابزار در نظر نمی‌گیرم؛ اقدامی انجام ندادم.','DEFERRED',source='nonrequest_scope')
         if unit.kind=='action': return UnitResult('این بخش یک اقدام جداگانه است؛ آن را مستقل درخواست کن. اجرا نکردم.','DEFERRED',source='action_deferred')

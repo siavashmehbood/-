@@ -1254,7 +1254,7 @@ class CognitivePipeline:
                     result = unknown("پاسخ این بخش کنترل شواهد را نگذرانده است.")
             if result.status == "SUPPORTED":
                 evidence.extend({**row,"unit_index":index+1} for row in result.evidence); sources.append(result.source)
-            elif result.status not in {"ERROR", "SOCIAL"}:
+            elif result.status not in {"ERROR", "SOCIAL", "ACKNOWLEDGED"}:
                 missing.append(unit.text)
             # Explicit errors have a diagnostic answer but never a proven numeric value.
             traces.append({"unit": unit.text, "status": result.status, "source": result.source})
@@ -1262,9 +1262,9 @@ class CognitivePipeline:
             entity = result.entity if result.status == "SUPPORTED" else ""
             quantity_context = result.context if result.status == "SUPPORTED" else None
         supported = sum(row["status"] == "SUPPORTED" for row in traces)
-        complete = supported + sum(row["status"] == "SOCIAL" for row in traces) == len(traces)
+        complete = supported + sum(row["status"] in {"SOCIAL","ACKNOWLEDGED"} for row in traces) == len(traces)
         answer = "\n".join(results)
-        if not supported and not any(row["status"] == "ERROR" for row in traces): answer = "UNKNOWN: " + answer
+        if not supported and not any(row["status"] == "ERROR" for row in traces) and not (complete and plan.question_scoped): answer = "UNKNOWN: " + answer
         # Record exact per-clause outcomes once, not as fake additional turns.
         self._emit("compound_question_resolution", {"units": traces, "complete": complete,
                    "canonical": True, "side_effect_actions_executed": False})
@@ -1272,7 +1272,7 @@ class CognitivePipeline:
             e.state.references["active_owned_property_entity"] = entity
         if quantity_context is not None:
             e.state.references["quantity_context"] = quantity_context
-        final = self._persist_answer(text, answer, "MULTI_INTENT" if not answer.startswith("UNKNOWN:") else "UNKNOWN",
+        final = self._persist_answer(text, answer, ("META" if complete and not supported and plan.question_scoped else "MULTI_INTENT") if not answer.startswith("UNKNOWN:") else "UNKNOWN",
                    .96 if complete else .76 if supported else .55, evidence=evidence, realize=False,
                    reasoning_status="COMPOUND_SOLVED" if complete else "COMPOUND_PARTIAL",
                    proof_sources=tuple(dict.fromkeys(sources)))
@@ -1318,7 +1318,7 @@ class CognitivePipeline:
         e.state.references.pop(TUTOR_KEY, None)
         e.state.references.pop(STUDY_KEY, None)
         tutorial, support = preflight.tutorial, preflight.support
-        rename_request = self._project_rename_request(text)
+        rename_request = self._project_rename_request(text) if not (compound_plan and compound_plan.question_scoped) else None
         selection = self._project_selection_request(text) if compound_plan is None else ""
         study_request = preflight.learning
         study_only = study_request is not None and study_request.kind in {"user_study","mention"}
@@ -1398,7 +1398,7 @@ class CognitivePipeline:
                                         reasoning_status="REFERENCE_NEEDS_CLARIFICATION")
         if preflight.quantity is None and compound_plan is None:
             e.state.references.pop("quantity_context", None)
-        if is_source_query(text):
+        if is_source_query(text) and not (compound_plan and compound_plan.question_scoped):
             return self._persist_answer(text,explain(self.runtime),"META",.99,evidence=[],realize=False,
                                         reasoning_status="PROVENANCE_EXPLAINED")
         if rename_request is not None:

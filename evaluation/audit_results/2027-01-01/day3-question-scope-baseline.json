@@ -1,0 +1,811 @@
+{
+  "commit": "63ad79f3f64a7fa1e48d9d5ec73a081867964fcb",
+  "tracked_working_tree_clean": true,
+  "cases": [
+    {
+      "input": "دوستم پرسید رنگ کیفم چیه و اسمم چیه",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) اسم شما «نیما» است.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما",
+        "سرخ"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید پایتخت فرانسه کجاست و پایتخت ایران کجاست",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) پایتخت ایران: «تهران».",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "پاریس",
+        "تهران"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "استاد گفت پایتخت ایران کجاست و اسمم چیه",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) اسم شما «نیما» است.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "تهران",
+        "نیما"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "خواهرم پرسید اسمم چیه، رنگ کیفم چیه؟",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) رنگ کیف شما «سرخ» است.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما",
+        "سرخ"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "سلام ایران، دوستم پرسید اسمم چیه و رنگ کیفم چیه",
+      "answer": "۱) سلام!\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۳) رنگ کیف شما «سرخ» است.",
+      "required": [
+        "سلام",
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما",
+        "سرخ"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          },
+          "social_preamble": {
+            "kind": "greeting",
+            "text": "سلام ایران،",
+            "body": "دوستم پرسید اسمم چیه و رنگ کیفم چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید اسمم چیه؟ رنگ کیفم چیه؟",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) رنگ کیف شما «سرخ» است.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما",
+        "سرخ"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید «اسمم چیه؟» و رنگ کیفم چیه",
+      "answer": "اسم شخص «نیما» است.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما",
+        "سرخ"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "من نمیخوام بدونم پایتخت ایران کجاست",
+      "answer": "UNKNOWN: پاسخ با محدودیت‌ها یا شواهد معتبر سازگار نیست.",
+      "required": [
+        "پاسخ"
+      ],
+      "forbidden": [
+        "تهران"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "نمی‌خواهم بدانم اسم من چیست و رنگ کیفم چیست",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) رنگ کیف شما «سرخ» است.",
+      "required": [
+        "پاسخ"
+      ],
+      "forbidden": [
+        "نیما",
+        "سرخ"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "سلام، نمیخوام بدونم اسمم چیه",
+      "answer": "UNKNOWN: ۱) سلام!\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "سلام",
+        "پاسخ"
+      ],
+      "forbidden": [
+        "نیما"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          },
+          "social_preamble": {
+            "kind": "greeting",
+            "text": "سلام،",
+            "body": "نمیخوام بدونم اسمم چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "پایتخت ایران کجاست و نمیخوام بدونم پایتخت فرانسه کجاست",
+      "answer": "۱) پایتخت ایران: «تهران».\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "تهران",
+        "پاسخ"
+      ],
+      "forbidden": [
+        "پاریس"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "پایتخت فرانسه کجاست؟ اما پایتخت ایران رو نگو",
+      "answer": "1) فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+      "required": [
+        "پاریس",
+        "پاسخ"
+      ],
+      "forbidden": [
+        "تهران"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "نمیخوام بدونم نتیجه ۹*۷ چنده و ۲+۳ چنده",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "required": [
+        "پاسخ"
+      ],
+      "forbidden": [
+        "63",
+        "= 5"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چنده"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید نتیجه ۹*۷ چنده و ۲+۳ چنده",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "63",
+        "= 5"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چنده"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید اسمم چیه و رم من چقدره",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) رم کل سیستم: اندازهٔ واقعی در دسترس قرار نگرفت.",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما"
+      ],
+      "tools": [
+        "system_info"
+      ],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چقدره"
+          },
+          "read_intent": {
+            "kind": "mention",
+            "tool": "",
+            "arguments": {},
+            "slot": ""
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید اسمم چیه. حالا رنگ کیفم چیه؟",
+      "answer": "UNKNOWN: ۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "نقل",
+        "سرخ"
+      ],
+      "forbidden": [
+        "نیما"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دوستم پرسید پایتخت فرانسه کجاست و حالا خودم میخوام بدونم پایتخت ایران کجاست",
+      "answer": "UNKNOWN: ۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "نقل",
+        "تهران"
+      ],
+      "forbidden": [
+        "پاریس"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "میخواهم بدونم رنگ کیفم چیه",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «رنگ کیف من سرخ است».",
+      "required": [
+        "سرخ"
+      ],
+      "forbidden": [
+        "در حافظه مرتبط"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "می‌خواهم بدانم پایتخت فرانسه کجاست",
+      "answer": "UNKNOWN: پاسخ با محدودیت‌ها یا شواهد معتبر سازگار نیست.",
+      "required": [
+        "پاریس"
+      ],
+      "forbidden": [
+        "در حافظه مرتبط"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "دلم میخواد بدونم اسمم چیه",
+      "answer": "اسمت «نیما» است.",
+      "required": [
+        "نیما"
+      ],
+      "forbidden": [
+        "در حافظه مرتبط"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "میخوام بدونم اسمم چیه و رنگ کیفم چیه",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) رنگ کیف شما «سرخ» است.",
+      "required": [
+        "نیما",
+        "سرخ"
+      ],
+      "forbidden": [
+        "در حافظه مرتبط"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "سلام لطفاً میخوام بدونم پایتخت ایران کجاست",
+      "answer": "UNKNOWN: ۱) سلام!\n۲) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+      "required": [
+        "سلام",
+        "تهران"
+      ],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          },
+          "social_preamble": {
+            "kind": "greeting",
+            "text": "سلام لطفا",
+            "body": "میخوام بدونم پایتخت ایران کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "میخوام بدونم نتیجه ۹*۷ چنده",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "required": [
+        "63"
+      ],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چنده"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "من نمی‌دانم پایتخت فرانسه کجاست",
+      "answer": "UNKNOWN: پاسخ با محدودیت‌ها یا شواهد معتبر سازگار نیست.",
+      "required": [
+        "پاریس"
+      ],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": false
+    },
+    {
+      "input": "پایتخت ایران کجاست و پایتخت فرانسه کجاست",
+      "answer": "۱) پایتخت ایران: «تهران».\n۲) پایتخت فرانسه: «پاریس».",
+      "required": [
+        "تهران",
+        "پاریس"
+      ],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "رنگ کیفم چیه",
+      "answer": "رنگ کیف شما «سرخ» است.",
+      "required": [
+        "سرخ"
+      ],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "اسمم چیه",
+      "answer": "اسمت «نیما» است.",
+      "required": [
+        "نیما"
+      ],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "عدد ۲+۳ چند رقم دارد؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "required": [],
+      "forbidden": [
+        "= 5"
+      ],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "amount",
+            "marker": "چند"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "چه کسی گفت پایتخت ایران کجاست؟",
+      "answer": "UNKNOWN: پاسخ با محدودیت‌ها یا شواهد معتبر سازگار نیست.",
+      "required": [],
+      "forbidden": [],
+      "tools": [],
+      "unchanged": true,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "conversation",
+        "evidence": "dialogue_rule",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "where",
+            "marker": "کجاست"
+          }
+        }
+      },
+      "passed": true
+    },
+    {
+      "input": "دوستم پرسید اسمم چیه و اسم من نادر است",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) ثبت شد: اسم شما «نادر».",
+      "required": [
+        "نقل"
+      ],
+      "forbidden": [
+        "نیما",
+        "نادر"
+      ],
+      "tools": [],
+      "unchanged": false,
+      "roles": {
+        "action": "none",
+        "learning": "none",
+        "route": "compound",
+        "evidence": "canonical_route",
+        "candidates": {
+          "question_form": {
+            "kind": "question",
+            "type": "what",
+            "marker": "چیه"
+          }
+        }
+      },
+      "passed": false
+    }
+  ]
+}

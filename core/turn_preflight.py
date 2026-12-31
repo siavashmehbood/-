@@ -96,6 +96,15 @@ def prepare_turn(pipeline, text):
     frame = split_social_preamble(raw)
     body = normalize_prose(frame.body) if frame is not None else normalized
     compound = analyze_compound(raw, calculation=calculation, preamble=frame)
+    if compound is not None and compound.question_scoped:
+        # Scope is determined before any substantive resolver; no tutoring,
+        # quantity, property or learning recognizer may consume a report.
+        if any(unit.kind=="question" for unit in compound.units):
+            question = replace(question, kind="question", scope="composed")
+        elif any(unit.kind in {"reported","declined"} for unit in compound.units):
+            question = replace(question,kind="statement",scope="composed_nonrequest")
+        return TurnPreflight(*identity, compound=compound, action=action, request=request,
+                             question=question, read=read, calculation=calculation, preamble=frame)
     support = support_reply(body, refs[STUDY_KEY])
     tutorial = None if support is not None else tutor_reply(body, refs[TUTOR_KEY], state.turns)
 
