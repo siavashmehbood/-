@@ -2492,7 +2492,7 @@ class CognitivePipeline:
         except Exception:
             pass
         try:
-            receipt = self.runtime.orchestrator._auto_tool_outcome(text, read_intent=preflight.read)
+            receipt = self.runtime.orchestrator._auto_tool_outcome(preflight.raw_text, read_intent=preflight.read, calculation_intent=preflight.calculation)
         except Exception:
             # A failed read/calculation is not a successful tool result or a
             # reason to fall through to an unrelated generated answer.

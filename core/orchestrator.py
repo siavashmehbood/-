@@ -105,7 +105,7 @@ class Orchestrator:
                 f"reason={verified.get('reason','unknown')}; "
                 f"task_id={task.get('task_id','unknown') if isinstance(task,dict) else 'unknown'}")
 
-    def _auto_tool_outcome(self,text,*,read_intent=None):
+    def _auto_tool_outcome(self,text,*,read_intent=None,calculation_intent=None):
         """Return a typed receipt; action execution stays with ComputerUse."""
         from core.read_intent import classify_read
         read=read_intent if read_intent is not None else classify_read(text)
@@ -115,7 +115,13 @@ class Orchestrator:
             if read_intent is not None and classify_read(text).candidate()!=read.candidate():return None
             name,kwargs=read.candidate()
         else:
-            name,kwargs=self.router.choose(text)
+            if calculation_intent is not None:
+                name,kwargs=calculation_intent.candidate()
+                if name is not None:
+                    from core.calculation_intent import classify_calculation
+                    if classify_calculation(text).candidate()!=(name,kwargs):return None
+            else:
+                name,kwargs=self.router.choose(text)
             # A router suggestion alone cannot inspect local data. The
             # existing calculator is pure; all observation calls require
             # the exact bounded read intent above.

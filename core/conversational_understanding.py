@@ -114,8 +114,9 @@ class ConversationalUnderstanding:
             act = "learning_mention"
         elif read.kind=="request":act="observation_request"
         elif read.kind=="clarify":act="clarification"
-        from core.persian_numbers import parse_word_expression
-        expression = parse_word_expression(norm) if act=="unknown" and route=="conversation" else None
+        from core.calculation_intent import classify_calculation
+        calculation = preflight.calculation if preflight is not None and preflight.calculation is not None else classify_calculation(raw)
+        expression = calculation.expression if calculation.kind=="request" and act=="unknown" and route=="conversation" else None
         if expression is not None:act="calculation_request"
         for marker,label in self.SOCIAL.items():
             if act=="unknown" and (low==marker or low.startswith(marker+" ")):act=label; break

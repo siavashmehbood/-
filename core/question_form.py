@@ -29,11 +29,12 @@ _MARKERS = (
 )
 
 
-def recognize_question(text):
+def recognize_question(text, *, calculation=None):
     raw=normalize_prose(text,joiners="space")
     prose=mask_literals(raw).strip()
-    from core.persian_numbers import parse_word_expression
-    if parse_word_expression(raw) is not None:
+    from core.calculation_intent import classify_calculation
+    calculation = calculation if calculation is not None else classify_calculation(text)
+    if calculation.kind == "request":
         return QuestionForm("question","amount","arithmetic")
     if re.search(r"(?:[،,] *| +)(?:درسته|درست است|صحیحه|صحیح است|مگه نه|درست می گم|درست میگم)[؟?!.]*$",prose):
         return QuestionForm("question","yes_no","confirmation_tag")

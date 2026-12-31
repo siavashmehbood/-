@@ -13,6 +13,7 @@ from core.compound_turn import CompoundPlan
 from core.turn_input import TurnInput
 from core.question_form import QuestionForm, recognize_question
 from core.read_intent import ReadIntent, classify_read
+from core.calculation_intent import CalculationIntent, classify_calculation
 
 if TYPE_CHECKING:
     from core.practical_support import Reply
@@ -46,6 +47,7 @@ class TurnPreflight:
     request: TurnInput | None = None
     question: QuestionForm | None = None
     read: ReadIntent | None = None
+    calculation: CalculationIntent | None = None
 
     @property
     def routes_to_conversation(self):
@@ -87,16 +89,17 @@ def prepare_turn(pipeline, text):
     # collapses whitespace. The answer analyzer shares this exact plan.
     from core.tool_router import classify_action
     action = classify_action(raw)
-    question = recognize_question(raw)
+    calculation = classify_calculation(raw)
+    question = recognize_question(raw, calculation=calculation)
     read = classify_read(raw)
-    compound = analyze_compound(raw)
+    compound = analyze_compound(raw, calculation=calculation)
     support = support_reply(normalized, refs[STUDY_KEY])
     tutorial = None if support is not None else tutor_reply(normalized, refs[TUTOR_KEY], state.turns)
     if support is not None or tutorial is not None or compound is not None:
-        return TurnPreflight(*identity, compound, support, tutorial, action=action, request=request, question=question, read=read)
+        return TurnPreflight(*identity, compound, support, tutorial, action=action, request=request, question=question, read=read, calculation=calculation)
     quantity = pipeline.reasoning_planning.reason_quantities(normalized, refs["quantity_context"])
     if quantity is not None:
-        return TurnPreflight(*identity, quantity=quantity, action=action, request=request, question=question, read=read)
+        return TurnPreflight(*identity, quantity=quantity, action=action, request=request, question=question, read=read, calculation=calculation)
     schedule = recognizes(normalized)
     user_model = pipeline.runtime.user_model
     # Preserve pipeline priority: owned property is checked before scheduling.
@@ -105,7 +108,7 @@ def prepare_turn(pipeline, text):
     learning = classify_learning(raw) if owned is None and not schedule else None
     return TurnPreflight(*identity,
                          owned_property=tuple(owned.items()) if owned is not None else None,
-                         schedule=schedule, learning=learning, action=action, request=request, question=question, read=read)
+                         schedule=schedule, learning=learning, action=action, request=request, question=question, read=read, calculation=calculation)
 
 
 def expire_scopes(state):

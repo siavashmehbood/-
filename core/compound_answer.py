@@ -7,7 +7,7 @@ UserModel's existing authority; a compound query never approves world learning.
 """
 from dataclasses import dataclass, field
 import re
-from core.compound_turn import norm, explicit_declaration, ARITH, SLOT
+from core.compound_turn import norm, explicit_declaration, SLOT
 
 
 @dataclass
@@ -158,12 +158,9 @@ class CompoundResolver:
         return known(f"{f['predicate']} {f['subject']}: «{f['object']}».",resolved([f]),'exact_local_fact')
 
     def _calculate(self,text):
-        router=self.runtime.orchestrator.router
-        q=norm(text)
-        exact=bool(ARITH.fullmatch(q) and re.search(r'\d\s*[+*/×÷%−\-]',q)) or bool(router._word_arithmetic(q))
-        if not exact: return None
-        tool,args=router.choose(q)
-        if tool!='calculate': return unknown('عبارت عددی را به صورت دقیق بنویس.')
+        from core.calculation_intent import classify_calculation
+        if classify_calculation(text).kind != "request": return None
+        q=text
         # Reuse the existing safe calculator and its receipt instead of eval
         # or dispatching a new conversational turn.
         try: receipt=self.runtime.orchestrator._auto_tool_outcome(q)
