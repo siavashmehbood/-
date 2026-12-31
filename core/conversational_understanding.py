@@ -108,6 +108,12 @@ class ConversationalUnderstanding:
             route = "support"
         elif preflight is not None and preflight.compound is not None:
             route = "compound"
+            if preflight.compound.question_scoped:
+                kinds={unit.kind for unit in preflight.compound.units}
+                if kinds <= {"reported","declined","social"}:
+                    act="nonrequest_scope"
+                elif "question" in kinds:
+                    act="factual_question"
         elif learning_role == "user_study":
             act = "study_request"
         elif learning_role == "mention":
@@ -165,7 +171,9 @@ class ConversationalUnderstanding:
         if route != "conversation":role_evidence = "canonical_route"
         elif learning_role in {"user_study","mention"}:role_evidence = "learning_intent"
         elif action_role != "none":role_evidence = "action_intent"
-        details = {"question_form":{"kind":form.kind,"type":form.question_type,"marker":form.marker}}
+        details = {"question_form":{"kind":form.kind,"type":form.question_type,"marker":form.marker,"scope":form.scope}}
+        if preflight is not None and preflight.compound is not None and preflight.compound.question_scoped:
+            details["question_scopes"]=[{"text":unit.text,"role":unit.kind} for unit in preflight.compound.units]
         if preflight is not None and preflight.preamble is not None:
             details["social_preamble"]={"kind":preflight.preamble.kind,"text":preflight.preamble.text,"body":preflight.preamble.body}
         if expression is not None:details["calculation_candidate"]={"expression":expression}

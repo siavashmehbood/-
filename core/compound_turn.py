@@ -30,6 +30,7 @@ class CompoundPlan:
     units:tuple
     overflow:bool=False
     blocked_reason:str=""
+    question_scoped:bool=False
 
 
 
@@ -279,6 +280,99 @@ def _analyze_independent(text, *, calculation=None):
     return CompoundPlan(units)
 
 
+
+def _question_scope_plan(text):
+    """Carry a matrix report/decline over coordinated complements.
+
+    Only an explicit new request boundary releases that scope. No nested
+    dispatch, no fact writes or action authority from a projected question.
+    """
+    from core.question_form import question_frame, explicit_question_reset
+    from core.read_intent import classify_read
+    from core.persian_text import ambiguous_action_text
+    # Preserve punctuation/quote boundaries using the original uncollapsed view.
+    from core.persian_text import normalize_prose
+    raw = normalize_prose(text, collapse=False)
+    if not re.search(r"گفت|پرسید|خواهم|خوام|خواستم|خواد|خواهد|دانم|دونم|نگو|نپرس|پاسخ نده|جواب نده", raw):
+        return None
+    segments = [(seg, i==0) for hard in _top_parts(raw,hard_only=True)
+                for i,seg in enumerate(_top_parts(hard))]
+    if not segments:
+        return None
+    # No modification of ordinary compound parsing when no matrix frame exists.
+    def frame_of(value):
+        return question_frame(explicit_question_reset(value) or value)
+    if not any(frame_of(seg) or any(frame_of(p) for p in _top_parts(seg,conjunction=True)) for seg,_hard_start in segments):
+        return None
+    units = []
+    held = ""
+    def add_body(body):
+        for part in _conjoined(body):
+            kind = _kind(part)
+            # Knowing something is not permission to write a fact, create a
+            # learning mission or run a desktop operation.
+            if kind == "fact": kind = "other"
+            if ambiguous_action_text(text) and classify_read(part).kind in {"request","clarify"}:
+                kind = "mention"
+            units.append(Clause(part,kind))
+    for seg, hard_start in segments:
+        direct = []
+        def flush():
+            if direct:
+                add_body(" و ".join(direct))
+                direct.clear()
+        pieces = _top_parts(seg,conjunction=True)
+        whole = frame_of(seg)
+        for index,piece in enumerate(pieces):
+            reset = explicit_question_reset(piece)
+            if held and (index > 0 or not hard_start) and reset and not re.match(
+                    r"^(?:(?:اما|ولی)\s+)?(?:(?:حالا|الان|این بار)\s+)?(?:خودم|من|بگو)\b", norm(piece)):
+                reset = None
+            local = reset or piece
+            if reset:
+                flush()
+                held = ""
+            if held:
+                # Punctuation alone (including a question mark in a report)
+                # does not establish a new request from the user.
+                previous = units[-1]
+                units[-1] = Clause(previous.text + " و " + piece, previous.kind)
+                continue
+            frame = question_frame(local)
+            if frame is None and index == 0 and whole is not None:
+                if whole.role == "reported":
+                    frame = whole
+                elif whole.role == "requested":
+                    # The question marker may be shared by coordinated
+                    # slots, e.g. «می‌خواهم بدانم اسمم و هدفم چیست».
+                    first_body = _top_parts(whole.body, conjunction=True)
+                    if first_body:
+                        direct.append(first_body[0])
+                        continue
+            if frame is not None and frame.role in {"reported","declined"}:
+                flush()
+                held = frame.role
+                units.append(Clause(local, held))
+            elif frame is not None and frame.role == "requested":
+                flush()
+                # If the complement is itself a report, do not strip
+                # another speech-act boundary to manufacture a question.
+                nested=question_frame(frame.body)
+                if nested is not None:
+                    units.append(Clause(local,"reported" if nested.role=="reported" else "other"))
+                else:
+                    direct.append(frame.body)
+            else:
+                direct.append(local)
+        flush()
+    if not any(u.kind in {"question","reported","declined","mention","action"} for u in units):
+        # A recognized wrapper whose content is unclear still needs a reply.
+        units = [Clause(raw,"other")]
+    if len(units) > MAX_UNITS:
+        return CompoundPlan(tuple(units[:MAX_UNITS]), True, question_scoped=True)
+    return CompoundPlan(tuple(units),question_scoped=True)
+
+
 _UNPARSED_PREAMBLE = object()
 
 def analyze_compound(text, *, calculation=None, preamble=_UNPARSED_PREAMBLE):
@@ -290,6 +384,21 @@ def analyze_compound(text, *, calculation=None, preamble=_UNPARSED_PREAMBLE):
     executable side route.
     """
     frame = split_social_preamble(text) if preamble is _UNPARSED_PREAMBLE else preamble
+    scoped = _question_scope_plan(frame.body if frame is not None else text)
+    if scoped is not None:
+        from core.persian_text import ambiguous_action_text, hidden_numeric_boundary
+        from core.read_intent import classify_read
+        if hidden_numeric_boundary(text) and any(u.kind=="question" for u in scoped.units):
+            return CompoundPlan((),blocked_reason="بین رقم‌های عبارت نشانهٔ نامرئی هست؛ عددها را روشن و جداگانه بنویس.",question_scoped=True)
+        if len(str(text)) > MAX_TEXT:
+            return CompoundPlan((),overflow=True,question_scoped=True)
+        if ambiguous_action_text(text):
+            scoped = CompoundPlan(tuple(Clause(u.text,"mention") if classify_read(u.text).kind in {"request","clarify"} and u.kind=="question" else u
+                                        for u in scoped.units), scoped.overflow, scoped.blocked_reason, True)
+        if frame is not None and frame.kind != "polite" and not scoped.overflow:
+            units = (Clause(frame.text,"social"), *scoped.units)
+            return CompoundPlan(units[:MAX_UNITS], len(units)>MAX_UNITS, question_scoped=True)
+        return scoped
     if frame is None and standalone_greeting(text):
         return None
     if frame is None or frame.kind == "polite" or len(str(text)) > MAX_TEXT:
