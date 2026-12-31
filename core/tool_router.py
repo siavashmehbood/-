@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 
 from core.semantic_intelligence import normalize_fa
-from core.persian_text import normalize_prose, ambiguous_action_text, hidden_numeric_boundary, mask_literals, literal_spans
+from core.persian_text import normalize_prose, ambiguous_action_text
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,6 @@ class ToolRouter:
         return parse_word_expression(text)
 
     def choose(self, text):
-        t = normalize_prose(text,joiners="space").lower()
         action = classify_action(text)
         if action.kind == "request":
             return action.candidate()
@@ -117,50 +116,5 @@ class ToolRouter:
         read=classify_read(text)
         if read.kind=="request":return read.candidate()
         if read.kind=="clarify":return None, {}
-        # A bare date/time value is not a current clock query or division.
-        if re.fullmatch(r"(?:ساعت|تاریخ) \d+(?: *[/:-] *\d+){0,2}",t.rstrip("؟?!.").strip()):
-            return None, {}
-        if hidden_numeric_boundary(text):
-            return None, {}
-        # Numbers inside names, paths, quotes or code are data, not a
-        # calculation request. Allow a quoted symbolic expression only when
-        # the *entire* surrounding sentence explicitly asks to calculate it.
-        calculation_text=mask_literals(t)
-        spans=literal_spans(t)
-        if len(spans)==1:
-            start,end=spans[0]
-            literal=t[start:end]
-            prefix=t[:start].strip(); suffix=t[end:].strip().rstrip("؟?!.").strip()
-            opening={"«":"»",'"':'"',"“":"”"}
-            if (literal[0] in opening and literal[-1]==opening[literal[0]]
-                    and re.fullmatch(r"[+*/().%\d٫×÷−\-\s]+",literal[1:-1])
-                    and ((re.fullmatch(r"(?:لطفا[، ]+)?(?:حاصل|نتیجه|مقدار)(?: عبارت)?",prefix)
-                          and re.fullmatch(r"چند(?:ه| است| میشه| می شه| می شود)?|چیست|چیه",suffix))
-                         or (prefix in {"","لطفا"} and suffix in {"را حساب کن","رو حساب کن"}))):
-                calculation_text=literal[1:-1]
-        word_expression = self._word_arithmetic(calculation_text)
-        if word_expression:
-            return 'calculate', {'expression': word_expression}
-        digits = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫−', '01234567890123456789.-')
-        arithmetic = calculation_text.translate(digits)
-        words = {
-            'به توان': '**', 'ضربدر': '*', 'ضرب در': '*', '×': '*',
-            'تقسیم بر': '/', 'تقسیم': '/', '÷': '/',
-            'بعلاوه': '+', 'به علاوه': '+', 'منهای': '-',
-        }
-        for source, target in words.items():
-            arithmetic = arithmetic.replace(source, target)
-        # Keep the entire contiguous expression, including parentheses and
-        # invalid trailing operators. Never calculate a valid-looking fragment.
-        candidates = []
-        for chunk in re.findall(r'[0-9+*/().%\-\s]+', arithmetic):
-            expression = re.sub(r'\s+', ' ', chunk).strip()
-            if not re.search(r'[0-9)]\s*[+*/%\-]', expression):
-                continue
-            # Preserve invalid spaces between digits so the calculator rejects
-            # "2 3+4" instead of silently interpreting it as "23+4".
-            expression = re.sub(r'(?<![0-9]) | (?![0-9])', '', expression)
-            candidates.append(expression)
-        if len(candidates) == 1:
-            return 'calculate', {'expression': candidates[0]}
-        return None, {}
+        from core.calculation_intent import classify_calculation
+        return classify_calculation(text).candidate()

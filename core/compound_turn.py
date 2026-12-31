@@ -19,7 +19,6 @@ SLOT = re.compile(r'(?:اسم|نام)\s+پروژه|هدفش|(?:اسم|نام)\s*
 # Statements use an explicit subject/relation and copula. No inference from
 # a first-person adjective, a conditional, a quote, or a yes/no question.
 DECL = re.compile(r'^(?:اسم|نام)\s+(?:من|[\w-]+(?:\s+من|\s*ام|م))\s+[^؟?]+\s+(?:است|هست)$|^(?:رنگ|مدل|جنس|وزن|اندازه|ظرفیت|محل|مکان|شهر|سن|قیمت)\s+[^؟?]+(?:\s+من|\s*ام|م)\s+[^؟?]+\s+(?:است|هست)$')
-ARITH = re.compile(r'^[\d\s()+*/.٫×÷%−\-]+(?:\s*(?:چند(?:\s+می\s*(?:شود|شه)|\s+است|\s+میشه)?|چنده|میشه|را حساب کن|رو حساب کن))?[؟?]*$')
 
 @dataclass(frozen=True)
 class Clause:
@@ -83,7 +82,8 @@ def _question(text, punct=True):
         # before conjunction is not an independently answerable clause.
         if outside.startswith('آیا ') and len(outside.split())<4 and not outside.endswith(('؟','?')): return False
         return True
-    if ARITH.fullmatch(q) and re.search(r'\d\s*[+*/×÷%−\-]',q): return True
+    from core.calculation_intent import classify_calculation
+    if classify_calculation(text).kind == "request": return True
     return punct and q.endswith(('؟','?'))
 
 
@@ -113,6 +113,10 @@ def _shared_slots(parts):
 def _conjoined(text):
     parts=_top_parts(text,conjunction=True)
     if len(parts)<=1: return [text]
+    # An explicitly reported/negated question may have several coordinated
+    # objects; a conjunction does not grant the second object a new request.
+    from core.calculation_intent import reported_calculation_scope
+    if reported_calculation_scope(text):return [text]
     shared=_shared_slots(parts)
     if shared: return shared
     combined=[]; current=parts[0]
@@ -130,12 +134,14 @@ def _conjoined(text):
     return combined
 
 
-def analyze_compound(text):
+def analyze_compound(text, *, calculation=None):
     from core.persian_text import normalize_prose
     raw=normalize_prose(text,collapse=False)
     if not raw or recognizes_schedule(raw): return None
     from core.question_form import recognize_question
-    if recognize_question(raw).marker=="confirmation_tag":return None
+    from core.calculation_intent import classify_calculation
+    calculation = calculation if calculation is not None else classify_calculation(raw)
+    if calculation.kind=="request" or recognize_question(raw, calculation=calculation).marker=="confirmation_tag":return None
     if len(raw)>MAX_TEXT:
         if raw.count("؟")+raw.count("?")>1 or (" و " in raw and QWORD.search(raw)): return CompoundPlan((),True)
         return None

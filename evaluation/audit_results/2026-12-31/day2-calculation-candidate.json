@@ -1,0 +1,434 @@
+{
+  "commit": "548a777504a7eaaab1948e1acadea3a5995e0186",
+  "tracked_working_tree_clean": false,
+  "cases": [
+    {
+      "input": "من 2+3 را روی کاغذ نوشتم",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «من 2+3 را روی کاغذ نوشتم». برای این بخش شواهد کافی ندارم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "نمی‌خوام ۲+۳ رو حساب کنی",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "دوستم گفت ۲+۳ رو حساب کن",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "عدد ۲+۳ چند رقم دارد؟",
+      "expected": null,
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "2+3abc",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «2+3abc». برای این بخش شواهد کافی ندارم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "عبارت ۱۲+۸ را به عنوان مثال نوشتم",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «عبارت ۱۲+۸ را به عنوان مثال نوشتم». برای این بخش شواهد کافی ندارم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "اگر ۲+۳ را حساب کنی",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «اگر ۲+۳ را حساب کنی». برای این بخش شواهد کافی ندارم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "2+3=7",
+      "expected": null,
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "عبارت «2+3» چند کاراکتر دارد؟",
+      "expected": null,
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "فایل 2+3.txt را توضیح بده",
+      "expected": null,
+      "answer": "UNKNOWN: برای این درخواست اطلاعات قابل اتکای محلی ندارم؛ نمی‌خواهم چیزی را بدون شاهد بسازم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "information_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۲+۳=",
+      "expected": "5",
+      "answer": "5",
+      "calculations": [
+        "2+3"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۲+۳ چند میشه",
+      "expected": "5",
+      "answer": "5",
+      "calculations": [
+        "2+3"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "لطفاً ۱۲ + ۸ را حساب کن",
+      "expected": "20",
+      "answer": "20",
+      "calculations": [
+        "12+8"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "(۲+۳)×۴",
+      "expected": "20",
+      "answer": "20",
+      "calculations": [
+        "(2+3)*4"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "حاصل «۲+۳» چنده؟",
+      "expected": "5",
+      "answer": "5",
+      "calculations": [
+        "2+3"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۲۵ ضربدر ۴ چند میشه؟ فقط جواب بده.",
+      "expected": "100",
+      "answer": "100",
+      "calculations": [
+        "25*4"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "بیست و پنج ضربدر چهار چند میشه؟ فقط جواب بده.",
+      "expected": "100",
+      "answer": "100",
+      "calculations": [
+        "25*4"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۶ تقسیم بر صفر",
+      "expected": "تقسیم بر صفر",
+      "answer": "تقسیم بر صفر تعریف نشده است؛ نتیجه عددی ندارد.",
+      "calculations": [
+        "6/0"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "2 3+4",
+      "expected": "نامعتبر",
+      "answer": "محاسبه انجام نشد: عبارت محاسباتی نامعتبر است",
+      "calculations": [
+        "2 3+4"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "2..+3",
+      "expected": "نامعتبر",
+      "answer": "محاسبه انجام نشد: عبارت محاسباتی نامعتبر است",
+      "calculations": [
+        "2..+3"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "2+",
+      "expected": "نامعتبر",
+      "answer": "محاسبه انجام نشد: عبارت محاسباتی نامعتبر است",
+      "calculations": [
+        "2+"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "می تونی هفت ضربدر شش رو حساب کنی؟",
+      "expected": "42",
+      "answer": "42",
+      "calculations": [
+        "7*6"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "حاصل ۹×۷ چیست",
+      "expected": "63",
+      "answer": "63",
+      "calculations": [
+        "9*7"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "calculate 8*(2+3)",
+      "expected": "40",
+      "answer": "40",
+      "calculations": [
+        "8*(2+3)"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۲+۳ و ۴+۵",
+      "expected": "2+3 = 5|4+5 = 9",
+      "answer": "۱) 2+3 = 5\n۲) 4+5 = 9",
+      "calculations": [
+        "2+3",
+        "4+5"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "casual_statement",
+        "confidence": 0.35
+      },
+      "passed": true
+    },
+    {
+      "input": "حاصل ۱۲+۳ چیست و نتیجه ۸×۴ چنده؟",
+      "expected": "12+3 = 15|8*4 = 32",
+      "answer": "۱) 12+3 = 15\n۲) 8*4 = 32",
+      "calculations": [
+        "12+3",
+        "8*4"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "نه ضربدر پنج",
+      "expected": "45",
+      "answer": "45",
+      "calculations": [
+        "9*5"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۳−۲",
+      "expected": "1",
+      "answer": "1",
+      "calculations": [
+        "3-2"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "۲ + ۳ به علاوه ۴",
+      "expected": "9",
+      "answer": "9",
+      "calculations": [
+        "2+3+4"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "منهای ۳ + ۸",
+      "expected": "5",
+      "answer": "5",
+      "calculations": [
+        "-3+8"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "calculation_request",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "دوستم گفت ۲+۳ چنده و ۴+۵ چنده",
+      "expected": null,
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "calculations": [],
+      "unchanged": true,
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "passed": true
+    },
+    {
+      "input": "عدد ۲+۳ چند رقم دارد و ۴+۵ چنده؟",
+      "expected": "4+5 = 9",
+      "answer": "۱) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.\n۲) 4+5 = 9",
+      "calculations": [
+        "4+5"
+      ],
+      "unchanged": true,
+      "intent": {
+        "name": "factual_question",
+        "confidence": 0.95
+      },
+      "passed": true
+    }
+  ]
+}
