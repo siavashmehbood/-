@@ -1548,7 +1548,8 @@ class IranRuntime:
             return "مسیر نسبی معتبر داخل پروژه و نام دقیق ستون‌ها را مشخص کن؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
         if intent.action=="preview":
             candidate={"kind":intent.kind,"scope":intent.scope}
-            if intent.kind=="csv_analysis":candidate["parameters"]={"column":intent.column,"group":intent.group}
+            if intent.kind in {"csv_analysis","csv_comparison"}:candidate["parameters"]={"column":intent.column,"group":intent.group}
+            if intent.kind=="csv_comparison":candidate["parameters"]["second_scope"]=intent.second_scope
             spec=workflow_for(candidate)
             if not spec:return "دامنه یا ستون معتبر را مشخص کن.", "NOT_EXECUTED"
             prior=[g for g in self.goals.list(status="interactive") if all(g.get(k)==v for k,v in candidate.items())]
@@ -1564,6 +1565,7 @@ class IranRuntime:
         goal=matches[0];gid=goal["id"];scope=goal.get("scope");spec=workflow_for(goal)
         if not spec:return "دامنهٔ ذخیره‌شده معتبر نیست؛ اجرا نشد.", "NOT_EXECUTED"
         plan=spec.plan(self.orchestrator.planner,goal)
+        count=len(spec.stages);count_label=str(count).translate(str.maketrans("0123456789","۰۱۲۳۴۵۶۷۸۹"))
         state=runner.advance_scoped(goal,plan,advance=False)
         if goal["status"]=="cancelled":
             return f"هدف {gid} لغو شده است؛ کاری اجرا نشد.", "NOT_EXECUTED"
@@ -1571,17 +1573,16 @@ class IranRuntime:
             if goal["status"]=="completed":return f"هدف {gid} قبلاً تکمیل شده است؛ گزارش حفظ شد.", "NOT_EXECUTED"
             self.goals.update(gid,status="cancelled")
             return f"هدف {gid} لغو شد؛ از این پس هیچ مرحله‌ای اجرا نمی‌شود.", "NOT_EXECUTED"
-        if goal["status"]=="completed" and state.get("step")!=3:
+        if goal["status"]=="completed" and state.get("step")!=count:
             return f"مدرک تکمیل هدف {gid} قابل تأیید نیست؛ گزارشی را موفق اعلام نمی‌کنم.", "UNKNOWN"
         if intent.action in {"run","step"} and goal["status"]=="interactive":
-            for _ in range(3 if intent.action=="run" else 1):
+            for _ in range(count if intent.action=="run" else 1):
                 state=runner.advance_scoped(goal,plan)
                 if state.get("status")!="running":break
             if state.get("status")=="completed":
                 self.goals.complete(gid)
-        if state.get("step")==3 and state.get("status")=="completed":
-            summary=state["evidence"]["3"]
-            return spec.format_report(gid,scope,summary), "PASS"
+        if state.get("step")==count and state.get("status")=="completed":
+            return spec.format_completed(gid,goal,state["evidence"]), "PASS"
         last=state.get("last",{})
         reason=last.get("reason")
         labels={"inventory_changed_replan":"پوشه بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره اندازه‌گیری می‌کنم.",
@@ -1589,8 +1590,8 @@ class IranRuntime:
                 "read_permission_denied":"مجوز خواندن موجود نیست؛ مرحله تأیید نشد."}
         message=labels.get(reason,"مشاهده تأیید نشد؛ مسیر، دسترسی، داده‌های معتبر و نبود پیوند را بررسی کن.")
         if state.get("status")=="reassess":
-            return f"هدف {gid} | {state['step']} از ۳ مرحله تأیید شده. {message} برای آزمون دوباره «اجرای هدف {gid}» را بفرست.", "UNKNOWN"
-        return (f"هدف {gid} | {state.get('step',0)} از ۳ مرحله تأیید شده. "
+            return f"هدف {gid} | {state['step']} از {count_label} مرحله تأیید شده. {message} برای آزمون دوباره «اجرای هدف {gid}» را بفرست.", "UNKNOWN"
+        return (f"هدف {gid} | {state.get('step',0)} از {count_label} مرحله تأیید شده. "
                 f"مرحلهٔ بعد: {plan.steps[state.get('step',0)].title}. برای ادامه «ادامه هدف {gid}» را تایپ کن."), "NOT_VERIFIED"
 
     @serialized

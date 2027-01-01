@@ -185,55 +185,59 @@ class AutonomousGoalRunner:
         """
         from core.goal_workflows import workflow_for
         scope=goal.get("scope");spec=workflow_for(goal)
-        if (spec is None or plan.strategy!=spec.strategy or len(plan.steps)!=3):
+        if (spec is None or plan.strategy!=spec.strategy or len(plan.steps)!=len(spec.stages)):
             return {"status":"unsupported","step":0,"reason":"invalid_goal"}
         data=self._load();key=str(goal["id"])
-        identity=hashlib.sha256(json.dumps([spec.identity_args(goal),plan.strategy,[(x.id,x.title,x.depends_on) for x in plan.steps]],
-                                          ensure_ascii=False).encode()).hexdigest()
+        identity_fields=[spec.identity_args(goal),plan.strategy,[(x.id,x.title,x.depends_on) for x in plan.steps]]
+        # Do not change legacy single-source identities.
+        if spec.bound_sources():
+            identity_fields.append([(s.source,s.derive,s.baseline) for s in spec.stages])
+        identity=hashlib.sha256(json.dumps(identity_fields,ensure_ascii=False).encode()).hexdigest()
         state=data.get(key,{})
         def valid(state):
             index=state.get("step");evidence=state.get("evidence")
             return (state.get("version")==self.VERSION and state.get("plan_identity")==identity
-                    and type(index) is int and 0<=index<=3 and isinstance(evidence,dict)
+                    and type(index) is int and 0<=index<=len(spec.stages) and isinstance(evidence,dict)
                     and isinstance(state.get("history"),list)
-                    and all(spec.valid_summary(evidence.get(str(i)),goal) for i in range(1,index+1))
-                    and (index<2 or evidence["1"]==evidence["2"])
-                    and (index<3 or evidence["2"]==evidence["3"]))
+                    and ((state.get("status")=="completed")== (index==len(spec.stages)))
+                    and spec.valid_evidence(evidence,goal,index))
         if not valid(state):
             state={"version":self.VERSION,"goal_id":goal["id"],"scope":scope,"plan_identity":identity,
                    "step":0,"status":"awaiting_confirmation","evidence":{},"history":[]}
         index=state["step"]
-        if not advance or index==3:
+        if not advance or index==len(spec.stages):
             return state
         step=plan.steps[index]
         if any(d not in {x.id for x in plan.steps[:index]} for d in step.depends_on):
             return {**state,"status":"reassess","reason":"prerequisite_not_verified"}
-        # Stage 1 derives aggregate evidence from actual scoped rows;
-        # stages 2/3 reobserve the source and compare all summary fields.
-        action=spec.first if index==0 else spec.check
-        receipt=run_verified_read(self.runtime,action,scope=scope,**spec.params(goal))
+        # Each source is observed and independently rechecked according to
+        # its typed stage. Dependencies and evidence survive restart.
+        stage=spec.stages[index]
+        action=spec.first if stage.derive else spec.check
+        receipt=run_verified_read(self.runtime,action,scope=spec.source_for(goal,index),bind_scope=spec.bound_sources(),**spec.params(goal))
         reason=receipt["reason"];observation=None
         if receipt["verified"]:
             try:
-                observation=spec.aggregate(receipt["result"]) if index==0 else receipt["result"]
-                if not spec.valid_summary(observation,goal):
+                observation=spec.aggregate(receipt["result"]) if stage.derive else receipt["result"]
+                if not spec.valid_summary(observation,goal,index):
                     observation=None;reason="invalid_calculated_summary"
             except (ArithmeticError,ValueError,TypeError,KeyError):
                 observation=None;reason="invalid_calculated_summary"
         success=observation is not None
-        if success and index and observation!=state["evidence"]["1"]:
+        if success and not stage.derive and observation!=state["evidence"][str(stage.baseline)]:
             # Invalidate stale observations instead of publishing an old report.
             success=False;reason=spec.change_reason
             state["step"]=0;state["evidence"]={}
         if success:
             state["evidence"][str(index+1)]=observation
             state["step"]=index+1
-            state["status"]="completed" if index==2 else "running"
-            reason="verified_metadata" if index==0 else "independent_observations_agree"
+            state["status"]="completed" if index==len(spec.stages)-1 else "running"
+            reason="verified_metadata" if stage.derive else "independent_observations_agree"
         else:
             state["status"]="reassess"
         event={"step":step.id,"title":step.title,"verified":success,"reason":reason,
                "time":datetime.now().isoformat(timespec="seconds")}
+        if spec.bound_sources():event["source"]=spec.source_for(goal,index)
         state["last"]=event;state["history"]=(state["history"]+[event])[-100:]
         self._save({**data,key:state})
         return state

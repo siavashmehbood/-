@@ -34,6 +34,7 @@ class InspectionIntent:
     kind: str = "scoped_inventory"
     column: str = ""
     group: str = ""
+    second_scope: str = ""
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -44,6 +45,13 @@ def classify_inspection(text):
     m=re.fullmatch(r"هدف\s*:\s*گزارش فایل(?:‌| )?های پوشه (.+)",raw)
     if m:
         return InspectionIntent("preview",m[1]) if valid_scope(m[1]) else InspectionIntent("invalid")
+    m=re.fullmatch(r"هدف\s*:\s*مقایسه ستون (.+?) از فایل (.+?) با فایل (.+?)(?: بر اساس ستون (.+))?",raw)
+    if m:
+        column,scope,second,group=m[1],m[2],m[3],m[4] or ""
+        if (valid_csv_scope(scope) and valid_csv_scope(second) and scope.casefold()!=second.casefold()
+                and valid_column(column) and (not group or valid_column(group)) and column!=group):
+            return InspectionIntent("preview",scope,kind="csv_comparison",column=column,group=group,second_scope=second)
+        return InspectionIntent("invalid",kind="csv_comparison")
     m=re.fullmatch(r"هدف\s*:\s*تحلیل ستون (.+?) از فایل (.+?)(?: بر اساس ستون (.+))?",raw)
     if m:
         column,scope,group=m[1],m[2],m[3] or ""

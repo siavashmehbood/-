@@ -105,7 +105,7 @@ def verify_read_result(action, value):
     return True, "validated_observation_shape"
 
 
-def run_verified_read(runtime, action, query="", *, scope=None, column="", group=""):
+def run_verified_read(runtime, action, query="", *, scope=None, column="", group="", bind_scope=False):
     """Keep all autonomous observations within the existing read permission."""
     if action in CSV_READ_ACTIONS:
         from core.inspection_goal import valid_csv_scope,valid_column
@@ -129,8 +129,16 @@ def run_verified_read(runtime, action, query="", *, scope=None, column="", group
         kwargs = ({"scope":scope,"column":column,"group":group} if action in CSV_READ_ACTIONS else
                   {"scope":scope} if action in SCOPED_READ_ACTIONS else
                   {"query":str(query)[:500],"limit":8} if action=="memory_search" else {})
+        if bind_scope and action in CSV_READ_ACTIONS:
+            kwargs["bind_scope"]=True
         value = runtime.registry.run(action, **kwargs)
-        verified, reason = verify_read_result(action, value)
+        if bind_scope:
+            if (action not in CSV_READ_ACTIONS or not isinstance(value,dict)
+                    or set(value)!={"scope","observation"} or value["scope"]!=scope):
+                return {"verified":False,"reason":"invalid_source_binding","result":None,"action":action}
+            verified,reason=verify_read_result(action,value["observation"])
+        else:
+            verified, reason = verify_read_result(action, value)
         return {"verified": verified, "reason": reason, "result": value, "action": action}
     except Exception as exc:
         return {"verified": False, "reason": "read_exception:" + type(exc).__name__, "result": None, "action": action}
