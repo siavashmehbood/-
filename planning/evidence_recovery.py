@@ -62,7 +62,7 @@ def allocate(problem):
 def verify_recovery(problem,plan):
     """Independent prefix-bound oracle plus exact feasibility/accounting checks."""
     p,a=dict(problem.planned),dict(problem.actual)
-    if (type(problem.budget) is not int or not 1<=problem.budget<=MAX_BUDGET
+    if (type(problem.budget) is not int or not 0<=problem.budget<=MAX_BUDGET
             or len(p)!=len(problem.planned) or len(a)!=len(problem.actual)
             or any(v<0 for v in (*p.values(),*a.values()))
             or not isinstance(plan,RecoveryPlan)):
@@ -100,4 +100,65 @@ def format_recovery(goal,first,second,problem,plan):
     lines.append(f"زمان تخصیص‌نیافته: {plan.unused} دقیقه؛ زمان درس‌های نامعلوم را حدس نزدم.")
     lines.extend(["این پیشنهاد بر پایهٔ داده‌های ثبت‌شدهٔ قبلی است؛ فایل‌ها دوباره خوانده نشدند و مطالعه‌ای اجرا نشده است.",
                   f"برنامه: {goal['scope']} ({first['digest'][:16]}) | عملکرد: {goal['parameters']['second_scope']} ({second['digest'][:16]})"])
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class StudyFeedback:
+    reported: tuple[tuple[str,int],...]
+    spent: int
+    available: int
+    overrun: int
+    adjusted: RecoveryProblem
+    recommendation: RecoveryPlan
+
+def feedback_plan(base,reported):
+    if not isinstance(reported,dict) or any(type(v) is not int or not 0<=v<=MAX_BUDGET for v in reported.values()):
+        raise ValueError("مجموع گزارش هر درس باید عدد صحیح نامنفی باشد.")
+    p,a=dict(base.planned),dict(base.actual)
+    if not set(reported)<=p.keys()|a.keys():
+        raise ValueError("درس باید دقیقاً در مقایسهٔ اولیه وجود داشته باشد.")
+    spent=sum(reported.values())
+    if spent>MAX_BUDGET:raise ValueError("مجموع زمان گزارش‌شدهٔ جلسه نباید از ۱۴۴۰ دقیقه بیشتر شود.")
+    # Unknown earlier actual remains unknown even after new reported work.
+    adjusted=RecoveryProblem(max(0,base.budget-spent),base.planned,
+                            tuple(sorted((k,v+reported.get(k,0)) for k,v in a.items())))
+    result=StudyFeedback(tuple(sorted(reported.items())),spent,adjusted.budget,max(0,spent-base.budget),adjusted,allocate(adjusted))
+    if not verify_feedback(base,reported,result):
+        raise ArithmeticError("unverified_feedback")
+    return result
+
+def verify_feedback(base,reported,result):
+    p,a=dict(base.planned),dict(base.actual)
+    return (type(base.budget) is int and 1<=base.budget<=MAX_BUDGET
+            and isinstance(reported,dict) and set(reported)<=p.keys()|a.keys()
+            and all(type(v) is int and 0<=v<=MAX_BUDGET for v in reported.values())
+            and sum(reported.values())<=MAX_BUDGET
+            and isinstance(result,StudyFeedback)
+            and dict(result.reported)==reported and len(result.reported)==len(reported)
+            and result.spent==sum(reported.values())
+            and result.available==max(base.budget-result.spent,0)
+            and result.overrun==max(result.spent-base.budget,0)
+            and result.adjusted.budget==result.available and result.adjusted.planned==base.planned
+            and dict(result.adjusted.actual)=={k:v+reported.get(k,0) for k,v in a.items()}
+            and len(result.adjusted.actual)==len(a)
+            and result.spent+result.available==base.budget+result.overrun
+            and verify_recovery(result.adjusted,result.recommendation))
+
+def format_feedback(session,source,base,result):
+    reported=dict(result.reported);plan=result.recommendation;p,a=dict(base.planned),dict(base.actual)
+    lines=[f"جلسه {session['id']} | مقایسه {source['id']} | بودجه اولیه: {base.budget} دقیقه",
+           f"زمان گزارش‌شده: {result.spent} دقیقه | زمان باقی‌مانده: {result.available} دقیقه",
+           "گزارش کاربر است، نه مشاهدهٔ مستقل؛ هر مقدار مجموع همین جلسه است، نه افزایش روی گزارش قبلی."]
+    lines.extend(f"• {k}: {v} دقیقه" for k,v in result.reported)
+    if result.overrun:lines.append(f"از بودجه {result.overrun} دقیقه بیشتر گزارش شده؛ زمان پیشنهادی جدید صفر است.")
+    currently=sum(max(Fraction(),p[k]-a[k]-reported.get(k,0)) for k in p.keys()&a.keys())
+    lines.append(f"کسری معلوم فعلی (با فرض صحت گزارش): {currently} دقیقه")
+    lines.append("پیشنهاد اصلاح‌شده از همین لحظه:")
+    lines.extend(f"• {s.subject}: دقیقه {s.start} تا {s.end} ({s.end-s.start} دقیقه)" for s in plan.slots)
+    if not plan.slots:lines.append("بازهٔ جدیدی پیشنهاد نمی‌شود.")
+    lines.append(f"کسری معلوم پس از انجام پیشنهاد: {sum((v for _,v in plan.remaining),Fraction())} دقیقه | زمان تخصیص‌نیافته: {plan.unused}")
+    lines.extend(f"• {k}: عملکرد قبلی نامعلوم؛ گزارش جدید {reported.get(k,0)} دقیقه، کسری کل هنوز نامعلوم." for k in plan.unknown)
+    lines.extend(f"• {k}: هدف مقایسه‌ای ندارد." for k in plan.unplanned)
+    lines.append("شاهد مقایسه تاریخی دست‌نخورده است؛ هیچ مطالعه‌ای اجرا یا فایلی بازخوانی نشده.")
     return "\n".join(lines)

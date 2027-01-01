@@ -1544,6 +1544,9 @@ class IranRuntime:
         """Manual goal lifecycle, under the canonical CognitiveSystem dispatch."""
         from core.goal_workflows import workflow_for,WORKFLOWS
         runner=self.autonomous_supervisor.goal_runner
+        from runtime.study_sessions import handle_study_session
+        study_reply=handle_study_session(self,intent)
+        if study_reply is not None:return study_reply
         if intent.action=="recovery_invalid":
             return "برای برنامهٔ جبرانی، شناسهٔ مقایسه و بودجه را دقیق بفرست: «برنامه جبرانی مطالعه از مقایسه ۱ با ۴۵ دقیقه».", "NOT_EXECUTED"
         if intent.action=="invalid":
