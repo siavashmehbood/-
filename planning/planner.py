@@ -68,6 +68,15 @@ class Planner:
                     "ready",["فقط دو فایل مشخص؛ هر گروه غایب جدا گزارش می‌شود"],
                     "verified-csv-comparison",1)
 
+    def build_study_recovery(self,first,second,budget):
+        """A proposal from a verified historical source, not a task receipt."""
+        from planning.evidence_recovery import problem_from_comparison,allocate,verify_recovery
+        problem=problem_from_comparison(first,second,budget)
+        recommendation=allocate(problem)
+        if not verify_recovery(problem,recommendation):
+            raise ArithmeticError("unverified_recovery_plan")
+        return problem,recommendation
+
     def next_ready(self,plan):
         done={s.id for s in plan.steps if s.status=='done'};return [s for s in plan.steps if s.status=='pending' and all(d in done for d in s.depends_on)]
     def complete(self,plan,step_id,result,success=True):

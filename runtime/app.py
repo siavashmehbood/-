@@ -1544,6 +1544,8 @@ class IranRuntime:
         """Manual goal lifecycle, under the canonical CognitiveSystem dispatch."""
         from core.goal_workflows import workflow_for,WORKFLOWS
         runner=self.autonomous_supervisor.goal_runner
+        if intent.action=="recovery_invalid":
+            return "برای برنامهٔ جبرانی، شناسهٔ مقایسه و بودجه را دقیق بفرست: «برنامه جبرانی مطالعه از مقایسه ۱ با ۴۵ دقیقه».", "NOT_EXECUTED"
         if intent.action=="invalid":
             return "مسیر نسبی معتبر داخل پروژه و نام دقیق ستون‌ها را مشخص کن؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
         if intent.action=="preview":
@@ -1569,6 +1571,20 @@ class IranRuntime:
         state=runner.advance_scoped(goal,plan,advance=False)
         if goal["status"]=="cancelled":
             return f"هدف {gid} لغو شده است؛ کاری اجرا نشد.", "NOT_EXECUTED"
+        if intent.action=="recovery":
+            # Explicit goal ID selects durable, validated historical evidence.
+            # Do not start or reread a goal just to calculate a recommendation.
+            if goal["kind"]!="csv_comparison" or goal["status"]!="completed" or state.get("status")!="completed" or state.get("step")!=count:
+                return "برای برنامهٔ جبرانی، یک مقایسهٔ تکمیل‌شده و دارای شواهد معتبر لازم است؛ هیچ خواندن تازه‌ای انجام نشد.", "NOT_EXECUTED"
+            from planning.evidence_recovery import format_recovery
+            first,second=(state["evidence"][str(i)]["observation"] for i in (5,6))
+            try:
+                problem,recommendation=self.orchestrator.planner.build_study_recovery(first,second,intent.budget)
+            except ValueError as exc:
+                return str(exc), "NOT_EXECUTED"
+            except (ArithmeticError,KeyError,TypeError):
+                return "برنامهٔ پیشنهادی قابل تأیید نیست؛ زمان‌ها را به‌عنوان نتیجه اعلام نمی‌کنم.", "UNKNOWN"
+            return format_recovery(goal,first,second,problem,recommendation), "PASS"
         if intent.action=="cancel":
             if goal["status"]=="completed":return f"هدف {gid} قبلاً تکمیل شده است؛ گزارش حفظ شد.", "NOT_EXECUTED"
             self.goals.update(gid,status="cancelled")

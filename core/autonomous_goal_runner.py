@@ -197,6 +197,7 @@ class AutonomousGoalRunner:
         def valid(state):
             index=state.get("step");evidence=state.get("evidence")
             return (state.get("version")==self.VERSION and state.get("plan_identity")==identity
+                    and state.get("goal_id")==goal["id"] and state.get("scope")==scope
                     and type(index) is int and 0<=index<=len(spec.stages) and isinstance(evidence,dict)
                     and isinstance(state.get("history"),list)
                     and ((state.get("status")=="completed")== (index==len(spec.stages)))
