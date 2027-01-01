@@ -264,6 +264,24 @@ class UserModel:
             "source IN ('explicit_user_statement','explicit_user_correction') AND "
             f"predicate IN ({placeholders}) LIMIT 1",keys).fetchone() is not None
 
+    @classmethod
+    def owned_reference_candidates(cls, scope):
+        """The existing scope is either one exact entity or unresolved alternatives."""
+        if isinstance(scope,str):
+            return [scope] if scope else []
+        if not isinstance(scope,(list,tuple)):
+            return []
+        return list(dict.fromkeys(x for x in scope[:6] if isinstance(x,str) and x))
+
+    @classmethod
+    def is_scoped_reference_correction(cls,text):
+        """Conversational personal/reference repair is not reusable world learning."""
+        from core.persian_text import normalize_prose
+        raw=normalize_prose(text,joiners="space")
+        raw=re.sub(r"^نه(?:[،,] *| +)","",raw)
+        attrs="|".join(cls.OWNED_PROPERTIES)
+        return bool(re.match(rf"^(?:(?:{attrs})(?:ش| +ش| +)|منظورم(?: +|$))",raw))
+
     def parse_owned_property(self, text, active_entity=""):
         cls=type(self)
         raw = str(text or "").replace("ي", "ی").replace("ى", "ی").replace("ك", "ک")
@@ -278,6 +296,21 @@ class UserModel:
         correction = bool(re.match(r"^نه(?:[،,]\s*|\s+)", raw))
         raw = re.sub(r"^نه(?:[،,]\s*|\s+)", "", raw).rstrip(".!?؟").strip()
         attrs = "|".join(cls.OWNED_PROPERTIES)
+        candidates = cls.owned_reference_candidates(active_entity)
+        # A referent repair changes conversational focus, not a stored
+        # property or a project name. Require an actual active owned scope
+        # and an independently established exact owned entity.
+        selection = re.fullmatch(r"منظورم (.+?) (?:بود|است|هست)",raw)
+        if candidates and selection and not question_mark:
+            target=cls._owned_entity_key(selection[1])
+            if self._has_explicit_owned_entity(target):
+                return {"mode":"select","attribute":"","entity":target}
+            return {"mode":"ambiguous","attribute":"","entity":""}
+        # Distal alternatives do not identify an object even if there happen
+        # to be just two old possessions. Ask for the name, not a guess.
+        other = re.fullmatch(rf"(?P<attribute>{attrs}) (?:اون یکی|آن یکی|اون یکی رو|آن یکی را|یکی دیگه|دیگری) .+",raw)
+        if other:
+            return {"mode":"ambiguous","attribute":cls.OWNED_PROPERTIES[other["attribute"]],"entity":""}
         term = r"[^\W\d_][\w-]{0,35}"
         # One to three entity words; ownership markers must be explicit.
         entity = rf"{term}(?:\s+{term}){{0,2}}"
@@ -289,7 +322,7 @@ class UserModel:
             return None
         match = direct or pronoun
         attribute = cls.OWNED_PROPERTIES[match.group("attribute")]
-        target = cls._owned_entity_key(direct.group("entity")) if direct else str(active_entity or "")
+        target = cls._owned_entity_key(direct.group("entity")) if direct else candidates[0] if len(candidates)==1 else ""
         tail = match.group("tail").strip()
         if direct and direct.group("attached") and target:
             literal=target+direct.group("attached")
@@ -312,7 +345,10 @@ class UserModel:
                 return {"mode":"ambiguous","attribute":attribute,"entity":""}
             target=candidates[0]
         if not target:
-            return {"mode": "ambiguous", "attribute": attribute, "entity": ""}
+            parsed={"mode":"ambiguous","attribute":attribute,"entity":""}
+            if pronoun and len(candidates)>1:
+                parsed["candidates"]=tuple(candidates)
+            return parsed
         amount = r"(?:چند(?:ه| تا| کیلو(?:گرم)?| گرم| لیتر| میلی لیتر| متر| سانتی متر| سال| تومان| ریال| درصد| گیگ(?:ابایت)?)?|چقدر(?:ه)?|چه قدر|چه مقدار)"
         slot = r"(?:چی|چیه|چیست|چه|کدام|کدوم|چه رنگی|چه مدلی|چه جنسی|کدام رنگ|کدام مدل)"
         if re.fullmatch(rf"(?:{slot}|{amount})(?:\s+(?:بود|است|هست|بوده))?", tail):
@@ -357,8 +393,12 @@ class UserModel:
     def apply_owned_property(self, parsed):
         attribute, entity, mode = parsed["attribute"], parsed["entity"], parsed["mode"]
         label = f"{attribute} {entity} شما"
+        if mode == "select":
+            return f"متوجه شدم؛ منظورت «{entity}» بود. از اینجا ویژگی‌های همین مورد را بررسی می‌کنم.", [], "META"
         if mode == "ambiguous":
-            return "منظورت کدام وسیله یا مورد است؟", [], "CLARIFY"
+            alternatives=parsed.get("candidates",())
+            suffix=" بین " + "، ".join(f"«{x}»" for x in alternatives) + " نام مورد را مشخص کن." if alternatives else ""
+            return "منظورت کدام وسیله یا مورد است؟"+suffix, [], "CLARIFY"
         if mode == "uncertain":
             return "مقدار قطعی را مشخص کن تا اشتباه در حافظه ثبت نکنم.", [], "CLARIFY"
         current = self.owned_property(attribute, entity)

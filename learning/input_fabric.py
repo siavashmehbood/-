@@ -75,6 +75,12 @@ class InputFabric:
             return [{"kind":"question","content":text,"reusable":False}]
         is_correction = input_type=="correction" or re.match(correction_re,text,re.I)
         if is_correction:
+            if input_type=="conversation" and source=="user":
+                from core.user_model import UserModel
+                if UserModel.is_scoped_reference_correction(text):
+                    # This is a local referent/property repair, not a reusable
+                    # learning claim even when the referent remains unresolved.
+                    return [{"kind":"correction","content":text,"reusable":False}]
             return [{"kind":"correction","content":text,"reusable":True}]
         is_code = input_type=="code" or "CODEBLOCK" in text or re.search(r"\b(def|class|import|for|while|return|function|const|let)\b",text)
         if is_code:
@@ -143,6 +149,14 @@ class InputFabric:
     def _route_learning(self,event):
         if self.runtime is None or not event:
             return [], []
+        # Old persisted events may be retried after a restart. Recheck the
+        # same local-correction boundary before invoking the learning route;
+        # do not rewrite old records or silently delete pending proposals.
+        if event.get("source")=="user" and event.get("input_type")=="conversation" and any(
+                u.get("kind")=="correction" for u in event.get("units",[])):
+            from core.user_model import UserModel
+            if UserModel.is_scoped_reference_correction(event.get("content","")):
+                return [], []
         candidates=[u for u in event.get("units",[]) if u.get("reusable") and u.get("kind") in {"correction","claim_candidate","procedure_candidate"}]
         if not candidates:
             return [], []
