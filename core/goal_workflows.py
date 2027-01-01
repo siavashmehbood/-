@@ -1,7 +1,7 @@
 """Typed read-only goal capabilities consumed by one planner/runner/lifecycle."""
 from dataclasses import dataclass
 from fractions import Fraction
-from core.inspection_goal import valid_scope,valid_csv_scope,valid_column
+from core.inspection_goal import valid_scope,valid_csv_scope,valid_column,valid_text_scope,valid_text_query
 from core.verification import verify_read_result
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ class Workflow:
         if goal.get("kind")!=self.kind:return False
         if self.kind=="scoped_inventory":return valid_scope(goal.get("scope"))
         p=goal.get("parameters")
+        if self.kind=="text_evidence":
+            return valid_text_scope(goal.get("scope")) and isinstance(p,dict) and set(p)=={"query"} and valid_text_query(p["query"])
         expected={"column","group","second_scope"} if self.kind=="csv_comparison" else {"column","group"}
         if self.kind=="csv_comparison" and (not isinstance(p,dict) or not valid_csv_scope(p.get("second_scope"))
                 or not isinstance(goal.get("scope"),str) or p["second_scope"].casefold()==goal["scope"].casefold()):
@@ -40,10 +42,12 @@ class Workflow:
 
     def plan(self,planner,goal):
         if self.kind=="scoped_inventory":return planner.build_scoped_inventory(goal["scope"])
+        if self.kind=="text_evidence":return planner.build_text_evidence(goal["scope"],**goal["parameters"])
         if self.kind=="csv_comparison":return planner.build_csv_comparison(goal["scope"],**goal["parameters"])
         return planner.build_csv_analysis(goal["scope"],**goal["parameters"])
 
     def params(self,goal):
+        if self.kind=="text_evidence":return {"query":goal["parameters"]["query"]}
         return {} if self.kind=="scoped_inventory" else {k:goal["parameters"][k] for k in ("column","group")}
 
     def identity_args(self,goal):
@@ -51,7 +55,7 @@ class Workflow:
         return goal["scope"] if self.kind=="scoped_inventory" else [goal["scope"],goal["parameters"]]
 
     def bound_sources(self):
-        return self.kind=="csv_comparison"
+        return self.kind in {"csv_comparison","text_evidence"}
 
     def valid_summary(self,value,goal,index=None):
         if self.bound_sources():
@@ -62,6 +66,9 @@ class Workflow:
         return self.kind=="scoped_inventory" or all(value.get(k)==v for k,v in self.params(goal).items())
 
     def aggregate(self,result):
+        if self.kind=="text_evidence":
+            from tools.scoped_text import summarize
+            return {"scope":result["scope"],"observation":summarize(result["observation"])}
         if self.bound_sources():
             from tools.scoped_csv import summarize
             return {"scope":result["scope"],"observation":summarize(result["observation"])}
@@ -80,6 +87,16 @@ class Workflow:
         return True
 
     def format_completed(self,gid,goal,evidence):
+        if self.kind=="text_evidence":
+            s=evidence[str(len(self.stages))]["observation"]
+            lines=[f"هدف {gid} | تطابق واژگانی تأییدشده در فایل {goal['scope']}",
+                   f"واژه‌ها: {s['query']} | تعداد سطرهای منطبق: {s['match_count']} از {s['line_count']}"]
+            lines.extend(f"• سطر {m['line']}: {m['text']}" for m in s["matches"])
+            if not s["matches"]:lines.append("شاهدی نیافتم؛ نبود تطابق واژگانی به معنی نبود پاسخ یا حقیقت نیست.")
+            if s["match_count"]>len(s["matches"]):lines.append("فقط ۸ سطر اول منطبق نمایش داده شده‌اند.")
+            lines.extend(["نقل مستقیم دادهٔ فایل، نه نتیجه‌گیری معنایی یا تأیید حقیقت؛ سه مشاهده سازگار، آخرین مشاهدهٔ ثبت‌شده.",
+                          "شناسهٔ شاهد: "+s["digest"][:16]])
+            return "\n".join(lines)
         if self.kind=="csv_comparison":
             first,second=(evidence[str(i)]["observation"] for i in (5,6))
             return self.format_comparison(gid,goal,first,second)
@@ -128,6 +145,9 @@ class Workflow:
         return "\n".join(lines+["شناسهٔ شاهد: "+summary["digest"][:16]])
 
 WORKFLOWS={
+ "text_evidence":Workflow("text_evidence","verified-text-evidence","scoped_text_lines","scoped_text_evidence",
+    "text_changed_replan","فقط متن فایل TXT/MD مشخص خوانده می‌شود؛ همهٔ واژه‌ها باید در یک سطر باشند. حداکثر ۸ شاهد؛ هیچ دستوری از فایل اجرا نمی‌شود."),
+
  "scoped_inventory":Workflow("scoped_inventory","verified-scoped-inventory","scoped_project_inventory","scoped_project_summary",
     "inventory_changed_replan","فقط اندازه و مسیر نسبی فایل‌های غیرمخفی؛ پوشه‌های داخلی نادیده گرفته می‌شوند. هیچ محتوایی از پوشه خوانده یا فایل‌های آن تغییر نمی‌کند."),
  "csv_analysis":Workflow("csv_analysis","verified-csv-analysis","scoped_csv_rows","scoped_csv_summary",

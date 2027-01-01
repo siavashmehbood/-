@@ -2,17 +2,13 @@
 import csv
 import hashlib
 import io
-import os
 import re
-import stat
-from pathlib import Path
 from collections import defaultdict
 from decimal import Decimal,localcontext
 from fractions import Fraction
 
 from core.inspection_goal import valid_csv_scope, valid_column
 from core.persian_numbers import DIGITS
-from tools.scoped_inventory import _safe_stat
 
 MAX_BYTES=1024*1024
 MAX_ROWS=10000
@@ -21,24 +17,8 @@ NUMBER=re.compile(r"[+-]?[0-9]{1,12}(?:\.[0-9]{1,6})?")
 VALUE=re.compile(r"-?[0-9]{1,24}(?:/[1-9][0-9]{0,20})?")
 
 def _read(root,scope):
-    if not valid_csv_scope(scope):raise ValueError("invalid_csv_scope")
-    root=Path(root).resolve(strict=True);p=root
-    for i,part in enumerate(scope.split("/")):
-        p=p/part;st=p.lstat()
-        if not _safe_stat(st) or root not in p.resolve(strict=True).parents:
-            raise PermissionError("link_or_outside_project")
-        if i<len(scope.split("/"))-1 and not stat.S_ISDIR(st.st_mode):raise PermissionError("invalid_directory")
-    if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_BYTES:raise ValueError("invalid_file_or_limit")
-    fd=os.open(p,os.O_RDONLY|getattr(os,"O_BINARY",0)|getattr(os,"O_NOFOLLOW",0))
-    with os.fdopen(fd,"rb") as f:
-        current=os.fstat(f.fileno())
-        if not stat.S_ISREG(current.st_mode) or not os.path.samestat(st,current) or current.st_size>MAX_BYTES:
-            raise PermissionError("file_changed")
-        raw=f.read(MAX_BYTES+1)
-        end=os.fstat(f.fileno())
-        if len(raw)>MAX_BYTES or end.st_mtime_ns!=current.st_mtime_ns or end.st_size!=current.st_size:
-            raise ValueError("file_changed_or_limit")
-    return raw
+    from tools.scoped_file import read_scoped_bytes
+    return read_scoped_bytes(root,scope,valid_csv_scope,MAX_BYTES)
 
 def scan(root,scope,column,group=""):
     if not valid_column(column) or (group and not valid_column(group)) or column==group:

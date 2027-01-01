@@ -23,6 +23,16 @@ def valid_scope(path):
 def valid_csv_scope(path):
     return isinstance(path,str) and path.lower().endswith(".csv") and valid_scope(path[:-4])
 
+def valid_text_scope(path):
+    return (isinstance(path,str) and any(path.lower().endswith(ext) for ext in (".txt",".md"))
+            and valid_scope(path.rsplit(".",1)[0]))
+
+def valid_text_query(value):
+    if not isinstance(value,str) or not 1<=len(value)<=96 or value!=value.strip() or ambiguous_action_text(value):
+        return False
+    # Explicit keyword search only, not a regex or general question.
+    return bool(re.fullmatch(r"[\wآ-ی\u200c -]+",value)) and 1<=len(re.findall(r"[^\W_]+",normalize_prose(value,joiners="space")))<=6
+
 def valid_column(value):
     return isinstance(value,str) and bool(_COMPONENT.fullmatch(value)) and value==value.strip()
 
@@ -38,6 +48,7 @@ class InspectionIntent:
     budget: int = 0
     subject: str = ""
     minutes: int = 0
+    query: str = ""
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -45,6 +56,11 @@ def classify_inspection(text):
     # exact file path, not a normalized filename guessed from speech.
     if ambiguous_action_text(raw) or len(raw)>240 or any(x in raw for x in ("«","»",'"',"'",";","؛","؟","?")):
         return None
+    m=re.fullmatch(r"هدف\s*:\s*جستجوی واژه(?:‌| )?های (.+?) در فایل (.+)",raw)
+    if m:
+        if valid_text_query(m[1]) and valid_text_scope(m[2]):
+            return InspectionIntent("preview",m[2],kind="text_evidence",query=m[1])
+        return InspectionIntent("invalid",kind="text_evidence")
     m=re.fullmatch(r"هدف\s*:\s*گزارش فایل(?:‌| )?های پوشه (.+)",raw)
     if m:
         return InspectionIntent("preview",m[1]) if valid_scope(m[1]) else InspectionIntent("invalid")

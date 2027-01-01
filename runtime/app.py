@@ -1549,12 +1549,15 @@ class IranRuntime:
         if study_reply is not None:return study_reply
         if intent.action=="recovery_invalid":
             return "برای برنامهٔ جبرانی، شناسهٔ مقایسه و بودجه را دقیق بفرست: «برنامه جبرانی مطالعه از مقایسه ۱ با ۴۵ دقیقه».", "NOT_EXECUTED"
+        if intent.action=="invalid" and intent.kind=="text_evidence":
+            return "نام فایل نسبی TXT/MD و ۱ تا ۶ واژهٔ جستجو را دقیق مشخص کن؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
         if intent.action=="invalid":
             return "مسیر نسبی معتبر داخل پروژه و نام دقیق ستون‌ها را مشخص کن؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
         if intent.action=="preview":
             candidate={"kind":intent.kind,"scope":intent.scope}
             if intent.kind in {"csv_analysis","csv_comparison"}:candidate["parameters"]={"column":intent.column,"group":intent.group}
             if intent.kind=="csv_comparison":candidate["parameters"]["second_scope"]=intent.second_scope
+            if intent.kind=="text_evidence":candidate["parameters"]={"query":intent.query}
             spec=workflow_for(candidate)
             if not spec:return "دامنه یا ستون معتبر را مشخص کن.", "NOT_EXECUTED"
             prior=[g for g in self.goals.list(status="interactive") if all(g.get(k)==v for k,v in candidate.items())]
@@ -1606,6 +1609,7 @@ class IranRuntime:
         reason=last.get("reason")
         labels={"inventory_changed_replan":"پوشه بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره اندازه‌گیری می‌کنم.",
                 "csv_changed_replan":"داده‌های فایل بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره تحلیل می‌کنم.",
+                "text_changed_replan":"متن فایل بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره جستجو می‌کنم.",
                 "read_permission_denied":"مجوز خواندن موجود نیست؛ مرحله تأیید نشد."}
         message=labels.get(reason,"مشاهده تأیید نشد؛ مسیر، دسترسی، داده‌های معتبر و نبود پیوند را بررسی کن.")
         if state.get("status")=="reassess":

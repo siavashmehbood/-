@@ -122,6 +122,12 @@ def build_registry(root, memory, internet_access=None):
     registry.register(Tool('scoped_csv_summary', 'محاسبه مستقل داده‌های CSV مشخص',
                            lambda scope,column,group="",bind_scope=False: csv_observation(independent_summary,scope,column,group,bind_scope),safe=True,permission='read'))
 
+    from tools.scoped_text import scan as scan_text,independent_evidence
+    registry.register(Tool('scoped_text_lines','خواندن متن فایل مشخص',
+        lambda scope,query: {"scope":scope,"observation":scan_text(root,scope,query)},safe=True,permission='read'))
+    registry.register(Tool('scoped_text_evidence','شاهد واژگانی مستقل فایل مشخص',
+        lambda scope,query: {"scope":scope,"observation":independent_evidence(root,scope,query)},safe=True,permission='read'))
+
     from security.experiment import run_experiment
     sandbox_python = run_experiment
 
