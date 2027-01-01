@@ -35,6 +35,7 @@ class VerificationEngine:
 READ_ONLY_ACTIONS = {"project_summary", "project_files", "memory_search"}
 SCOPED_READ_ACTIONS = {"scoped_project_inventory", "scoped_project_summary"}
 CSV_READ_ACTIONS = {"scoped_csv_rows","scoped_csv_summary"}
+TEXT_READ_ACTIONS = {"scoped_text_lines","scoped_text_evidence"}
 
 
 def verify_read_result(action, value):
@@ -94,6 +95,10 @@ def verify_read_result(action, value):
         from tools.scoped_csv import validate_rows,validate_summary
         if not (validate_rows(value) if action=="scoped_csv_rows" else validate_summary(value)):
             return False,"invalid_csv_evidence"
+    elif action in TEXT_READ_ACTIONS:
+        from tools.scoped_text import validate_lines,validate_evidence
+        if not (validate_lines(value) if action=="scoped_text_lines" else validate_evidence(value)):
+            return False,"invalid_text_evidence"
     elif action == "memory_search":
         if not isinstance(value, list) or not all(
             isinstance(row, (tuple, list)) and len(row) == 3
@@ -111,6 +116,10 @@ def run_verified_read(runtime, action, query="", *, scope=None, column="", group
         from core.inspection_goal import valid_csv_scope,valid_column
         if not valid_csv_scope(scope) or not valid_column(column) or (group and not valid_column(group)) or column==group:
             return {"verified":False,"reason":"invalid_csv_scope","result":None,"action":action}
+    elif action in TEXT_READ_ACTIONS:
+        from core.inspection_goal import valid_text_scope,valid_text_query
+        if not valid_text_scope(scope) or not valid_text_query(query) or not bind_scope:
+            return {"verified":False,"reason":"invalid_text_scope","result":None,"action":action}
     elif action in SCOPED_READ_ACTIONS:
         from core.inspection_goal import valid_scope
         if not valid_scope(scope):
@@ -127,13 +136,14 @@ def run_verified_read(runtime, action, query="", *, scope=None, column="", group
             if tool is None or tool.permission != "read" or not tool.safe:
                 return {"verified": False, "reason": "not_safe_read_tool", "result": None, "action": action}
         kwargs = ({"scope":scope,"column":column,"group":group} if action in CSV_READ_ACTIONS else
+                  {"scope":scope,"query":query} if action in TEXT_READ_ACTIONS else
                   {"scope":scope} if action in SCOPED_READ_ACTIONS else
                   {"query":str(query)[:500],"limit":8} if action=="memory_search" else {})
         if bind_scope and action in CSV_READ_ACTIONS:
             kwargs["bind_scope"]=True
         value = runtime.registry.run(action, **kwargs)
         if bind_scope:
-            if (action not in CSV_READ_ACTIONS or not isinstance(value,dict)
+            if (action not in CSV_READ_ACTIONS|TEXT_READ_ACTIONS or not isinstance(value,dict)
                     or set(value)!={"scope","observation"} or value["scope"]!=scope):
                 return {"verified":False,"reason":"invalid_source_binding","result":None,"action":action}
             verified,reason=verify_read_result(action,value["observation"])

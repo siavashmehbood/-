@@ -77,6 +77,13 @@ class Planner:
             raise ArithmeticError("unverified_recovery_plan")
         return problem,recommendation
 
+    def build_text_evidence(self,scope,query):
+        titles=["خواندن متن محدود و یافتن سطرهای منطبق","جستجوی مستقل و تطبیق شاهد","بازبینی تازه و نمایش نقل دقیق"]
+        criteria=["واژه‌های مشخص در همان سطر","تعداد، مسیر، متن و هش یکسان","شاهد مستقل سازگار، بدون ادعای معنایی"]
+        return Plan(f"جستجوی واژه‌های {query} در فایل {scope}",
+                    [PlanStep(i+1,t,depends_on=[i] if i else [],success_criteria=criteria[i]) for i,t in enumerate(titles)],
+                    "ready",["فقط فایل ذکرشده، بدون اجرای محتوا"],"verified-text-evidence",1)
+
     def next_ready(self,plan):
         done={s.id for s in plan.steps if s.status=='done'};return [s for s in plan.steps if s.status=='pending' and all(d in done for d in s.depends_on)]
     def complete(self,plan,step_id,result,success=True):
