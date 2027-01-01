@@ -1542,24 +1542,28 @@ class IranRuntime:
     @serialized
     def handle_inspection_goal(self, intent):
         """Manual goal lifecycle, under the canonical CognitiveSystem dispatch."""
-        from core.inspection_goal import valid_scope
+        from core.goal_workflows import workflow_for,WORKFLOWS
         runner=self.autonomous_supervisor.goal_runner
         if intent.action=="invalid":
-            return "مسیر باید نام یک پوشهٔ نسبی داخل پروژه باشد؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
+            return "مسیر نسبی معتبر داخل پروژه و نام دقیق ستون‌ها را مشخص کن؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
         if intent.action=="preview":
-            if not valid_scope(intent.scope):return "پوشهٔ معتبر داخل پروژه را مشخص کن.", "NOT_EXECUTED"
-            prior=[g for g in self.goals.list(status="interactive") if g.get("kind")=="scoped_inventory" and g.get("scope")==intent.scope]
-            if len(prior)>1:return "برای این پوشه چند هدف باز وجود دارد؛ شناسهٔ هدف را مشخص کن.", "NOT_EXECUTED"
-            goal=prior[0] if len(prior)==1 else self.goals.add(f"گزارش فایل‌های پوشه {intent.scope}",status="interactive",scope=intent.scope)
-            plan=self.orchestrator.planner.build_scoped_inventory(goal["scope"])
+            candidate={"kind":intent.kind,"scope":intent.scope}
+            if intent.kind=="csv_analysis":candidate["parameters"]={"column":intent.column,"group":intent.group}
+            spec=workflow_for(candidate)
+            if not spec:return "دامنه یا ستون معتبر را مشخص کن.", "NOT_EXECUTED"
+            prior=[g for g in self.goals.list(status="interactive") if all(g.get(k)==v for k,v in candidate.items())]
+            if len(prior)>1:return "برای این درخواست چند هدف باز وجود دارد؛ شناسهٔ هدف را مشخص کن.", "NOT_EXECUTED"
+            plan=spec.plan(self.orchestrator.planner,candidate)
+            goal=prior[0] if len(prior)==1 else self.goals.add(plan.goal,status="interactive",scope=intent.scope,
+                    kind=intent.kind,parameters=candidate.get("parameters"))
             rows=[f"{step.id}. {step.title}؛ معیار: {step.success_criteria}" for step in plan.steps]
             return (f"هدف {goal['id']}: {goal['title']}\n"+"\n".join(rows)+
-                    f"\nفقط اندازه و مسیر نسبی فایل‌های غیرمخفی؛ پوشه‌های داخلی نادیده گرفته می‌شوند. هیچ محتوایی از پوشه خوانده یا فایل‌های آن تغییر نمی‌کند. هنوز اجرا نشده. برای انجام همهٔ مراحل «اجرای هدف {goal['id']}» و برای یک مرحله «ادامه هدف {goal['id']}» را تایپ کن."), "NOT_EXECUTED"
-        matches=[g for g in self.goals.list() if g.get("id")==intent.goal_id and g.get("kind")=="scoped_inventory"]
-        if len(matches)!=1:return "هدف مشخصی با این شناسه ندارم؛ ابتدا گزارش پوشه را تعریف کن.", "NOT_EXECUTED"
-        goal=matches[0];gid=goal["id"];scope=goal.get("scope")
-        if not valid_scope(scope):return "دامنهٔ ذخیره‌شده معتبر نیست؛ اجرا نشد.", "NOT_EXECUTED"
-        plan=self.orchestrator.planner.build_scoped_inventory(scope)
+                    f"\n{spec.preview} هنوز اجرا نشده. برای انجام همهٔ مراحل «اجرای هدف {goal['id']}» و برای یک مرحله «ادامه هدف {goal['id']}» را تایپ کن."), "NOT_EXECUTED"
+        matches=[g for g in self.goals.list() if g.get("id")==intent.goal_id and g.get("kind") in WORKFLOWS]
+        if len(matches)!=1:return "هدف مشخصی با این شناسه ندارم؛ ابتدا هدف را تعریف کن.", "NOT_EXECUTED"
+        goal=matches[0];gid=goal["id"];scope=goal.get("scope");spec=workflow_for(goal)
+        if not spec:return "دامنهٔ ذخیره‌شده معتبر نیست؛ اجرا نشد.", "NOT_EXECUTED"
+        plan=spec.plan(self.orchestrator.planner,goal)
         state=runner.advance_scoped(goal,plan,advance=False)
         if goal["status"]=="cancelled":
             return f"هدف {gid} لغو شده است؛ کاری اجرا نشد.", "NOT_EXECUTED"
@@ -1577,19 +1581,13 @@ class IranRuntime:
                 self.goals.complete(gid)
         if state.get("step")==3 and state.get("status")=="completed":
             summary=state["evidence"]["3"]
-            lines=[f"هدف {gid} | گزارش تأییدشدهٔ پوشه {scope} (آخرین مشاهده)",
-                   f"تعداد فایل‌ها: {summary['files']} | حجم کل: {summary['bytes']} بایت",
-                   "پسوندها: "+("، ".join(f"{k}: {v}" for k,v in summary["by_extension"].items()) or "بدون فایل"),
-                   "بزرگ‌ترین فایل‌ها:"]
-            lines.extend(f"• {row['path']}: {row['bytes']} بایت" for row in summary["largest"])
-            lines += ["هر سه مرحله با مشاهدهٔ سازگار تأیید شدند؛ فایل‌های مخفی و پوشه‌های داخلی خارج از گزارش‌اند. محتوای پوشه خوانده یا فایل‌های آن تغییر نکرد.",
-                      "شناسهٔ شاهد: "+summary["digest"][:16]]
-            return "\n".join(lines), "PASS"
+            return spec.format_report(gid,scope,summary), "PASS"
         last=state.get("last",{})
         reason=last.get("reason")
         labels={"inventory_changed_replan":"پوشه بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره اندازه‌گیری می‌کنم.",
+                "csv_changed_replan":"داده‌های فایل بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره تحلیل می‌کنم.",
                 "read_permission_denied":"مجوز خواندن موجود نیست؛ مرحله تأیید نشد."}
-        message=labels.get(reason,"مشاهده تأیید نشد؛ پوشه، دسترسی و نبود پیوند را بررسی کن.")
+        message=labels.get(reason,"مشاهده تأیید نشد؛ مسیر، دسترسی، داده‌های معتبر و نبود پیوند را بررسی کن.")
         if state.get("status")=="reassess":
             return f"هدف {gid} | {state['step']} از ۳ مرحله تأیید شده. {message} برای آزمون دوباره «اجرای هدف {gid}» را بفرست.", "UNKNOWN"
         return (f"هدف {gid} | {state.get('step',0)} از ۳ مرحله تأیید شده. "

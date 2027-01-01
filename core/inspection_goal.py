@@ -20,11 +20,20 @@ def valid_scope(path):
     return len(parts)<=8 and all(_COMPONENT.fullmatch(x) and x==x.strip()
         and x.casefold() not in EXCLUDED and not x.startswith(".") for x in parts)
 
+def valid_csv_scope(path):
+    return isinstance(path,str) and path.lower().endswith(".csv") and valid_scope(path[:-4])
+
+def valid_column(value):
+    return isinstance(value,str) and bool(_COMPONENT.fullmatch(value)) and value==value.strip()
+
 @dataclass(frozen=True)
 class InspectionIntent:
     action: str
     scope: str = ""
     goal_id: int = 0
+    kind: str = "scoped_inventory"
+    column: str = ""
+    group: str = ""
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -35,6 +44,12 @@ def classify_inspection(text):
     m=re.fullmatch(r"هدف\s*:\s*گزارش فایل(?:‌| )?های پوشه (.+)",raw)
     if m:
         return InspectionIntent("preview",m[1]) if valid_scope(m[1]) else InspectionIntent("invalid")
+    m=re.fullmatch(r"هدف\s*:\s*تحلیل ستون (.+?) از فایل (.+?)(?: بر اساس ستون (.+))?",raw)
+    if m:
+        column,scope,group=m[1],m[2],m[3] or ""
+        if valid_csv_scope(scope) and valid_column(column) and (not group or valid_column(group)) and column!=group:
+            return InspectionIntent("preview",scope,kind="csv_analysis",column=column,group=group)
+        return InspectionIntent("invalid",kind="csv_analysis")
     s=normalize_prose(raw,joiners="space").translate(DIGITS)
     m=re.fullmatch(r"(اجرای|ادامه|وضعیت|لغو) هدف ([1-9][0-9]{0,8})",s)
     if m:
