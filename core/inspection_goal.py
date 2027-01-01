@@ -35,6 +35,7 @@ class InspectionIntent:
     column: str = ""
     group: str = ""
     second_scope: str = ""
+    budget: int = 0
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -59,6 +60,11 @@ def classify_inspection(text):
             return InspectionIntent("preview",scope,kind="csv_analysis",column=column,group=group)
         return InspectionIntent("invalid",kind="csv_analysis")
     s=normalize_prose(raw,joiners="space").translate(DIGITS)
+    m=re.fullmatch(r"برنامه جبرانی مطالعه از مقایسه ([1-9][0-9]{0,8}) با ([0-9]{1,4}) دقیقه",s)
+    if m:
+        return InspectionIntent("recovery",goal_id=int(m[1]),budget=int(m[2]))
+    if s.startswith("برنامه جبرانی مطالعه از مقایسه "):
+        return InspectionIntent("recovery_invalid")
     m=re.fullmatch(r"(اجرای|ادامه|وضعیت|لغو) هدف ([1-9][0-9]{0,8})",s)
     if m:
         return InspectionIntent({"اجرای":"run","ادامه":"step","وضعیت":"status","لغو":"cancel"}[m[1]],goal_id=int(m[2]))
