@@ -106,6 +106,12 @@ def build_registry(root, memory, internet_access=None):
         return {'files': sum(counts.values()), 'by_extension': counts}
     registry.register(Tool('project_summary', 'خلاصه ساختار پروژه', project_summary, safe=True, permission='read'))
 
+    from tools.scoped_inventory import scan, summarize
+    registry.register(Tool('scoped_project_inventory', 'فهرست اندازه فایل‌های پوشه مجاز',
+                           lambda scope: scan(root,scope), safe=True, permission='read'))
+    registry.register(Tool('scoped_project_summary', 'شمارش و حجم مستقل پوشه مجاز',
+                           lambda scope: summarize(scan(root,scope)), safe=True, permission='read'))
+
     from security.experiment import run_experiment
     sandbox_python = run_experiment
 

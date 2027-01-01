@@ -176,5 +176,66 @@ class AutonomousGoalRunner:
         self._save({**data, key: state})
         return state, observation
 
+    def advance_scoped(self, goal, plan, *, advance=True):
+        """One authorized stage of the same durable goal runner.
+
+        A preview is never a read. Persist only summary evidence, not full
+        file contents; two independently timed observations must agree.
+        Interactive goals are not in the supervisor's active queue.
+        """
+        from core.inspection_goal import valid_scope
+        scope=goal.get("scope")
+        if (goal.get("kind")!="scoped_inventory" or not valid_scope(scope)
+                or plan.strategy!="verified-scoped-inventory" or len(plan.steps)!=3):
+            return {"status":"unsupported","step":0,"reason":"invalid_goal"}
+        data=self._load();key=str(goal["id"])
+        identity=hashlib.sha256(json.dumps([scope,plan.strategy,[(x.id,x.title,x.depends_on) for x in plan.steps]],
+                                          ensure_ascii=False).encode()).hexdigest()
+        state=data.get(key,{})
+        def valid(state):
+            index=state.get("step");evidence=state.get("evidence")
+            return (state.get("version")==self.VERSION and state.get("plan_identity")==identity
+                    and type(index) is int and 0<=index<=3 and isinstance(evidence,dict)
+                    and isinstance(state.get("history"),list)
+                    and all(verify_read_result("scoped_project_summary",evidence.get(str(i)))[0] for i in range(1,index+1))
+                    and (index<2 or evidence["1"]==evidence["2"])
+                    and (index<3 or evidence["2"]==evidence["3"]))
+        if not valid(state):
+            state={"version":self.VERSION,"goal_id":goal["id"],"scope":scope,"plan_identity":identity,
+                   "step":0,"status":"awaiting_confirmation","evidence":{},"history":[]}
+        index=state["step"]
+        if not advance or index==3:
+            return state
+        step=plan.steps[index]
+        if any(d not in {x.id for x in plan.steps[:index]} for d in step.depends_on):
+            return {**state,"status":"reassess","reason":"prerequisite_not_verified"}
+        # Stage 1 independently derives aggregate evidence from actual file
+        # metadata; stages 2/3 reread the directory and compare all fields.
+        from tools.scoped_inventory import summarize
+        action="scoped_project_inventory" if index==0 else "scoped_project_summary"
+        receipt=run_verified_read(self.runtime,action,scope=scope)
+        reason=receipt["reason"];observation=None
+        if receipt["verified"]:
+            observation=summarize(receipt["result"]) if index==0 else receipt["result"]
+            if not verify_read_result("scoped_project_summary",observation)[0]:
+                observation=None;reason="invalid_calculated_summary"
+        success=observation is not None
+        if success and index and observation!=state["evidence"]["1"]:
+            # Invalidate stale observations instead of publishing an old report.
+            success=False;reason="inventory_changed_replan"
+            state["step"]=0;state["evidence"]={}
+        if success:
+            state["evidence"][str(index+1)]=observation
+            state["step"]=index+1
+            state["status"]="completed" if index==2 else "running"
+            reason="verified_metadata" if index==0 else "independent_observations_agree"
+        else:
+            state["status"]="reassess"
+        event={"step":step.id,"title":step.title,"verified":success,"reason":reason,
+               "time":datetime.now().isoformat(timespec="seconds")}
+        state["last"]=event;state["history"]=(state["history"]+[event])[-100:]
+        self._save({**data,key:state})
+        return state
+
     def snapshot(self):
         return self._load()

@@ -66,6 +66,9 @@ class InputFabric:
             return []
         units=[]
         if input_type=="conversation":
+            from core.inspection_goal import classify_inspection
+            if source=="user" and classify_inspection(text) is not None:
+                return [{"kind":"observation","content":text,"reusable":False}]
             from core.question_form import recognize_question
             if recognize_question(text).kind=="question":
                 return [{"kind":"question","content":text,"reusable":False}]

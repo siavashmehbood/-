@@ -1,0 +1,42 @@
+"""Explicit, user-controlled project folder inventory workflow vocabulary.
+
+The CognitiveSystem owns dispatch. No tool is invoked by recognition.
+"""
+from dataclasses import dataclass
+import re
+
+from core.persian_text import ambiguous_action_text, normalize_prose
+from core.persian_numbers import DIGITS
+
+# Only project-relative named subfolders; no home, hidden/runtime data or
+# path traversal. This lexical guard is repeated by the filesystem adapter.
+EXCLUDED = {"data","logs","sandbox","__pycache__","venv","node_modules","credentials","secrets"}
+_COMPONENT = re.compile(r"[\wآ-ی -]{1,64}",re.UNICODE)
+
+def valid_scope(path):
+    if not isinstance(path,str) or not 1<=len(path)<=160 or "\\" in path or ":" in path:
+        return False
+    parts=path.split("/")
+    return len(parts)<=8 and all(_COMPONENT.fullmatch(x) and x==x.strip()
+        and x.casefold() not in EXCLUDED and not x.startswith(".") for x in parts)
+
+@dataclass(frozen=True)
+class InspectionIntent:
+    action: str
+    scope: str = ""
+    goal_id: int = 0
+
+def classify_inspection(text):
+    raw=str(text or "").strip()
+    # Raw syntax must be safe before recognizing any command. Preserve an
+    # exact file path, not a normalized filename guessed from speech.
+    if ambiguous_action_text(raw) or len(raw)>240 or any(x in raw for x in ("«","»",'"',"'",";","؛","؟","?")):
+        return None
+    m=re.fullmatch(r"هدف\s*:\s*گزارش فایل(?:‌| )?های پوشه (.+)",raw)
+    if m:
+        return InspectionIntent("preview",m[1]) if valid_scope(m[1]) else InspectionIntent("invalid")
+    s=normalize_prose(raw,joiners="space").translate(DIGITS)
+    m=re.fullmatch(r"(اجرای|ادامه|وضعیت|لغو) هدف ([1-9][0-9]{0,8})",s)
+    if m:
+        return InspectionIntent({"اجرای":"run","ادامه":"step","وضعیت":"status","لغو":"cancel"}[m[1]],goal_id=int(m[2]))
+    return None

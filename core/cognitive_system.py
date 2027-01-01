@@ -163,6 +163,18 @@ class CognitiveSystem:
                 self.last_output = self.unified_output()
                 return str(result)
         preflight = prepare_turn(self.pipeline, request)
+        if preflight.inspection is not None:
+            intent=preflight.inspection
+            if request.modality=="voice" and intent.action!="status":
+                return self._defer_voice_action(preflight,"voice_inspection_goal")
+            if expire_scopes(state) or receipt_cleared:
+                state.save(self.dialogue.state_path)
+            self._observe_side_route(preflight,"inspection_goal")
+            answer,verification=self.runtime.handle_inspection_goal(intent)
+            self._record_side_outcome("INSPECTION_GOAL",verification)
+            self.last_answer=answer
+            self.last_output={"answer":answer,"inspection_goal":{"action":intent.action,"id":intent.goal_id,"verification":verification}}
+            return answer
         if preflight.routes_to_conversation:
             return self.turn(clean_text, preflight=preflight)
         # The same typed intent controls the existing mission manager. A bare
