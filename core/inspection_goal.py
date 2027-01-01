@@ -50,9 +50,27 @@ class InspectionIntent:
     minutes: int = 0
     query: str = ""
     second_goal_id: int = 0
+    line_refs: tuple[tuple[int,int],...] = ()
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    # A separately bounded, explicit read-only hypothetical question.
+    # Only this grammar accepts a terminal question mark; no other command
+    # becomes executable by normalizing punctuation.
+    if raw.startswith("استنتاج مستند از "):
+        if ambiguous_action_text(raw) or len(raw)>600 or any(c in raw for c in ("«","»",'"',"'",";","؛")):
+            return InspectionIntent("document_logic_invalid")
+        m=re.fullmatch(r"استنتاج مستند از (.+?): آیا (.+?)[؟?]?",raw.translate(DIGITS))
+        if m:
+            refs=[]
+            for item in m[1].split(" و "):
+                ref=re.fullmatch(r"هدف ([1-9][0-9]{0,8}) سطر ([1-9][0-9]{0,3})",item)
+                if ref is None:break
+                refs.append((int(ref[1]),int(ref[2])))
+            else:
+                if 1<=len(refs)<=8 and len(set(refs))==len(refs) and 1<=len(m[2])<=200:
+                    return InspectionIntent("document_logic",query=m[2],line_refs=tuple(refs))
+        return InspectionIntent("document_logic_invalid")
     # Raw syntax must be safe before recognizing any command. Preserve an
     # exact file path, not a normalized filename guessed from speech.
     if ambiguous_action_text(raw) or len(raw)>240 or any(x in raw for x in ("«","»",'"',"'",";","؛","؟","?")):
