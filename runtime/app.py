@@ -1544,6 +1544,9 @@ class IranRuntime:
         """Manual goal lifecycle, under the canonical CognitiveSystem dispatch."""
         from core.goal_workflows import workflow_for,WORKFLOWS
         runner=self.autonomous_supervisor.goal_runner
+        from runtime.document_answers import handle_document_answer
+        doc_reply=handle_document_answer(self,intent)
+        if doc_reply is not None:return doc_reply
         from runtime.study_sessions import handle_study_session
         study_reply=handle_study_session(self,intent)
         if study_reply is not None:return study_reply

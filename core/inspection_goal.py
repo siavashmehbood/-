@@ -49,6 +49,7 @@ class InspectionIntent:
     subject: str = ""
     minutes: int = 0
     query: str = ""
+    second_goal_id: int = 0
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -78,6 +79,11 @@ def classify_inspection(text):
             return InspectionIntent("preview",scope,kind="csv_analysis",column=column,group=group)
         return InspectionIntent("invalid",kind="csv_analysis")
     s=normalize_prose(raw,joiners="space").translate(DIGITS)
+    m=re.fullmatch(r"پاسخ مستند کلید (.+?) از هدف ([1-9][0-9]{0,8})(?: و ([1-9][0-9]{0,8}))?",s)
+    if m and valid_text_query(m[1]):
+        return InspectionIntent("document_answer",goal_id=int(m[2]),query=m[1],second_goal_id=int(m[3] or 0))
+    if s.startswith("پاسخ مستند کلید "):
+        return InspectionIntent("document_answer_invalid")
     m=re.fullmatch(r"شروع برنامه جبرانی مطالعه از مقایسه ([1-9][0-9]{0,8}) با ([0-9]{1,4}) دقیقه",s)
     if m:
         return InspectionIntent("study_start",goal_id=int(m[1]),budget=int(m[2]))
