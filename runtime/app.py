@@ -1540,6 +1540,62 @@ class IranRuntime:
         return self.autonomous_supervisor.step()
 
     @serialized
+    def handle_inspection_goal(self, intent):
+        """Manual goal lifecycle, under the canonical CognitiveSystem dispatch."""
+        from core.inspection_goal import valid_scope
+        runner=self.autonomous_supervisor.goal_runner
+        if intent.action=="invalid":
+            return "مسیر باید نام یک پوشهٔ نسبی داخل پروژه باشد؛ مسیر مطلق، پوشهٔ داخلی و پیوند مجاز نیست.", "NOT_EXECUTED"
+        if intent.action=="preview":
+            if not valid_scope(intent.scope):return "پوشهٔ معتبر داخل پروژه را مشخص کن.", "NOT_EXECUTED"
+            prior=[g for g in self.goals.list(status="interactive") if g.get("kind")=="scoped_inventory" and g.get("scope")==intent.scope]
+            if len(prior)>1:return "برای این پوشه چند هدف باز وجود دارد؛ شناسهٔ هدف را مشخص کن.", "NOT_EXECUTED"
+            goal=prior[0] if len(prior)==1 else self.goals.add(f"گزارش فایل‌های پوشه {intent.scope}",status="interactive",scope=intent.scope)
+            plan=self.orchestrator.planner.build_scoped_inventory(goal["scope"])
+            rows=[f"{step.id}. {step.title}؛ معیار: {step.success_criteria}" for step in plan.steps]
+            return (f"هدف {goal['id']}: {goal['title']}\n"+"\n".join(rows)+
+                    f"\nفقط اندازه و مسیر نسبی فایل‌های غیرمخفی؛ پوشه‌های داخلی نادیده گرفته می‌شوند. هیچ محتوایی از پوشه خوانده یا فایل‌های آن تغییر نمی‌کند. هنوز اجرا نشده. برای انجام همهٔ مراحل «اجرای هدف {goal['id']}» و برای یک مرحله «ادامه هدف {goal['id']}» را تایپ کن."), "NOT_EXECUTED"
+        matches=[g for g in self.goals.list() if g.get("id")==intent.goal_id and g.get("kind")=="scoped_inventory"]
+        if len(matches)!=1:return "هدف مشخصی با این شناسه ندارم؛ ابتدا گزارش پوشه را تعریف کن.", "NOT_EXECUTED"
+        goal=matches[0];gid=goal["id"];scope=goal.get("scope")
+        if not valid_scope(scope):return "دامنهٔ ذخیره‌شده معتبر نیست؛ اجرا نشد.", "NOT_EXECUTED"
+        plan=self.orchestrator.planner.build_scoped_inventory(scope)
+        state=runner.advance_scoped(goal,plan,advance=False)
+        if goal["status"]=="cancelled":
+            return f"هدف {gid} لغو شده است؛ کاری اجرا نشد.", "NOT_EXECUTED"
+        if intent.action=="cancel":
+            if goal["status"]=="completed":return f"هدف {gid} قبلاً تکمیل شده است؛ گزارش حفظ شد.", "NOT_EXECUTED"
+            self.goals.update(gid,status="cancelled")
+            return f"هدف {gid} لغو شد؛ از این پس هیچ مرحله‌ای اجرا نمی‌شود.", "NOT_EXECUTED"
+        if goal["status"]=="completed" and state.get("step")!=3:
+            return f"مدرک تکمیل هدف {gid} قابل تأیید نیست؛ گزارشی را موفق اعلام نمی‌کنم.", "UNKNOWN"
+        if intent.action in {"run","step"} and goal["status"]=="interactive":
+            for _ in range(3 if intent.action=="run" else 1):
+                state=runner.advance_scoped(goal,plan)
+                if state.get("status")!="running":break
+            if state.get("status")=="completed":
+                self.goals.complete(gid)
+        if state.get("step")==3 and state.get("status")=="completed":
+            summary=state["evidence"]["3"]
+            lines=[f"هدف {gid} | گزارش تأییدشدهٔ پوشه {scope} (آخرین مشاهده)",
+                   f"تعداد فایل‌ها: {summary['files']} | حجم کل: {summary['bytes']} بایت",
+                   "پسوندها: "+("، ".join(f"{k}: {v}" for k,v in summary["by_extension"].items()) or "بدون فایل"),
+                   "بزرگ‌ترین فایل‌ها:"]
+            lines.extend(f"• {row['path']}: {row['bytes']} بایت" for row in summary["largest"])
+            lines += ["هر سه مرحله با مشاهدهٔ سازگار تأیید شدند؛ فایل‌های مخفی و پوشه‌های داخلی خارج از گزارش‌اند. محتوای پوشه خوانده یا فایل‌های آن تغییر نکرد.",
+                      "شناسهٔ شاهد: "+summary["digest"][:16]]
+            return "\n".join(lines), "PASS"
+        last=state.get("last",{})
+        reason=last.get("reason")
+        labels={"inventory_changed_replan":"پوشه بین بررسی‌ها تغییر کرد؛ از مرحلهٔ اول دوباره اندازه‌گیری می‌کنم.",
+                "read_permission_denied":"مجوز خواندن موجود نیست؛ مرحله تأیید نشد."}
+        message=labels.get(reason,"مشاهده تأیید نشد؛ پوشه، دسترسی و نبود پیوند را بررسی کن.")
+        if state.get("status")=="reassess":
+            return f"هدف {gid} | {state['step']} از ۳ مرحله تأیید شده. {message} برای آزمون دوباره «اجرای هدف {gid}» را بفرست.", "UNKNOWN"
+        return (f"هدف {gid} | {state.get('step',0)} از ۳ مرحله تأیید شده. "
+                f"مرحلهٔ بعد: {plan.steps[state.get('step',0)].title}. برای ادامه «ادامه هدف {gid}» را تایپ کن."), "NOT_VERIFIED"
+
+    @serialized
     def inspect_project_verified(self):
         """Explicit user-requested, bounded read-only inspection, not autonomy start."""
         title = "بررسی ساختار پروژه"

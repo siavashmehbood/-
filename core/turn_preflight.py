@@ -49,6 +49,7 @@ class TurnPreflight:
     read: ReadIntent | None = None
     calculation: CalculationIntent | None = None
     preamble: SocialPreamble | None = None
+    inspection: object | None = None
 
     @property
     def routes_to_conversation(self):
@@ -93,6 +94,10 @@ def prepare_turn(pipeline, text):
     calculation = classify_calculation(raw)
     question = recognize_question(raw, calculation=calculation)
     read = classify_read(raw)
+    from core.inspection_goal import classify_inspection
+    inspection = classify_inspection(raw)
+    if inspection is not None:
+        return TurnPreflight(*identity, action=action, request=request, question=question, read=read, calculation=calculation, inspection=inspection)
     frame = split_social_preamble(raw)
     body = normalize_prose(frame.body) if frame is not None else normalized
     compound = analyze_compound(raw, calculation=calculation, preamble=frame)

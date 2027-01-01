@@ -1,0 +1,55 @@
+{
+  "base_commit": "0ec44371af95a5598b8bd9fe8e30cc6db9f547bc",
+  "tracked_working_tree_clean": true,
+  "fixture_oracle": {
+    "summary.md": 70,
+    "main.py": 400,
+    "plan.txt": 120,
+    "sub/task.txt": 10
+  },
+  "transcript": [
+    {
+      "input": "هدف: گزارش فایل‌های پوشه نمونه گزارش",
+      "reply": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «هدف: گزارش فایل‌های پوشه نمونه گزارش». برای این بخش شواهد کافی ندارم.",
+      "actual_tools": [],
+      "expected_tools": [],
+      "passed": false
+    },
+    {
+      "input": "ادامه هدف ۱",
+      "reply": "در حافظه مرتبط با این موضوع ثبت شده: «هدف: گزارش فایل های پوشه نمونه گزارش».",
+      "actual_tools": [],
+      "expected_tools": [
+        "scoped_project_inventory"
+      ],
+      "passed": false
+    },
+    {
+      "input": "وضعیت هدف ۱",
+      "reply": "در حافظه مرتبط با این موضوع ثبت شده: «ادامه هدف ۱».",
+      "actual_tools": [],
+      "expected_tools": [],
+      "passed": false
+    },
+    {
+      "input": "اجرای هدف ۱",
+      "reply": "در حافظه مرتبط با این موضوع ثبت شده: «وضعیت هدف ۱».",
+      "actual_tools": [],
+      "expected_tools": [
+        "scoped_project_summary",
+        "scoped_project_summary"
+      ],
+      "passed": false
+    },
+    {
+      "input": "وضعیت هدف ۱",
+      "reply": "در حافظه مرتبط با این موضوع ثبت شده: «اجرای هدف ۱».",
+      "actual_tools": [],
+      "expected_tools": [],
+      "passed": false
+    }
+  ],
+  "stored_goals": [],
+  "unchanged_fixture": true,
+  "passed": false
+}

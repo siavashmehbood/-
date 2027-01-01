@@ -17,11 +17,13 @@ class GoalStore:
     def _save(self, items):
         atomic_write_json(self.path, items)
 
-    def add(self, title):
+    def add(self, title, *, status='active', scope=None):
         items = self._load()
         next_id = max((int(item.get('id', 0)) for item in items), default=0) + 1
-        item = {'id': next_id, 'title': title, 'status': 'active',
+        item = {'id': next_id, 'title': title, 'status': status,
                 'created_at': datetime.now().isoformat(timespec='seconds')}
+        if scope is not None:
+            item.update(kind='scoped_inventory', scope=scope)
         items.append(item)
         self._save(items)
         return item

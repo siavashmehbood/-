@@ -33,6 +33,7 @@ class VerificationEngine:
 # Read-only autonomy contracts. A receipt, exception or arbitrary object is
 # never proof that the requested observation succeeded.
 READ_ONLY_ACTIONS = {"project_summary", "project_files", "memory_search"}
+SCOPED_READ_ACTIONS = {"scoped_project_inventory", "scoped_project_summary"}
 
 
 def verify_read_result(action, value):
@@ -58,6 +59,36 @@ def verify_read_result(action, value):
             or ":" in x.split("/")[0] for x in normalized
         ):
             return False, "invalid_relative_inventory"
+    elif action == "scoped_project_inventory":
+        from pathlib import PurePosixPath
+        from tools.scoped_inventory import MAX_FILES
+        if not isinstance(value,list) or len(value)>MAX_FILES:
+            return False,"invalid_metadata"
+        paths=[]
+        for row in value:
+            if (not isinstance(row,dict) or set(row)!={"path","bytes"} or not isinstance(row["path"],str)
+                    or not row["path"] or "\\" in row["path"] or ":" in row["path"]
+                    or PurePosixPath(row["path"]).is_absolute() or not PurePosixPath(row["path"]).parts
+                    or PurePosixPath(row["path"]).as_posix()!=row["path"]
+                    or any(x==".." or x.startswith(".") for x in PurePosixPath(row["path"]).parts)
+                    or type(row["bytes"]) is not int or row["bytes"]<0):
+                return False,"invalid_metadata"
+            paths.append(row["path"])
+        if paths!=sorted(set(paths)):return False,"invalid_metadata_order"
+    elif action == "scoped_project_summary":
+        if (not isinstance(value,dict) or set(value)!={"files","bytes","by_extension","digest","largest"}
+                or type(value["bytes"]) is not int or value["bytes"]<0
+                or not verify_read_result("project_summary",value)[0]
+                or not isinstance(value["digest"],str) or len(value["digest"])!=64
+                or any(c not in "0123456789abcdef" for c in value["digest"])
+                or not isinstance(value["largest"],list) or len(value["largest"])!=min(5,value["files"])):
+            return False,"invalid_scoped_summary"
+        largest=value["largest"]
+        if (not all(isinstance(row,dict) for row in largest) or
+                not verify_read_result("scoped_project_inventory",sorted(largest,key=lambda x:str(x.get("path",""))))[0]
+                or largest!=sorted(largest,key=lambda x:(-x["bytes"],x["path"]))
+                or sum(x["bytes"] for x in largest)>value["bytes"]):
+            return False,"invalid_largest_files"
     elif action == "memory_search":
         if not isinstance(value, list) or not all(
             isinstance(row, (tuple, list)) and len(row) == 3
@@ -69,9 +100,13 @@ def verify_read_result(action, value):
     return True, "validated_observation_shape"
 
 
-def run_verified_read(runtime, action, query=""):
+def run_verified_read(runtime, action, query="", *, scope=None):
     """Keep all autonomous observations within the existing read permission."""
-    if action not in READ_ONLY_ACTIONS:
+    if action in SCOPED_READ_ACTIONS:
+        from core.inspection_goal import valid_scope
+        if not valid_scope(scope):
+            return {"verified":False,"reason":"invalid_scope","result":None,"action":action}
+    elif action not in READ_ONLY_ACTIONS:
         return {"verified": False, "reason": "unsupported_read_action", "result": None, "action": action}
     policy = getattr(runtime, "policy", None)
     if policy is not None and not policy.allows("read"):
@@ -82,7 +117,8 @@ def run_verified_read(runtime, action, query=""):
             tool = get(action)
             if tool is None or tool.permission != "read" or not tool.safe:
                 return {"verified": False, "reason": "not_safe_read_tool", "result": None, "action": action}
-        kwargs = {"query": str(query)[:500], "limit": 8} if action == "memory_search" else {}
+        kwargs = ({"scope":scope} if action in SCOPED_READ_ACTIONS else
+                  {"query":str(query)[:500],"limit":8} if action=="memory_search" else {})
         value = runtime.registry.run(action, **kwargs)
         verified, reason = verify_read_result(action, value)
         return {"verified": verified, "reason": reason, "result": value, "action": action}

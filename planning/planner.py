@@ -35,6 +35,16 @@ class Planner:
                                 for i,title in enumerate(titles)],
                     "ready", [], "verified-read-only-inspection", 2)
 
+    def build_scoped_inventory(self, scope):
+        titles=["شمارش واقعی فایل‌ها و اندازه‌ها", "اندازه‌گیری دوباره و تطبیق شواهد",
+                "بازبینی نهایی و تولید گزارش"]
+        criteria=["مسیر نسبی و اندازهٔ معتبر هر فایل", "تطابق شناسه و جمع حجم دو مشاهده",
+                  "مشاهدهٔ تازه سازگار و گزارش تعداد، حجم و بزرگ‌ترین فایل‌ها"]
+        return Plan(f"گزارش فایل‌های پوشه {scope}",
+                    [PlanStep(i+1,t,depends_on=[i] if i else [],success_criteria=criteria[i]) for i,t in enumerate(titles)],
+                    "ready",["فقط فرادادهٔ پوشهٔ مشخص، بدون خواندن محتوا یا تغییر فایل"],
+                    "verified-scoped-inventory",1)
+
     def next_ready(self,plan):
         done={s.id for s in plan.steps if s.status=='done'};return [s for s in plan.steps if s.status=='pending' and all(d in done for d in s.depends_on)]
     def complete(self,plan,step_id,result,success=True):
