@@ -52,7 +52,7 @@ def _frame(clause, verbs):
     return {'owner':owner,'n':m[0],'item':item,'verb':verb}
 
 
-QUESTION = re.compile(r'^(?:الان |حالا |پس |در نتیجه )?چند(?:\s+(?P<item>.*?))?\s+(?P<verb>دارم|دارد|مانده(?: است)?|باقی مانده(?: است)?|باقی می ماند|باقی می مونه|می ماند|میماند|می مونه|میمونه|می شود|می شه|میشه|خواهد داشت|خواهم داشت|است)$')
+QUESTION = re.compile(r'^(?:الان |حالا |پس |در نتیجه )?چند(?:\s+(?P<item>.*?))?\s+(?P<verb>برام مونده|برای من مانده|مونده|باقی مونده|دارم|دارد|مانده(?: است)?|باقی مانده(?: است)?|باقی می ماند|باقی می مونه|می ماند|میماند|می مونه|میمونه|می شود|می شه|میشه|خواهد داشت|خواهم داشت|است)$')
 
 @dataclass(frozen=True)
 class QuantityResult:
@@ -82,7 +82,28 @@ def _pieces(text):
     # Only split conjunctions after a completed event, never inside «بیست و پنج».
     verbs = '|'.join(map(re.escape,sorted((*OPERATIONS,'دارم','داشتم','دارد','داشت'),key=len,reverse=True)))
     text = re.sub(rf'({verbs})\s+و\s+',r'\1 ؛ ',text)
+    # A relative clause after an explicit initial possession introduces the
+    # first event, independently of conjunctions within cardinal numbers.
+    text = re.sub(r'(دارم|داشتم|دارد|داشت)\s+که\s+', r'\1 ؛ ', text, count=1)
     return [s.strip() for s in re.split(r'[،,؛;.]',text) if s.strip()]
+
+
+# Only temporal adjuncts at the start of a possession clause are removed;
+# they are never interpreted as an owner or removed from arbitrary labels.
+INITIAL_TIME = re.compile(r"^(?:دیروز|امروز|صبح|دیشب|امشب|پریروز) ")
+# Colloquial partitive refers to the already bound object, not an inferred
+# new object. Optional source is allowed only for a receiving verb.
+PARTITIVE = re.compile(r"(?:تاشو|تاش رو|تاش را|تای دیگه|تای دیگر|تا ازشون|تا ازشان)")
+SOURCE = re.compile(r"(?P<object>.*?) +از (?P<source>دوستم|دوست من|برادرم|خواهرم|مادرم|پدرم|همکارم)$")
+
+def _event_label(raw, verb):
+    raw = raw.strip()
+    source = SOURCE.fullmatch(raw)
+    if source and verb in ("گرفتم", "هدیه گرفتم", "قرض گرفتم", "بگیرم", "قرض بگیرم"):
+        raw = source["object"].strip()
+    if PARTITIVE.fullmatch(raw):
+        return ""
+    return label(raw)
 
 
 def _query_owner(owner,verb):
@@ -120,7 +141,7 @@ def count_text(text, prior):
     if not parts: return None
     conditional = parts[0].startswith('اگر ')
     if conditional: parts[0] = parts[0][len('اگر '):].strip()
-    first = _frame(parts[0], ('دارم','داشتم','دارد','داشت'))
+    first = _frame(INITIAL_TIME.sub('', parts[0], count=1), ('دارم','داشتم','دارد','داشت'))
     if first:
         n = number(first['n']); item = label(first['item']); owner = _query_owner(first['owner'],first['verb'])
         if n is None or not item or not owner: return _unknown('مقدار اولیه، دارنده یا نوع شیء مشخص نیست.')
@@ -138,7 +159,7 @@ def count_text(text, prior):
     qitem = label(question['item'])
     if qitem and qitem!=item: return _unknown(f'سؤال درباره «{qitem}» است اما داده ها درباره «{item}» هستند.')
     qverb = question['verb']
-    if (qverb in ('دارم','خواهم داشت') and owner!='من') or (qverb in ('دارد','خواهد داشت') and owner=='من'):
+    if (qverb in ('دارم','خواهم داشت','برام مونده','برای من مانده') and owner!='من') or (qverb in ('دارد','خواهد داشت') and owner=='من'):
         return _unknown('دارنده مورد پرسش با دارنده مقدار اولیه یکسان نیست.')
     for part in changes:
         m = _frame(part, OPERATIONS)
@@ -147,7 +168,7 @@ def count_text(text, prior):
         if amount is None: return _unknown('عدد تغییر معتبر نیست.')
         if (person=='first')!=(owner=='من') or m['owner'] and m['owner']!=owner:
             return _unknown('دارنده در تغییرات یکسان نیست.')
-        if label(m['item']) not in ('',item): return _unknown('نوع اشیا در تغییرها یکسان نیست؛ آن‌ها را جداگانه حساب می‌کنم اگر مقادیر اولیه را بگویی.')
+        if _event_label(m['item'], m['verb']) not in ('',item): return _unknown('نوع اشیا در تغییرها یکسان نیست؛ آن‌ها را جداگانه حساب می‌کنم اگر مقادیر اولیه را بگویی.')
         steps.append(sign*amount)
     if not steps or any(type(x) is not int for x in steps): return _unknown('زمینه محاسبه معتبر نیست.')
     state={'kind':'count','item':item,'owner':owner,'steps':steps,'balance':sum(steps),'hypothetical':conditional or bool(prior and prior.get('hypothetical') and not first)}
