@@ -112,6 +112,12 @@ def build_registry(root, memory, internet_access=None):
     registry.register(Tool('scoped_project_summary', 'شمارش و حجم مستقل پوشه مجاز',
                            lambda scope: summarize(scan(root,scope)), safe=True, permission='read'))
 
+    from tools.scoped_csv import scan as scan_csv, independent_summary
+    registry.register(Tool('scoped_csv_rows', 'خواندن ستون‌های CSV مشخص',
+                           lambda scope,column,group="": scan_csv(root,scope,column,group),safe=True,permission='read'))
+    registry.register(Tool('scoped_csv_summary', 'محاسبه مستقل داده‌های CSV مشخص',
+                           lambda scope,column,group="": independent_summary(root,scope,column,group),safe=True,permission='read'))
+
     from security.experiment import run_experiment
     sandbox_python = run_experiment
 

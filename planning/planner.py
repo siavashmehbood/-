@@ -45,6 +45,16 @@ class Planner:
                     "ready",["فقط فرادادهٔ پوشهٔ مشخص، بدون خواندن محتوا یا تغییر فایل"],
                     "verified-scoped-inventory",1)
 
+    def build_csv_analysis(self,scope,column,group=""):
+        titles=["خواندن صریح فایل و اعتبارسنجی ستون عددی", "محاسبهٔ مستقل و تطبیق داده‌ها",
+                "بازبینی فایل و ارائهٔ گزارش آماری"]
+        criteria=["سطرهای معتبر و شاهد هش فایل", "تطابق جمع، تعداد، میانگین و گروه‌ها",
+                  "منبع تازه سازگار و گزارش اعداد دقیق"]
+        return Plan(f"تحلیل ستون {column} از فایل {scope}",
+                    [PlanStep(i+1,t,depends_on=[i] if i else [],success_criteria=criteria[i]) for i,t in enumerate(titles)],
+                    "ready",["فقط فایل CSV مشخص؛ هیچ فرمولی اجرا یا فایلی تغییر نمی‌کند"],
+                    "verified-csv-analysis",1)
+
     def next_ready(self,plan):
         done={s.id for s in plan.steps if s.status=='done'};return [s for s in plan.steps if s.status=='pending' and all(d in done for d in s.depends_on)]
     def complete(self,plan,step_id,result,success=True):
