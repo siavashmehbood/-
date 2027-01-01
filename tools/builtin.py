@@ -113,10 +113,14 @@ def build_registry(root, memory, internet_access=None):
                            lambda scope: summarize(scan(root,scope)), safe=True, permission='read'))
 
     from tools.scoped_csv import scan as scan_csv, independent_summary
+    def csv_observation(read,scope,column,group="",bind_scope=False):
+        result=read(root,scope,column,group)
+        return {"scope":scope,"observation":result} if bind_scope else result
+
     registry.register(Tool('scoped_csv_rows', 'خواندن ستون‌های CSV مشخص',
-                           lambda scope,column,group="": scan_csv(root,scope,column,group),safe=True,permission='read'))
+                           lambda scope,column,group="",bind_scope=False: csv_observation(scan_csv,scope,column,group,bind_scope),safe=True,permission='read'))
     registry.register(Tool('scoped_csv_summary', 'محاسبه مستقل داده‌های CSV مشخص',
-                           lambda scope,column,group="": independent_summary(root,scope,column,group),safe=True,permission='read'))
+                           lambda scope,column,group="",bind_scope=False: csv_observation(independent_summary,scope,column,group,bind_scope),safe=True,permission='read'))
 
     from security.experiment import run_experiment
     sandbox_python = run_experiment

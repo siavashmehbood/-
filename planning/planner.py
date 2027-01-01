@@ -55,6 +55,19 @@ class Planner:
                     "ready",["فقط فایل CSV مشخص؛ هیچ فرمولی اجرا یا فایلی تغییر نمی‌کند"],
                     "verified-csv-analysis",1)
 
+    def build_csv_comparison(self,scope,second_scope,column,group=""):
+        titles=[f"خواندن و تحلیل {scope}", f"خواندن و تحلیل {second_scope}",
+                f"محاسبهٔ مستقل {scope}", f"محاسبهٔ مستقل {second_scope}",
+                f"بازبینی تازهٔ {scope}", f"بازبینی تازهٔ {second_scope} و مقایسه"]
+        criteria=["سطرهای معتبر و هش فایل اول","سطرهای معتبر و هش فایل دوم",
+                  "تطابق با مشاهدهٔ اول","تطابق با مشاهدهٔ دوم",
+                  "عدم تغییر فایل اول","عدم تغییر فایل دوم؛ اختلاف دقیق و گروه‌های غایب"]
+        deps=[[],[],[1],[2],[3,4],[5,4]]
+        return Plan(f"مقایسه ستون {column} از {scope} با {second_scope}"+(f" بر اساس ستون {group}" if group else ""),
+                    [PlanStep(i+1,t,depends_on=deps[i],success_criteria=criteria[i]) for i,t in enumerate(titles)],
+                    "ready",["فقط دو فایل مشخص؛ هر گروه غایب جدا گزارش می‌شود"],
+                    "verified-csv-comparison",1)
+
     def next_ready(self,plan):
         done={s.id for s in plan.steps if s.status=='done'};return [s for s in plan.steps if s.status=='pending' and all(d in done for d in s.depends_on)]
     def complete(self,plan,step_id,result,success=True):
