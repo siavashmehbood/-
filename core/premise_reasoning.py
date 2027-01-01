@@ -5,7 +5,7 @@ general Persian parser. It only claims conclusions of fully parsed premises.
 No answer from the scenario is written into the durable knowledge graph.
 """
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 # Exact, bounded nominal grammar. A marked plural suffix is inflection,
@@ -175,7 +175,81 @@ def deduce(text, prior_premises=()):
     if target is None or not all(parsed) or not any(p[0] == "rule" for p in parsed):
         return None
 
-    return solve_premises(premises, target)
+    # In the question-local grammar only, an unambiguous class-forming
+    # compound can take an attached indefinite suffix after a quantifier.
+    # Do not use contextual aliasing in approval/provenance extraction.
+    parsed, target, resolutions = _resolve_class_forms(premises, parsed, query.group(1), target)
+    result = _solve_parsed(premises, parsed, target)
+    used = [(surface, base) for line, surface, base in resolutions
+            if line is None or line in result.proof]
+    if used and result.status != "UNKNOWN":
+        labels = "؛ ".join(f"«{surface}» → «{base}»" for surface, base in dict.fromkeys(used))
+        result = replace(result, answer=result.answer + "\nدر همین فرض‌ها، صورت صرفی دسته را با نام دستهٔ صریح مرتبط کردم: " + labels + ".")
+    return result
+
+
+# -سان is a productive class-forming compound head (e.g. mammal classes);
+# only the visibly marked compound boundary is recognized here. An arbitrary
+# terminal ی may be lexical, adjectival or a different class: never strip it
+# from e.g. آبی، قاضی، چوبی، خال‌داری. No global stemmer or synonym rules.
+_CLASS_INDEFINITE = re.compile(r"([^\W\d_][\w‌-]{0,34}‌سان)ی$")
+_SINGULAR_SCOPE = re.compile(r"^(?:هر|هیچ)\s+")
+_ATTACHED_PLURAL = re.compile(r"([^\W\d_][\w‌-]{1,37})ها$")
+_PLURAL_SCOPE = re.compile(r"^(?:همه(?:ٔ|‌ی)?|تمام(?:ی|ٔ)?|کلیه(?:ٔ|‌ی)?)\s+")
+
+
+def _class_form(line, term):
+    # A marked inflection may already have been removed by the exact
+    # parser. Do not strip a second suffix from the remaining lexical stem.
+    line = re.sub(r"\s+", " ", line.strip().replace("ي", "ی").replace("ك", "ک"))
+    q, copula = QUANTIFIER.match(line), COPULA.search(line)
+    pair = _pair(line[q.end():copula.start()].strip(), q[1]) if q and copula else None
+    if pair is None or pair[0].strip() != term:
+        return None
+    if _SINGULAR_SCOPE.match(line):
+        return _CLASS_INDEFINITE.fullmatch(term)
+    if _PLURAL_SCOPE.match(line):
+        return _ATTACHED_PLURAL.fullmatch(term)
+    return None
+
+
+def _resolve_class_forms(premises, parsed, query, target):
+    """Resolve only quantified subject inflections, using local witnesses.
+
+    A base must appear as an exact class in these premises (not merely in
+    memory, the query, or a guessed stem). An explicit surface class blocks
+    the mapping, so two locally distinguished classes never collapse.
+    """
+    rows = list(zip(premises, parsed))
+    candidates = {}
+    literal_classes = set()
+    for i, (line, (kind, a, b, _)) in enumerate(rows):
+        literal_classes.add(b)
+        if kind == "rule":
+            m = _class_form(line, a)
+            if m:
+                candidates[i] = (a, m[1])
+            else:
+                literal_classes.add(a)
+    witnessed = set(literal_classes)
+    kind, a, b, polarity = target
+    # Query classes can distinguish a surface form, but cannot supply the
+    # missing independent witness for a base.
+    literal_classes.add(b)
+    target_form = _class_form(query, a) if kind == "rule" else None
+    if kind == "rule" and not target_form:
+        literal_classes.add(a)
+    resolved = list(parsed)
+    notes = []
+    for i, (surface, base) in candidates.items():
+        if base in witnessed and surface not in literal_classes:
+            k, _, b, pos = resolved[i]
+            resolved[i] = (k, base, b, pos)
+            notes.append((premises[i], surface, base))
+    if target_form and target_form[1] in witnessed and a not in literal_classes:
+        target = (kind, target_form[1], target[2], polarity)
+        notes.append((None, a, target_form[1]))
+    return resolved, target, notes
 
 
 def solve_premises(premises, target):
@@ -183,6 +257,10 @@ def solve_premises(premises, target):
     parsed = [parse_premise(p) for p in premises]
     if not target or not all(parsed):
         return None
+    return _solve_parsed(premises, parsed, target)
+
+
+def _solve_parsed(premises, parsed, target):
     positive_rules, negative_rules = {}, {}
     positive_facts, negative_facts = {}, {}
     for (kind, a, b, polarity), line in zip(parsed, premises):
@@ -208,6 +286,17 @@ def solve_premises(premises, target):
         proof = tuple(dict.fromkeys(pos[conflict] + neg[conflict]))
         return PremiseResult("CONFLICT", f"فرض‌ها دربارهٔ «{conflict}» متناقض‌اند؛ نتیجهٔ قطعی برای «{claim}» نمی‌دهم. شواهد: " + "؛ ".join(proof) + ".", proof, premises)
     positive, negative = pos.get(b), neg.get(b)
+    # The individual may not have a positive membership premise. A category
+    # is still impossible if assuming membership alone entails both a class
+    # and its exclusion. This is a local reductio, not failure-to-prove.
+    # Keep the existing non-vacuity policy for universal class queries.
+    reductio_conflict = None
+    if kind == "fact" and positive is None and negative is None:
+        conditional_pos, conditional_neg = _closure({b: ()}, positive_rules, negative_rules, {})
+        clash = conditional_pos.keys() & conditional_neg.keys()
+        if clash:
+            reductio_conflict = sorted(clash)[0]
+            negative = tuple(dict.fromkeys(conditional_pos[reductio_conflict] + conditional_neg[reductio_conflict]))
     if positive is None and negative is None:
         return PremiseResult("UNKNOWN", f"UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که {claim} است یا نه. نبودِ اثبات، دلیل نادرستی نیست.", premises=premises)
     proven_positive = positive is not None
@@ -215,5 +304,7 @@ def solve_premises(premises, target):
     verdict = "بله" if proven_positive == wants_positive else "خیر"
     sentence = f"{claim} {'است' if proven_positive else 'نیست'}"
     explanation = "؛ ".join(proof) if proof else "هر دسته زیرمجموعهٔ خودش است"
+    if reductio_conflict:
+        explanation = f"اگر {a} یک {b} باشد، طبق قواعد هم «{reductio_conflict}» و هم نفی آن لازم می‌شود؛ پس این عضویت ناممکن است. قواعد: " + explanation
     return PremiseResult("ENTAILED" if verdict == "بله" else "REFUTED",
                          f"{verdict}، طبق فرض‌ها {sentence}. دلیل: {explanation}.", proof, premises)

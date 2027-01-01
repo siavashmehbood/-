@@ -106,6 +106,13 @@ def _query(text):
     if m and event(m[1]): return ("cause",m[1],(),bool(explicit))
     m=re.fullmatch(r"چرا (.+)",s)
     if m and event(m[1]): return ("why",m[1],(),bool(explicit))
+    # The interrogative form denotes the capital relation, not a new
+    # fact. Restrict this synonym to a complete country-capital question;
+    # keep entity names exact and use only existing verified edges.
+    m=re.fullmatch(r"(?:مرکز سیاسی(?: کشور)?|پایتخت(?: کشور)?) (.+?) (?:کدام شهر است|چه شهری است|کدام شهر هست|چه شهری هست)",s)
+    if m and nominal(m[1]): return ("direct_paraphrase",m[1],("پایتخت",),bool(explicit))
+    m=re.fullmatch(r"مرکز سیاسی(?: کشور)? (.+?) (?:کجاست|کجا است|چیست|چیه)",s)
+    if m and nominal(m[1]): return ("direct_paraphrase",m[1],("پایتخت",),bool(explicit))
     # Explicit nested relation paths. All hops must be uniquely established.
     # E.g. birth town -> country -> capital; no geographic containment
     # inference or reverse edge is invented.
