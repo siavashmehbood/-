@@ -36,6 +36,8 @@ class InspectionIntent:
     group: str = ""
     second_scope: str = ""
     budget: int = 0
+    subject: str = ""
+    minutes: int = 0
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -60,6 +62,16 @@ def classify_inspection(text):
             return InspectionIntent("preview",scope,kind="csv_analysis",column=column,group=group)
         return InspectionIntent("invalid",kind="csv_analysis")
     s=normalize_prose(raw,joiners="space").translate(DIGITS)
+    m=re.fullmatch(r"شروع برنامه جبرانی مطالعه از مقایسه ([1-9][0-9]{0,8}) با ([0-9]{1,4}) دقیقه",s)
+    if m:
+        return InspectionIntent("study_start",goal_id=int(m[1]),budget=int(m[2]))
+    # Use raw label exactly, not normalized prose, to avoid changing CSV keys.
+    m=re.fullmatch(r"پیشرفت هدف ([0-9۰-۹٠-٩]{1,9}) درس (.{1,80}) مجموع ([0-9۰-۹٠-٩]{1,4}) دقیقه",raw)
+    if m and m[2]==m[2].strip() and all(c.isprintable() for c in m[2]):
+        return InspectionIntent("study_progress",goal_id=int(m[1].translate(DIGITS)),
+                                subject=m[2],minutes=int(m[3].translate(DIGITS)))
+    if s.startswith(("شروع برنامه جبرانی مطالعه","پیشرفت هدف ")):
+        return InspectionIntent("study_invalid")
     m=re.fullmatch(r"برنامه جبرانی مطالعه از مقایسه ([1-9][0-9]{0,8}) با ([0-9]{1,4}) دقیقه",s)
     if m:
         return InspectionIntent("recovery",goal_id=int(m[1]),budget=int(m[2]))

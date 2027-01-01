@@ -48,5 +48,18 @@ class GoalStore:
                 return item
         return None
 
+    def replace_study_report(self, goal_id, expected, reported):
+        """One atomic row replacement; comparison parameters are immutable."""
+        items=self._load()
+        for item in items:
+            if (item.get("id")==goal_id and item.get("kind")=="study_recovery_session"
+                    and item.get("status")=="interactive" and item.get("parameters")==expected):
+                if expected["reported"]==reported:return item
+                item["parameters"]={**expected,"reported":dict(reported)}
+                item["updated_at"]=datetime.now().isoformat(timespec="seconds")
+                self._save(items)
+                return item
+        return None
+
     def complete(self, goal_id):
         return self.update(goal_id, status='completed')
