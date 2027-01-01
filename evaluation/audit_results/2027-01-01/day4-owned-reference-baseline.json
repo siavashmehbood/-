@@ -1,0 +1,594 @@
+{
+  "commit": "c517ffe5e40e4df9914582f63d8d9f9766517ddf",
+  "tracked_working_tree_clean": true,
+  "cases": [
+    {
+      "name": "two_then_query",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": true,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "reverse_order",
+      "turns": [
+        {
+          "input": "رنگ ساعتم چیه و رنگ کیفم چیه؟",
+          "answer": "۱) رنگ ساعت شما «قرمز» است.\n۲) رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": true,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "two_then_write",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "باشه، رنگ ساعت شما «زرد» است.",
+          "scope": "ساعت",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "زرد"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "two_then_restart",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "باشه، رنگ ساعت شما «زرد» است.",
+          "scope": "ساعت",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "زرد"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "two_then_explicit",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": false
+        },
+        {
+          "input": "نه منظورم کیف بود",
+          "answer": "متوجه شدم؛ منظور را به «کیف» اصلاح کردم و از اینجا همان را مبنا می‌گیرم.",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": false
+        },
+        {
+          "input": "نه رنگش سبز است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": false
+        }
+      ],
+      "expected": [
+        "سبز",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "correct_referent",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "نه، منظورم ساعت بود",
+          "answer": "متوجه شدم؛ منظور را به «ساعت» اصلاح کردم و از اینجا همان را مبنا می‌گیرم.",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": false
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "زرد"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "correct_restart",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "نه منظورم ساعت بود",
+          "answer": "متوجه شدم؛ منظور را به «ساعت» اصلاح کردم و از اینجا همان را مبنا می‌گیرم.",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "مدلش چیه؟",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "unknown_ref",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "نه منظورم چمدان بود",
+          "answer": "متوجه شدم؛ منظور را به «چمدان» اصلاح کردم و از اینجا همان را مبنا می‌گیرم.",
+          "scope": null,
+          "passed": false
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": true
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "vague_other",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "رنگ اون یکی چیه؟",
+          "answer": "UNKNOWN: پاسخ تولیدشده بررسی سازگاری را نگذرانده است.",
+          "scope": null,
+          "passed": false
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": true
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "within_compound",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه و مدلش چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.\n۳) مدل ساعت شما «آریا» است.",
+          "scope": "ساعت",
+          "passed": false
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "باشه، رنگ ساعت شما «زرد» است.",
+          "scope": "ساعت",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "زرد"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "missing_attribute",
+      "turns": [
+        {
+          "input": "وزن کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) وزن کیف شما را هنوز نمی‌دانم.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": true,
+      "behavior_pass": false,
+      "passed": false
+    },
+    {
+      "name": "same_entity",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و مدلش چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) مدل کیف شما «نورا» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "رنگش چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "نه رنگش سفید است",
+          "answer": "باشه، رنگ کیف شما «سفید» است.",
+          "scope": "کیف",
+          "passed": true
+        }
+      ],
+      "expected": [
+        "سفید",
+        "قرمز"
+      ],
+      "actual": [
+        "سفید",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": true,
+      "passed": false
+    },
+    {
+      "name": "explicit_new_topic",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "مدل کیفم چیه؟",
+          "answer": "مدل کیف شما «نورا» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "باشه، رنگ کیف شما «زرد» است.",
+          "scope": "کیف",
+          "passed": true
+        }
+      ],
+      "expected": [
+        "زرد",
+        "قرمز"
+      ],
+      "actual": [
+        "زرد",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": true,
+      "passed": false
+    },
+    {
+      "name": "unrelated_question",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "پایتخت فرانسه کجاست؟",
+          "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": true
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": true,
+      "passed": false
+    },
+    {
+      "name": "unrelated_quantity",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "من ۸ مداد دارم و ۳ تا خریدم. چند مداد دارم؟",
+          "answer": "شما 11 مداد دارید.\nمحاسبه: 8 + 3 = 11",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": true
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": true,
+      "passed": false
+    },
+    {
+      "name": "command_expiry",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.",
+          "scope": "ساعت",
+          "passed": true
+        },
+        {
+          "input": "/help",
+          "answer": "unknown_command",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": true
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": true,
+      "passed": false
+    },
+    {
+      "name": "reported_no_binding",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «آبی» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "دوستم پرسید رنگ ساعتم چیه",
+          "answer": "۱) این بخش را نقل پرسش دیگری در نظر گرفتم، نه درخواست پاسخ از من. اگر پاسخ آن را می‌خواهی، صریح بپرس.",
+          "scope": null,
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "منظورت کدام وسیله یا مورد است؟",
+          "scope": null,
+          "passed": true
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "آبی",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": true,
+      "passed": false
+    },
+    {
+      "name": "third_explicit",
+      "turns": [
+        {
+          "input": "رنگ کیفم چیه و رنگ ساعتم چیه و مدل کیفم چیه؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) رنگ ساعت شما «قرمز» است.\n۳) مدل کیف شما «نورا» است.",
+          "scope": "کیف",
+          "passed": true
+        },
+        {
+          "input": "نه رنگش زرد است",
+          "answer": "باشه، رنگ کیف شما «زرد» است.",
+          "scope": "کیف",
+          "passed": false
+        }
+      ],
+      "expected": [
+        "آبی",
+        "قرمز"
+      ],
+      "actual": [
+        "زرد",
+        "قرمز"
+      ],
+      "unchanged_gate": false,
+      "behavior_pass": false,
+      "passed": false
+    }
+  ]
+}

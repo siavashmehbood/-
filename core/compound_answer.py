@@ -102,7 +102,11 @@ class CompoundResolver:
             answer,evidence,status=self.model.apply_owned_property(prop)
             if status=='MEMORY_RECALL' and evidence:
                 return known(answer,evidence,'owned_property',prop['entity'])
-            return unknown(answer.removeprefix('UNKNOWN: ').strip())
+            # Keep a named but unresolved property distinct from a supported
+            # answer; the entity is a mention, not evidence for its value.
+            source = ('owned_property_unresolved' if prop.get('entity') or prop.get('candidates')
+                      else 'owned_property_ambiguous')
+            return UnitResult(answer.removeprefix('UNKNOWN: ').strip(),source=source,entity=prop.get('entity',''))
         if prop is not None: return unknown('برای ثبت یا تغییر یک ویژگی، آن را به‌صورت گزارهٔ روشن بفرست.')
         return None
 

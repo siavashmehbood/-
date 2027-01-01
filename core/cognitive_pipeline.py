@@ -1241,6 +1241,7 @@ class CognitivePipeline:
             fact_results, fact_error = {}, "ثبت گزاره‌ها تأیید نشد؛ وضعیت حافظه باید بررسی شود."
         results, evidence, missing, traces, sources = [], [], [], [], []
         entity = ""; quantity_context = None
+        property_entities = []
         digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
         for index, unit in enumerate(plan.units):
             try:
@@ -1259,7 +1260,15 @@ class CognitivePipeline:
             # Explicit errors have a diagnostic answer but never a proven numeric value.
             traces.append({"unit": unit.text, "status": result.status, "source": result.source})
             results.append(f"{str(index+1).translate(digits)}) {result.answer}")
-            entity = result.entity if result.status == "SUPPORTED" else ""
+            if result.source in {"owned_property","owned_property_unresolved"}:
+                if result.entity and result.entity not in property_entities:
+                    property_entities.append(result.entity)
+                # A third pronoun after two independent entities is ambiguous
+                # both inside this turn and in the following turn.
+                entity = property_entities[0] if len(property_entities)==1 else list(property_entities) if property_entities else ""
+            else:
+                property_entities = []
+                entity = result.entity if result.status == "SUPPORTED" else ""
             quantity_context = result.context if result.status == "SUPPORTED" else None
         supported = sum(row["status"] == "SUPPORTED" for row in traces)
         complete = supported + sum(row["status"] in {"SOCIAL","ACKNOWLEDGED"} for row in traces) == len(traces)
@@ -1268,7 +1277,7 @@ class CognitivePipeline:
         # Record exact per-clause outcomes once, not as fake additional turns.
         self._emit("compound_question_resolution", {"units": traces, "complete": complete,
                    "canonical": True, "side_effect_actions_executed": False})
-        if entity and traces[-1]["source"] == "owned_property":
+        if property_entities and traces[-1]["source"] in {"owned_property","owned_property_unresolved"}:
             e.state.references["active_owned_property_entity"] = entity
         if quantity_context is not None:
             e.state.references["quantity_context"] = quantity_context
@@ -1450,6 +1459,10 @@ class CognitivePipeline:
             entity = property_turn.get("entity")
             if entity:
                 e.state.references["active_owned_property_entity"] = entity
+            elif property_turn.get("candidates"):
+                # Retain an unresolved set through clarification, never pick
+                # one on repetition nor allow an ambiguous pronoun write.
+                e.state.references["active_owned_property_entity"] = list(property_turn["candidates"])
             # Property routes are read/explicit personal facts only; stale
             # cross-topic hypothetical and schedule scopes must not survive.
             e.state.references.pop("premise_context", None)
