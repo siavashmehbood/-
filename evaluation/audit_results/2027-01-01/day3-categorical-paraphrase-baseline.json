@@ -1,0 +1,224 @@
+{
+  "commit": "5b2b4fb975ca30dafc808982a8a7410cce52fbbf",
+  "tracked_working_tree_clean": true,
+  "cases": [
+    {
+      "input": "همهٔ پلنگ‌ها گربه‌سان هستند و هیچ گربه‌سانی خزنده نیست. پازو یک پلنگ است. آیا پازو خزنده است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که پازو یک خزنده است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تمام روباه‌ها سگ‌سان‌اند. هیچ سگ‌سانی گیاه نیست. نیما روباه است. آیا نیما گیاه است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که نیما یک گیاه است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر ژورا یک شب‌سان است. هیچ شب‌سانی یک باری نیست. تولا ژورا است. آیا تولا باری است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که تولا یک باری است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر تولا یک ماه‌سان است. هر ماه‌سانی یک نوتا است. پویا تولا است. آیا پویا نوتا است؟",
+      "expected": "PREMISE_ENTAILED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که پویا یک نوتا است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هیچ خورشید‌سانی نوتا نیست. همهٔ ژوراها خورشید‌سان هستند. سارا ژورا است. آیا سارا نوتا است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که سارا یک نوتا است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر رانا یک گربه‌سان است. هیچ گربه‌سانی خزنده نیست. آیا هر رانا یک خزنده است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که هر رانا یک خزنده است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر رانا یک گربه‌سان است. هیچ گربه‌سانی خزنده نیست. سار رانا است. سار خزنده است. آیا سار خزنده است؟",
+      "expected": "PREMISE_CONFLICT",
+      "answer": "بله، طبق فرض‌ها سار یک خزنده است. دلیل: سار خزنده است.",
+      "status": "PREMISE_ENTAILED",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر رانا یک گربه‌سان است. هیچ گربه‌سانی خزنده نیست. سار یک خزنده است. آیا سار یک رانا است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که سار یک رانا است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر رانا یک گربه‌سان است. هیچ گربه‌سانی خزنده نیست. سار یک گربه‌سان است. آیا سار یک رانا است؟",
+      "expected": "PREMISE_UNKNOWN",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که سار یک رانا است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هر نوا یک آب است. هیچ آبی یک رنگ نیست. آوا نوا است. آیا آوا رنگ است؟",
+      "expected": "PREMISE_UNKNOWN",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که آوا یک رنگ است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هر نوا یک چوب است. هیچ چوبی یک رنگ نیست. آوا نوا است. آیا آوا رنگ است؟",
+      "expected": "PREMISE_UNKNOWN",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که آوا یک رنگ است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هر نوا یک خال‌دار است. هیچ خال‌داری یک رنگ نیست. آوا نوا است. آیا آوا رنگ است؟",
+      "expected": "PREMISE_UNKNOWN",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که آوا یک رنگ است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هر نوا یک سگ‌سان است. هیچ سگ‌سانی گیاه نیست. آوا نوا است. سارا سگ‌سانی است. آیا آوا گیاه است؟",
+      "expected": "PREMISE_UNKNOWN",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که آوا یک گیاه است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هر سگ‌سانی یک دسته است. آوا سگ‌سانی است. آیا آوا دسته است؟",
+      "expected": "PREMISE_ENTAILED",
+      "answer": "بله، طبق فرض‌ها آوا یک دسته است. دلیل: آوا سگ‌سانی است؛ هر سگ‌سانی یک دسته است.",
+      "status": "PREMISE_ENTAILED",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هیچ پرنده‌ای خزنده نیست. سایه پرنده است. آیا سایه خزنده است؟",
+      "expected": "PREMISE_REFUTED",
+      "answer": "خیر، طبق فرض‌ها سایه یک خزنده نیست. دلیل: سایه پرنده است؛ هیچ پرنده‌ای خزنده نیست.",
+      "status": "PREMISE_REFUTED",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "هر شابک یک نوا است. هیچ نوا یک شابک نیست. هر ریتا یک شابک است. نیکا لامک نیست. آیا نیکا ریتا نیست؟",
+      "expected": "PREMISE_ENTAILED",
+      "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که نیکا یک ریتا است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+      "status": "PREMISE_UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "هر شابک یک نوا است. هیچ نوا یک شابک نیست. هر ریتا یک شابک است. آیا هر ریتا یک لامک است؟",
+      "expected": "PREMISE_CONFLICT",
+      "answer": "فرض‌ها دربارهٔ «ریتا» متناقض‌اند؛ نتیجهٔ قطعی برای «هر ریتا یک لامک» نمی‌دهم. شواهد: هر ریتا یک شابک است؛ هر شابک یک نوا است؛ هیچ نوا یک شابک نیست.",
+      "status": "PREMISE_CONFLICT",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "مرکز سیاسی کشور فرانسه کدام شهر است؟",
+      "expected": "RELATION",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "status": "UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "مرکز سیاسی ایران کجاست؟",
+      "expected": "RELATION",
+      "answer": "مرکز سیاسی کشور ایران تهران است.",
+      "status": "UNKNOWN",
+      "evidence": [
+        "verified_local_seed"
+      ],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "مرکز سیاسی کشور فرانسه چه شهری است؟",
+      "expected": "RELATION",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "status": "UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پایتخت کشور لوران کدام شهر است؟",
+      "expected": "UNKNOWN",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "status": "UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "مرکز سیاسی کشور لوران کدام شهر است؟",
+      "expected": "UNKNOWN",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "status": "UNKNOWN",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "دوستم پرسید مرکز سیاسی کشور فرانسه کدام شهر است؟",
+      "expected": "NO_PROOF",
+      "answer": "۱) این بخش را نقل پرسش دیگری در نظر گرفتم، نه درخواست پاسخ از من. اگر پاسخ آن را می‌خواهی، صریح بپرس.",
+      "status": "COMPOUND_SOLVED",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "نمیخوام بدونم مرکز سیاسی ایران کدام شهر است؟",
+      "expected": "NO_PROOF",
+      "answer": "۱) باشه، به این بخش پاسخ نمی‌دهم.",
+      "status": "COMPOUND_SOLVED",
+      "evidence": [],
+      "unchanged": true,
+      "passed": true
+    }
+  ]
+}

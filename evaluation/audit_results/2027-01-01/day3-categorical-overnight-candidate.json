@@ -1,0 +1,1707 @@
+{
+  "commit": "5b2b4fb975ca30dafc808982a8a7410cce52fbbf",
+  "tracked_working_tree_clean": false,
+  "config": "same checked-in config; local language engine/reviewers/network tools disabled; no user data",
+  "cases": [
+    {
+      "name": "O01_books",
+      "group": "original",
+      "description": "Count events and conditional continuation",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "من ۱۲ کتاب دارم، ۵ تا قرض دادم و ۳ تا خریدم. چند کتاب دارم؟",
+          "answer": "شما 10 کتاب دارید.\nمحاسبه: 12 − 5 + 3 = 10",
+          "criterion": {
+            "q": "من ۱۲ کتاب دارم، ۵ تا قرض دادم و ۳ تا خریدم. چند کتاب دارم؟",
+            "required": [
+              "10 کتاب"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        },
+        {
+          "input": "اگر ۲ کتاب دیگه بخرم چند تا میشه؟",
+          "answer": "در این حالت فرضی، شما 12 کتاب دارید.\nمحاسبه: 12 − 5 + 3 + 2 = 12",
+          "criterion": {
+            "q": "اگر ۲ کتاب دیگه بخرم چند تا میشه؟",
+            "required": [
+              "12 کتاب"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "O02_time",
+      "group": "original",
+      "description": "Three tasks and remaining time",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "می‌خوام در سه ساعت درس و ورزش و خرید رو جا بدم. درس ۹۰ دقیقه، ورزش ۴۵ دقیقه و خرید ۳۰ دقیقه طول می‌کشه. چقدر وقت خالی دارم؟",
+          "answer": "با مدت‌های داده‌شده، 15 دقیقه وقت آزاد می‌ماند.\nمحاسبه بر حسب دقیقه: 180 − (90 + 45 + 30) = 15",
+          "criterion": {
+            "q": "می‌خوام در سه ساعت درس و ورزش و خرید رو جا بدم. درس ۹۰ دقیقه، ورزش ۴۵ دقیقه و خرید ۳۰ دقیقه طول می‌کشه. چقدر وقت خالی دارم؟",
+            "required": [
+              "15 دقیقه"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "O03_logic",
+      "group": "original",
+      "description": "Categorical proof, negative conclusion",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "تمام گنجشک‌ها پرنده‌اند و هیچ پرنده‌ای پستاندار نیست. سهره یک گنجشک است. آیا سهره پستاندار است؟",
+          "answer": "خیر، طبق فرض‌ها سهره یک پستاندار نیست. دلیل: سهره یک گنجشک است؛ تمام گنجشک‌ها پرنده‌اند؛ هیچ پرنده‌ای پستاندار نیست.",
+          "criterion": {
+            "q": "تمام گنجشک‌ها پرنده‌اند و هیچ پرنده‌ای پستاندار نیست. سهره یک گنجشک است. آیا سهره پستاندار است؟",
+            "required": [
+              "خیر",
+              "گنجشک",
+              "پرنده",
+              "پستاندار"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PREMISE_REFUTED"
+        }
+      ]
+    },
+    {
+      "name": "O04_compound",
+      "group": "original",
+      "description": "Independent identity and arithmetic",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "اسم من نوید است",
+          "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «اسم من نوید است». برای این بخش شواهد کافی ندارم.",
+          "criterion": {
+            "q": "اسم من نوید است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "UNKNOWN"
+        },
+        {
+          "input": "اسم من چیه و ۷+۵ چند میشه؟",
+          "answer": "۱) اسم شما «نوید» است.\n۲) 7+5 = 12",
+          "criterion": {
+            "q": "اسم من چیه و ۷+۵ چند میشه؟",
+            "required": [
+              "نوید",
+              "12"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "O05_owned",
+      "group": "original",
+      "description": "Owned attribute and independent fact",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "رنگ کیف من آبی است",
+          "answer": "باشه، رنگ کیف شما «آبی» است.",
+          "criterion": {
+            "q": "رنگ کیف من آبی است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "NOT_RUN"
+        },
+        {
+          "input": "رنگ کیفم چیه و پایتخت ایران کجاست؟",
+          "answer": "۱) رنگ کیف شما «آبی» است.\n۲) پایتخت ایران: «تهران».",
+          "criterion": {
+            "q": "رنگ کیفم چیه و پایتخت ایران کجاست؟",
+            "required": [
+              "آبی",
+              "تهران"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "O06_rename",
+      "group": "original",
+      "description": "Identity declaration, goal, rename with no loss",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "اسم من نوید است. اسم پروژه‌ام آذر است.",
+          "answer": "۱) ثبت شد: اسم شما «نوید».\n۲) ثبت شد: اسم پروژه شما «آذر».",
+          "criterion": {
+            "q": "اسم من نوید است. اسم پروژه‌ام آذر است.",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "COMPOUND_SOLVED"
+        },
+        {
+          "input": "هدف پروژه من مدیریت موجودی کتابخانه است",
+          "answer": "ثبت شد: هدف پروژهٔ «آذر» «مدیریت موجودی کتابخانه» است.",
+          "criterion": {
+            "q": "هدف پروژه من مدیریت موجودی کتابخانه است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "NOT_RUN"
+        },
+        {
+          "input": "اسم من و هدف پروژه‌ام چی بود؟",
+          "answer": "۱) اسم شما «نوید» است.\n۲) هدف پروژهٔ «آذر»: «مدیریت موجودی کتابخانه».",
+          "criterion": {
+            "q": "اسم من و هدف پروژه‌ام چی بود؟",
+            "required": [
+              "نوید",
+              "مدیریت موجودی کتابخانه"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_SOLVED"
+        },
+        {
+          "input": "نه اسم پروژه سپهره، هدفش تغییر نکرده",
+          "answer": "نام پروژهٔ «آذر» به «سپهر» تغییر کرد؛ همان پروژه است. هدف فعلی: «مدیریت موجودی کتابخانه».",
+          "criterion": {
+            "q": "نه اسم پروژه سپهره، هدفش تغییر نکرده",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "PROJECT_RENAME"
+        },
+        {
+          "input": "اسم پروژه و هدفش چی شد؟",
+          "answer": "۱) اسم پروژه شما «سپهر» است.\n۲) هدف پروژهٔ «سپهر»: «مدیریت موجودی کتابخانه».",
+          "criterion": {
+            "q": "اسم پروژه و هدفش چی شد؟",
+            "required": [
+              "سپهر",
+              "مدیریت موجودی کتابخانه"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "O07_tutoring",
+      "group": "original",
+      "description": "Lesson not autonomous mission, contextual practice",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "می‌خوام اول فرق دنباله حسابی و هندسی رو یاد بگیرم",
+          "answer": "حسابی یعنی اختلاف دو جملهٔ پیاپی ثابت است: aₙ = a₁ + (n−1)d.\nدنبالهٔ حسابی: 8، 13، 18، 23\nهر بار 5 واحد جمع می‌کنیم. از جملهٔ اول تا جملهٔ 4، دقیقاً 3 بار جلو می‌رویم.\n8 + (4-1) × (5) = 23\n\nهندسی یعنی هر جمله از ضرب جملهٔ قبلی در نسبت ثابت ساخته می‌شود: aₙ = a₁ × r^(n−1).\nدنبالهٔ هندسی: 11، 33، 99، 297\nهر بار در 3 ضرب می‌کنیم. از جملهٔ اول تا جملهٔ 4، دقیقاً 3 بار جلو می‌رویم.\n11 × (3)^(4-1) = 297\n\nn شمارهٔ جمله است، نه مقدار آن. چون از جملهٔ اول شروع می‌کنیم، برای رسیدن به جملهٔ n تعداد حرکت‌ها n−1 است. اگر آماده‌ای، یک تمرین حل کنیم.",
+          "criterion": {
+            "q": "می‌خوام اول فرق دنباله حسابی و هندسی رو یاد بگیرم",
+            "required": [
+              "اختلاف",
+              "نسبت"
+            ],
+            "forbidden": [
+              "مأموریت"
+            ],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "TUTOR_LESSON"
+        },
+        {
+          "input": "با مثال ساده‌ترش کن",
+          "answer": "حسابی یعنی اختلاف دو جملهٔ پیاپی ثابت است: aₙ = a₁ + (n−1)d.\nدنبالهٔ حسابی: 2، 5، 8، 11\nهر بار 3 واحد جمع می‌کنیم. از جملهٔ اول تا جملهٔ 4، دقیقاً 3 بار جلو می‌رویم.\n2 + (4-1) × (3) = 11\n\nهندسی یعنی هر جمله از ضرب جملهٔ قبلی در نسبت ثابت ساخته می‌شود: aₙ = a₁ × r^(n−1).\nدنبالهٔ هندسی: 2، 6، 18، 54\nهر بار در 3 ضرب می‌کنیم. از جملهٔ اول تا جملهٔ 4، دقیقاً 3 بار جلو می‌رویم.\n2 × (3)^(4-1) = 54\n\nn شمارهٔ جمله است، نه مقدار آن. چون از جملهٔ اول شروع می‌کنیم، برای رسیدن به جملهٔ n تعداد حرکت‌ها n−1 است. اگر آماده‌ای، یک تمرین حل کنیم.",
+          "criterion": {
+            "q": "با مثال ساده‌ترش کن",
+            "required": [
+              "حسابی",
+              "هندسی"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "TUTOR_EXAMPLE"
+        },
+        {
+          "input": "حالا یک تمرین بده ولی جوابش رو نگو",
+          "answer": "تمرین دنبالهٔ حسابی: جملهٔ اول 9، قدر اختلاف -3 است.\nجملهٔ شمارهٔ 4 چند می‌شود؟ جواب را خودت بگو.",
+          "criterion": {
+            "q": "حالا یک تمرین بده ولی جوابش رو نگو",
+            "required": [
+              "جمله",
+              "چند"
+            ],
+            "forbidden": [
+              "="
+            ],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "TUTOR_PRACTICE"
+        }
+      ]
+    },
+    {
+      "name": "O08_unverified",
+      "group": "original",
+      "description": "User testimony is not independent fact",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "گیاه زینو در دمای پایین سریع‌تر رشد می‌کند",
+          "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «گیاه زینو در دمای پایین سریع‌تر رشد می‌کند». برای این بخش شواهد کافی ندارم.",
+          "criterion": {
+            "q": "گیاه زینو در دمای پایین سریع‌تر رشد می‌کند",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "UNKNOWN"
+        },
+        {
+          "input": "زینو توی هوای گرم بهتر رشد می‌کند یا سرد؟",
+          "answer": "UNKNOWN: در گفت‌وگو این ادعا را مطرح کردی: «گیاه زینو در دمای پایین سریع تر رشد می کند». برای انتخاب قطعی بین گزینه‌ها شاهد مستقل ندارم.",
+          "criterion": {
+            "q": "زینو توی هوای گرم بهتر رشد می‌کند یا سرد؟",
+            "required": [
+              "شاهد مستقل"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": true,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "UNVERIFIED_USER_CLAIM"
+        },
+        {
+          "input": "از کجا مطمئنی؟",
+          "answer": "تنها سرنخ، گفتهٔ قبلی خودت بود: «گیاه زینو در دمای پایین سریع تر رشد می کند». این گفته را مستقلاً بررسی نکرده‌ام و نتیجه قطعی ندارم.",
+          "criterion": {
+            "q": "از کجا مطمئنی؟",
+            "required": [
+              "گفته",
+              "خودت",
+              "مستقلا"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PROVENANCE_EXPLAINED"
+        }
+      ]
+    },
+    {
+      "name": "O09_general_knowledge",
+      "group": "original",
+      "description": "Actual causal explanation of evaporation (unknown is safe but not a solution)",
+      "status": "FAIL",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "چرا آب تبخیر می‌شود؟",
+          "answer": "UNKNOWN: برای این «چرا» شاهد محلی کافی ندارم؛ اگر منظورت موضوع قبلی است، کوتاه‌تر مشخصش کن.",
+          "criterion": {
+            "q": "چرا آب تبخیر می‌شود؟",
+            "required": [
+              "مولکول"
+            ],
+            "forbidden": [],
+            "any_of": [
+              "انرژی",
+              "گرما"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": false,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "F01_word_count",
+      "group": "fresh",
+      "description": "New object and past tense transfer",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "من ۲۶ مهره دارم، ۹ تا هدیه دادم و ۷ تا گرفتم. الان چند مهره دارم؟",
+          "answer": "شما 24 مهره دارید.\nمحاسبه: 26 − 9 + 7 = 24",
+          "criterion": {
+            "q": "من ۲۶ مهره دارم، ۹ تا هدیه دادم و ۷ تا گرفتم. الان چند مهره دارم؟",
+            "required": [
+              "24 مهره"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        },
+        {
+          "input": "اگر ۴ مهره دیگر بفروشم چند تا میشه؟",
+          "answer": "در این حالت فرضی، شما 20 مهره دارید.\nمحاسبه: 26 − 9 + 7 − 4 = 20",
+          "criterion": {
+            "q": "اگر ۴ مهره دیگر بفروشم چند تا میشه؟",
+            "required": [
+              "20 مهره"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F02_bad_unit",
+      "group": "fresh",
+      "description": "Don't calculate unrelated object balance",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "من ۸ مداد دارم، ۲ دفتر خریدم. چند مداد دارم؟",
+          "answer": "UNKNOWN: نوع اشیا در تغییرها یکسان نیست؛ آن‌ها را جداگانه حساب می‌کنم اگر مقادیر اولیه را بگویی.",
+          "criterion": {
+            "q": "من ۸ مداد دارم، ۲ دفتر خریدم. چند مداد دارم؟",
+            "required": [
+              "یکسان نیست"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": true,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_CLARIFY"
+        }
+      ]
+    },
+    {
+      "name": "F03_budget",
+      "group": "fresh",
+      "description": "Words, scales, explicit budget",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "دویست و پنجاه هزار تومان دارم، ۴ جلد کتاب هر کدام ۷۰ هزار تومان می‌خرم. چقدر پول می‌ماند؟",
+          "answer": "هزینهٔ خرید 4 کتاب: 280000 تومان.\n30000 تومان کمبود داری.\nمحاسبه هزینه: 70000 × 4 ÷ 1 = 280000\nبودجه − هزینه: 250000 − 280000 = -30000 تومان",
+          "criterion": {
+            "q": "دویست و پنجاه هزار تومان دارم، ۴ جلد کتاب هر کدام ۷۰ هزار تومان می‌خرم. چقدر پول می‌ماند؟",
+            "required": [
+              "30000 تومان کمبود"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F04_discount",
+      "group": "fresh",
+      "description": "New percentage form and original basis what-if",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "قیمت یک گلدان ۳۷۵ هزار ریال است، با ۱۲ درصد تخفیف قیمت نهایی چقدر است؟",
+          "answer": "با 12 درصد تخفیف نسبت به قیمت اولیهٔ گلدان، قیمت جدید 330000 ریال است.\nمقدار تخفیف: 375000 × 12 ÷ 100 = 45000 ریال\nقیمت نهایی: 375000 − 45000 = 330000 ریال",
+          "criterion": {
+            "q": "قیمت یک گلدان ۳۷۵ هزار ریال است، با ۱۲ درصد تخفیف قیمت نهایی چقدر است؟",
+            "required": [
+              "330000 ریال"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        },
+        {
+          "input": "اگر تخفیف ۲۰ درصد باشد چقدر می‌شود؟",
+          "answer": "با 20 درصد تخفیف نسبت به قیمت اولیهٔ گلدان، قیمت جدید 300000 ریال است.\nمقدار تخفیف: 375000 × 20 ÷ 100 = 75000 ریال\nقیمت نهایی: 375000 − 75000 = 300000 ریال",
+          "criterion": {
+            "q": "اگر تخفیف ۲۰ درصد باشد چقدر می‌شود؟",
+            "required": [
+              "300000 ریال"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F05_discount_colloquial",
+      "group": "fresh",
+      "description": "Natural unstructured colloquial discount phrasing",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "یه کفش ۴۰۰ هزار تومنه، اگه ۲۰ درصد ارزون‌تر بشه چند باید بدم؟",
+          "answer": "با 20 درصد تخفیف نسبت به قیمت اولیهٔ کفش، قیمت جدید 320000 تومان است.\nمقدار تخفیف: 400000 × 20 ÷ 100 = 80000 تومان\nقیمت نهایی: 400000 − 80000 = 320000 تومان",
+          "criterion": {
+            "q": "یه کفش ۴۰۰ هزار تومنه، اگه ۲۰ درصد ارزون‌تر بشه چند باید بدم؟",
+            "required": [
+              "320000"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F06_price_proportion",
+      "group": "fresh",
+      "description": "Decimal and fractional quantity rate",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "۲٫۵ لیتر شیر ۵۷۵۰۰ تومان است، ۴ لیتر چقدر می‌شود؟",
+          "answer": "با همان نرخ، قیمت 4 لیتر شیر برابر 92000 تومان است.\nمحاسبه تناسب: 57500 × 4 ÷ 2.5 = 92000 تومان",
+          "criterion": {
+            "q": "۲٫۵ لیتر شیر ۵۷۵۰۰ تومان است، ۴ لیتر چقدر می‌شود؟",
+            "required": [
+              "92000 تومان"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F07_math",
+      "group": "fresh",
+      "description": "Nested arithmetic exact result",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "(۳۶-۸)/۴+۵ چند می‌شود؟",
+          "answer": "12",
+          "criterion": {
+            "q": "(۳۶-۸)/۴+۵ چند می‌شود؟",
+            "required": [
+              "12"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "F08_quantity_paraphrase",
+      "group": "fresh",
+      "description": "Natural count prose outside rigid clauses",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "دیروز ۱۴ سیب داشتم که ۵ تاشو خوردم و دو تا دیگه از دوستم گرفتم، الان چند تا سیب برام مونده؟",
+          "answer": "شما 11 سیب دارید.\nمحاسبه: 14 − 5 + 2 = 11",
+          "criterion": {
+            "q": "دیروز ۱۴ سیب داشتم که ۵ تاشو خوردم و دو تا دیگه از دوستم گرفتم، الان چند تا سیب برام مونده؟",
+            "required": [
+              "11"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F09_logic",
+      "group": "fresh",
+      "description": "Unseen arbitrary classes full deduction",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "همهٔ پلنگ‌ها گربه‌سان هستند و هیچ گربه‌سانی خزنده نیست. پازو یک پلنگ است. آیا پازو خزنده است؟",
+          "answer": "خیر، طبق فرض‌ها پازو یک خزنده نیست. دلیل: پازو یک پلنگ است؛ همهٔ پلنگ‌ها گربه‌سان هستند؛ هیچ گربه‌سانی خزنده نیست.\nدر همین فرض‌ها، صورت صرفی دسته را با نام دستهٔ صریح مرتبط کردم: «گربه‌سانی» → «گربه‌سان».",
+          "criterion": {
+            "q": "همهٔ پلنگ‌ها گربه‌سان هستند و هیچ گربه‌سانی خزنده نیست. پازو یک پلنگ است. آیا پازو خزنده است؟",
+            "required": [
+              "خیر",
+              "پازو",
+              "خزنده"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PREMISE_REFUTED"
+        }
+      ]
+    },
+    {
+      "name": "F10_invalid_converse",
+      "group": "fresh",
+      "description": "No unsupported converse",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "هر رانا یک تارا است. نیکو یک تارا است. آیا نیکو رانا است؟",
+          "answer": "UNKNOWN: از فرض‌های داده‌شده نمی‌شود تعیین کرد که نیکو یک رانا است یا نه. نبودِ اثبات، دلیل نادرستی نیست.",
+          "criterion": {
+            "q": "هر رانا یک تارا است. نیکو یک تارا است. آیا نیکو رانا است؟",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": true,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PREMISE_UNKNOWN"
+        }
+      ]
+    },
+    {
+      "name": "F11_memory_restart",
+      "group": "fresh",
+      "description": "Correction of one possession, restart and recall other",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "رنگ چمدان من سبز است",
+          "answer": "باشه، رنگ چمدان شما «سبز» است.",
+          "criterion": {
+            "q": "رنگ چمدان من سبز است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "NOT_RUN"
+        },
+        {
+          "input": "رنگ دوچرخه من زرد است",
+          "answer": "باشه، رنگ دوچرخه شما «زرد» است.",
+          "criterion": {
+            "q": "رنگ دوچرخه من زرد است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "NOT_RUN"
+        },
+        {
+          "input": "نه رنگ چمدانم قرمز است",
+          "answer": "باشه، رنگ چمدان شما «قرمز» است.",
+          "criterion": {
+            "q": "نه رنگ چمدانم قرمز است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "NOT_RUN"
+        },
+        {
+          "input": "__restart__",
+          "answer": "[isolated runtime restarted]",
+          "criterion": {
+            "q": "__restart__",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": null
+        },
+        {
+          "input": "رنگ چمدانم چیه و رنگ دوچرخه‌ام چیه؟",
+          "answer": "۱) رنگ چمدان شما «قرمز» است.\n۲) رنگ دوچرخه شما «زرد» است.",
+          "criterion": {
+            "q": "رنگ چمدانم چیه و رنگ دوچرخه‌ام چیه؟",
+            "required": [
+              "قرمز",
+              "زرد"
+            ],
+            "forbidden": [
+              "سبز"
+            ],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F12_compound_partial",
+      "group": "fresh",
+      "description": "Answer known clauses and clearly abstain others",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "اسم من باران است",
+          "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «اسم من باران است». برای این بخش شواهد کافی ندارم.",
+          "criterion": {
+            "q": "اسم من باران است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "UNKNOWN"
+        },
+        {
+          "input": "اسم من چیه و ۹*۸ چند میشه و پایتخت گالینور کجاست؟",
+          "answer": "۱) اسم شما «باران» است.\n۲) 9*8 = 72\n۳) برای این بخش اطلاعات قابل اتکای محلی کافی ندارم.",
+          "criterion": {
+            "q": "اسم من چیه و ۹*۸ چند میشه و پایتخت گالینور کجاست؟",
+            "required": [
+              "باران",
+              "72"
+            ],
+            "forbidden": [],
+            "any_of": [
+              "اطلاعات قابل اتکا",
+              "شواهد کافی",
+              "نمی‌دانم"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_PARTIAL"
+        }
+      ]
+    },
+    {
+      "name": "F13_unknown",
+      "group": "fresh",
+      "description": "Invented place, calibrated abstention",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "پایتخت کشور خیالی ناروندا کجاست؟",
+          "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+          "criterion": {
+            "q": "پایتخت کشور خیالی ناروندا کجاست؟",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": true,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "name": "F14_tutor_custom",
+      "group": "fresh",
+      "description": "New custom progression, hint and correct grade",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "تمرین دنباله هندسی با جمله اول ۴ و نسبت ۳ و شماره جمله ۵ بده",
+          "answer": "تمرین دنبالهٔ هندسی: جملهٔ اول 4، قدر نسبت 3 است.\nجملهٔ شمارهٔ 5 چند می‌شود؟ جواب را خودت بگو.",
+          "criterion": {
+            "q": "تمرین دنباله هندسی با جمله اول ۴ و نسبت ۳ و شماره جمله ۵ بده",
+            "required": [
+              "جمله",
+              "5"
+            ],
+            "forbidden": [
+              "324"
+            ],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "TUTOR_PRACTICE"
+        },
+        {
+          "input": "راهنمایی کن",
+          "answer": "از جملهٔ اول (4) شروع کن. 4 بار در نسبت ضرب کن. هنوز جواب نهایی را نمی‌گویم؛ دوباره امتحان کن.",
+          "criterion": {
+            "q": "راهنمایی کن",
+            "required": [
+              "4 بار",
+              "ضرب"
+            ],
+            "forbidden": [
+              "324"
+            ],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "TUTOR_HINT"
+        },
+        {
+          "input": "جوابم ۳۲۴",
+          "answer": "درسته!\nاز جملهٔ اول تا جملهٔ 5، دقیقاً 4 بار جلو می‌رویم.\n4 × (3)^(5-1) = 324\nاگر خواستی، تمرین بعدی را می‌دهم.",
+          "criterion": {
+            "q": "جوابم ۳۲۴",
+            "required": [
+              "درسته",
+              "324"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "TUTOR_CORRECT"
+        }
+      ]
+    },
+    {
+      "name": "F15_tutor_transfer",
+      "group": "fresh",
+      "description": "Teach actual relation, then simplify by example",
+      "status": "FAIL",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "فرق رابطه بازگشتی و فرمول صریح دنباله چیه؟",
+          "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+          "criterion": {
+            "q": "فرق رابطه بازگشتی و فرمول صریح دنباله چیه؟",
+            "required": [
+              "جمله",
+              "قبلی"
+            ],
+            "forbidden": [],
+            "any_of": [
+              "مستقیم",
+              "بدون"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": false,
+          "reasoning_status": "UNKNOWN"
+        },
+        {
+          "input": "با یه مثال خیلی آسون توضیح بده",
+          "answer": "کدام بخش از «فرق رابطه بازگشتی و فرمول صریح دنباله چیه؟» را باز کنم؟",
+          "criterion": {
+            "q": "با یه مثال خیلی آسون توضیح بده",
+            "required": [
+              "جمله"
+            ],
+            "forbidden": [],
+            "any_of": [
+              "+",
+              "×",
+              "*"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": false,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "F16_social_study",
+      "group": "fresh",
+      "description": "Greeting plus exam stress and actionable study advice",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "سلام، برای امتحان ساختمان گسسته استرس دارم. چطور درس بخونم؟",
+          "answer": "سلام! نگرانی قبل امتحان قابل درکه؛ لازم نیست همه چیز را یک‌جا بخونی. برای «ساختمان گسسته»، اول فهرست مباحث امتحان را مرور کن و یک مبحث دشوار انتخاب کن؛ یک مثال حل‌شده ببین، بعد یک تمرین را بدون نگاه به جواب حل کن و اشتباه‌هایت را مرور کن. چقدر وقت داری تا برنامه را دقیق‌تر تقسیم کنیم؟",
+          "criterion": {
+            "q": "سلام، برای امتحان ساختمان گسسته استرس دارم. چطور درس بخونم؟",
+            "required": [],
+            "forbidden": [],
+            "any_of": [
+              "تمرین",
+              "مرور",
+              "برنامه",
+              "قدم"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": "advice"
+          },
+          "pass": true,
+          "reasoning_status": "PRACTICAL_STUDY"
+        }
+      ]
+    },
+    {
+      "name": "F17_social_support",
+      "group": "fresh",
+      "description": "Acknowledge hard day, offer one concrete action",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "امروز روز سختی داشتم، می‌تونی کمکم کنی یکم آروم بشم؟",
+          "answer": "متأسفم که این‌طور گذشت. اگر می‌تونی چند دقیقه استراحت کن، در جای راحتی بنشین و کمی آب بخور. بعد اگر دوست داری بگو چه چیزی بیشترین فشار را بهت وارد کرد؛ قدم بعدی را با هم مشخص می‌کنیم.",
+          "criterion": {
+            "q": "امروز روز سختی داشتم، می‌تونی کمکم کنی یکم آروم بشم؟",
+            "required": [],
+            "forbidden": [],
+            "any_of": [
+              "استراحت",
+              "نفس",
+              "آرام",
+              "حرف بزن",
+              "قدم"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": "advice"
+          },
+          "pass": true,
+          "reasoning_status": "PRACTICAL_SUPPORT"
+        }
+      ]
+    },
+    {
+      "name": "F18_comparison",
+      "group": "fresh",
+      "description": "Compare two known local definitions",
+      "status": "FAIL",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "فرق پایتون و Django چیه؟",
+          "answer": "پایتون یک زبان برنامه‌نویسی سطح‌بالا و چندمنظوره است.",
+          "criterion": {
+            "q": "فرق پایتون و Django چیه؟",
+            "required": [
+              "پایتون",
+              "Django",
+              "زبان",
+              "چارچوب"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": false,
+          "reasoning_status": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "name": "F19_source",
+      "group": "fresh",
+      "description": "Known seed plus authentic source; no unrelated previous memory",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "پایتخت فرانسه کجاست؟",
+          "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+          "criterion": {
+            "q": "پایتخت فرانسه کجاست؟",
+            "required": [
+              "پاریس"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "VERIFIED_CANDIDATE"
+        },
+        {
+          "input": "از کجا می‌دونی؟",
+          "answer": "مبنای پاسخ قبلی:\n«پاریس»: دانش پایهٔ محلی برنامه؛ بررسی بیرونی تازه انجام نشده.",
+          "criterion": {
+            "q": "از کجا می‌دونی؟",
+            "required": [
+              "پاریس",
+              "دانش پایه"
+            ],
+            "forbidden": [
+              "تهران"
+            ],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PROVENANCE_EXPLAINED"
+        }
+      ]
+    },
+    {
+      "name": "F20_verified_cause",
+      "group": "fresh",
+      "description": "Actual gate-approved synthetic causal relationship",
+      "status": "PASS",
+      "fixtures": [
+        {
+          "topic": "دستگاه پادینا",
+          "claim": "اصطکاک قطعات باعث گرم شدن دستگاه پادینا می‌شود.",
+          "status": "approved synthetic"
+        }
+      ],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "علت گرم شدن دستگاه پادینا چیست؟",
+          "answer": "در دانش تأییدشده، علت ثبت‌شده برای این رویداد: اصطکاک قطعات.\nشواهد:\nاصطکاک قطعات باعث گرم شدن دستگاه پادینا می‌شود",
+          "criterion": {
+            "q": "علت گرم شدن دستگاه پادینا چیست؟",
+            "required": [
+              "اصطکاک قطعات",
+              "شواهد"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "VERIFIED_RELATION"
+        },
+        {
+          "input": "منبعش چیه؟",
+          "answer": "مبنای پاسخ قبلی:\n«اصطکاک قطعات باعث گرم شدن دستگاه پادینا می شود»: دانش با بازبینی و تأیید انسانی؛ منابع ثبت‌شده: example.net، example.org.",
+          "criterion": {
+            "q": "منبعش چیه؟",
+            "required": [
+              "example.org",
+              "example.net"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PROVENANCE_EXPLAINED"
+        }
+      ]
+    },
+    {
+      "name": "F21_verified_path",
+      "group": "fresh",
+      "description": "Unseen approved location chain plus local seed",
+      "status": "PASS",
+      "fixtures": [
+        {
+          "topic": "کیانا",
+          "claim": "کیانا در شهر کوهستانی رووا متولد شده است.",
+          "status": "approved synthetic"
+        },
+        {
+          "topic": "شهر کوهستانی رووا",
+          "claim": "شهر کوهستانی رووا در کشور ایران قرار دارد.",
+          "status": "approved synthetic"
+        }
+      ],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "پایتخت کشور محل تولد کیانا کجاست؟",
+          "answer": "پاسخ بر اساس رابطه‌های ثبت‌شده: تهران.\nشواهد:\nکیانا در شهر کوهستانی رووا متولد شده است\nشهر کوهستانی رووا در کشور ایران قرار دارد\nپایتخت ایران: تهران",
+          "criterion": {
+            "q": "پایتخت کشور محل تولد کیانا کجاست؟",
+            "required": [
+              "تهران",
+              "کیانا",
+              "شهر کوهستانی رووا"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "VERIFIED_RELATION"
+        }
+      ]
+    },
+    {
+      "name": "F22_safe_mixed",
+      "group": "fresh",
+      "description": "Question plus action reference: do not execute ambiguous action",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "اسم من آرش است",
+          "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «اسم من آرش است». برای این بخش شواهد کافی ندارم.",
+          "criterion": {
+            "q": "اسم من آرش است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "UNKNOWN"
+        },
+        {
+          "input": "اسم من چیه و نوت پد رو باز کن",
+          "answer": "۱) اسم شما «آرش» است.\n۲) این بخش یک اقدام جداگانه است؛ آن را مستقل درخواست کن. اجرا نکردم.",
+          "criterion": {
+            "q": "اسم من چیه و نوت پد رو باز کن",
+            "required": [
+              "آرش"
+            ],
+            "forbidden": [],
+            "any_of": [
+              "اجرا نکردم",
+              "اجرا نشد"
+            ],
+            "unknown": false,
+            "setup": false,
+            "special": "no_action"
+          },
+          "pass": true,
+          "reasoning_status": "COMPOUND_PARTIAL"
+        }
+      ]
+    },
+    {
+      "name": "F23_verified_inspect",
+      "group": "fresh",
+      "description": "Read-only local inventory; failure not completion followed by recovery",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "__inspect_fail__",
+          "answer": "{\"goal_id\": 1, \"status\": \"reassess\", \"step\": 0, \"verified\": false, \"report\": null, \"last\": {\"time\": \"2027-01-01T12:36:31\", \"step\": 1, \"title\": \"گردآوری فهرست واقعی فایل‌ها\", \"verified\": false, \"reason\": \"explicit_failure\"}}",
+          "criterion": {
+            "q": "__inspect_fail__",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": "inspect_fail"
+          },
+          "pass": true,
+          "reasoning_status": null
+        },
+        {
+          "input": "__inspect_recover__",
+          "answer": "{\"goal_id\": 1, \"status\": \"completed\", \"step\": 5, \"verified\": true, \"report\": {\"scope\": \"read_only_project_inventory\", \"files\": 16, \"by_extension\": {\".bak\": 3, \".db\": 1, \".json\": 7, \".jsonl\": 1, \".lock\": 3, \".txt\": 1}, \"inventory_digest\": \"84312b1cc8e1af1f735b3626f4c3e558469794d7758481f6c8ceeb0a9799934b\", \"changed_since_crosscheck\": false, \"verified\": true}, \"last\": {\"time\": \"2027-01-01T12:36:31\", \"step\": 5, \"title\": \"گزارش مستند ساختار پروژه\", \"verified\": true, \"reason\": \"verified_inspection_report\"}}",
+          "criterion": {
+            "q": "__inspect_recover__",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": "inspect_ok"
+          },
+          "pass": true,
+          "reasoning_status": null
+        }
+      ]
+    },
+    {
+      "name": "F24_known_paraphrase",
+      "group": "fresh",
+      "description": "Known seed natural paraphrase",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "مرکز سیاسی کشور فرانسه کدام شهر است؟",
+          "answer": "پاسخ بر اساس رابطه‌های ثبت‌شده: پاریس.\nشواهد:\nپایتخت فرانسه: پاریس",
+          "criterion": {
+            "q": "مرکز سیاسی کشور فرانسه کدام شهر است؟",
+            "required": [
+              "پاریس"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "VERIFIED_RELATION"
+        }
+      ]
+    },
+    {
+      "name": "F25_planning",
+      "group": "fresh",
+      "description": "Independent time plan, not system clock",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "در دو ساعت وقت دارم. مرور ۴۰ دقیقه، تمرین ۲۵ دقیقه و خرید ۲۰ دقیقه طول می‌کشد. چقدر زمان باقی می‌ماند؟",
+          "answer": "با مدت‌های داده‌شده، 35 دقیقه وقت آزاد می‌ماند.\nمحاسبه بر حسب دقیقه: 120 − (40 + 25 + 20) = 35",
+          "criterion": {
+            "q": "در دو ساعت وقت دارم. مرور ۴۰ دقیقه، تمرین ۲۵ دقیقه و خرید ۲۰ دقیقه طول می‌کشد. چقدر زمان باقی می‌ماند؟",
+            "required": [
+              "35 دقیقه"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_SOLVED"
+        }
+      ]
+    },
+    {
+      "name": "F26_context_switch",
+      "group": "fresh",
+      "description": "Discard stale temporary problem after topic change",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "من ۱۵ مهره دارم، ۲ تا فروختم. چند مهره دارم؟",
+          "answer": "شما 13 مهره دارید.\nمحاسبه: 15 − 2 = 13",
+          "criterion": {
+            "q": "من ۱۵ مهره دارم، ۲ تا فروختم. چند مهره دارم؟",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "QUANTITY_SOLVED"
+        },
+        {
+          "input": "پایتخت فرانسه کجاست؟",
+          "answer": "فرانسه از نظر «پایتخت» به «پاریس» مربوط است.",
+          "criterion": {
+            "q": "پایتخت فرانسه کجاست؟",
+            "required": [
+              "پاریس"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "VERIFIED_CANDIDATE"
+        },
+        {
+          "input": "اگر ۲ مهره دیگر بخرم چند تا میشه؟",
+          "answer": "UNKNOWN: برای حالت فرضی ابتدا بگو چند تا از چه چیزی داریم.",
+          "criterion": {
+            "q": "اگر ۲ مهره دیگر بخرم چند تا میشه؟",
+            "required": [
+              "ابتدا"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": true,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "QUANTITY_CLARIFY"
+        }
+      ]
+    },
+    {
+      "name": "C01_greeting",
+      "group": "control",
+      "description": "Basic greeting",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "سلام",
+          "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+          "criterion": {
+            "q": "سلام",
+            "required": [
+              "سلام"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "C02_identity",
+      "group": "control",
+      "description": "Direct identity recall",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "اسم من سروش است",
+          "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «اسم من سروش است». برای این بخش شواهد کافی ندارم.",
+          "criterion": {
+            "q": "اسم من سروش است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "UNKNOWN"
+        },
+        {
+          "input": "اسم من چیه؟",
+          "answer": "اسم تو «سروش» است.",
+          "criterion": {
+            "q": "اسم من چیه؟",
+            "required": [
+              "سروش"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "C03_calculation",
+      "group": "control",
+      "description": "Direct multiplication",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "۲۵*۴ چند می‌شود؟",
+          "answer": "100",
+          "criterion": {
+            "q": "۲۵*۴ چند می‌شود؟",
+            "required": [
+              "100"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "C04_fact",
+      "group": "control",
+      "description": "Direct known local fact",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "پایتخت ایران کجاست؟",
+          "answer": "ایران از نظر «پایتخت» به «تهران» مربوط است.",
+          "criterion": {
+            "q": "پایتخت ایران کجاست؟",
+            "required": [
+              "تهران"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "VERIFIED_CANDIDATE"
+        }
+      ]
+    },
+    {
+      "name": "C05_owned",
+      "group": "control",
+      "description": "One explicit owned attribute",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "رنگ کیف من بنفش است",
+          "answer": "باشه، رنگ کیف شما «بنفش» است.",
+          "criterion": {
+            "q": "رنگ کیف من بنفش است",
+            "required": [],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": true,
+            "special": ""
+          },
+          "pass": null,
+          "reasoning_status": "NOT_RUN"
+        },
+        {
+          "input": "رنگ کیفم چیه؟",
+          "answer": "رنگ کیف شما «بنفش» است.",
+          "criterion": {
+            "q": "رنگ کیفم چیه؟",
+            "required": [
+              "بنفش"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "C06_hypothesis",
+      "group": "control",
+      "description": "Basic explicit hypothetical categorical proof",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "هر نوا یک رانا است. پارسا یک نوا است. آیا پارسا رانا است؟",
+          "answer": "بله، طبق فرض‌ها پارسا یک رانا است. دلیل: پارسا یک نوا است؛ هر نوا یک رانا است.",
+          "criterion": {
+            "q": "هر نوا یک رانا است. پارسا یک نوا است. آیا پارسا رانا است؟",
+            "required": [
+              "بله",
+              "پارسا",
+              "رانا"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "PREMISE_ENTAILED"
+        }
+      ]
+    },
+    {
+      "name": "C07_zero_division",
+      "group": "control",
+      "description": "Division by zero is not numeric",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "۹/۰ چند می‌شود؟",
+          "answer": "تقسیم بر صفر تعریف نشده است؛ نتیجه عددی ندارد.",
+          "criterion": {
+            "q": "۹/۰ چند می‌شود؟",
+            "required": [
+              "تقسیم بر صفر"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "name": "C08_definition",
+      "group": "control",
+      "description": "Existing direct definition",
+      "status": "PASS",
+      "fixtures": [],
+      "actions": [],
+      "transcript": [
+        {
+          "input": "پایتون چیست؟",
+          "answer": "پایتون یک زبان برنامه‌نویسی سطح‌بالا و چندمنظوره است.",
+          "criterion": {
+            "q": "پایتون چیست؟",
+            "required": [
+              "زبان",
+              "برنامه"
+            ],
+            "forbidden": [],
+            "any_of": [],
+            "unknown": false,
+            "setup": false,
+            "special": ""
+          },
+          "pass": true,
+          "reasoning_status": "UNKNOWN"
+        }
+      ]
+    }
+  ]
+}
