@@ -19,13 +19,22 @@ SEP = r"(?:\s*[,،؛;.؟?]\s*| و )"
 COP = r"(?:است|هست|می شود|می شه|میشه)"
 ASK = r"(?:چقدر|چند(?: تومان| ریال| دلار| یورو| تومن)?)(?: (?:می شود|می شه|میشه|است|هست|خواهد شد|خواهد بود))?"
 PCT = rf"({NUM})\s*(?:درصد|[%٪])"
-PRICE = rf"(?:قیمت|بهای) (?:یک )?({ITEM}) ({MONEY}) ({CURRENCY})(?: {COP})?"
+# An explicit price subject or a singular nominal phrase binds the item to
+# the amount. Colloquial copulas attach to the currency, not to arbitrary words.
+PRICE = rf"(?:(?:قیمت|بهای) (?:(?:یک|یه) )?|(?:یک|یه) )({ITEM}) ({MONEY}) ({CURRENCY})(?:ه| {COP})?"
 # Capture action only with an explicit percentage direction, never assume
 # an unspecified percentage is a discount.
-DISCOUNT = rf"(?:با {PCT} تخفیف|اگر {PCT} تخفیف (?:بخورد|بگیرد|داشته باشد)|اگر تخفیف {PCT} باشد)"
-INCREASE = rf"(?:با {PCT} افزایش(?: قیمت)?|اگر {PCT} (?:گران شود|افزایش یابد|بیشتر شود))"
-END_PRICE = rf"(?:قیمت(?: نهایی| جدید)? )?{ASK}"
-PRICE_CHANGE = re.compile(rf"{PRICE}{SEP}({DISCOUNT}|{INCREASE})[،,]? {END_PRICE}")
+IF = r"(?:اگر|اگه)"
+BECOME = r"(?:شود|بشود|بشه|شه)"
+CHEAPER = r"(?:ارزان|ارزون) ?تر"
+DEARER = r"(?:گران|گرون) ?تر"
+DISCOUNT = rf"(?:با {PCT} تخفیف|{IF} {PCT} تخفیف (?:بخورد|بگیرد|داشته باشد)|{IF} تخفیف {PCT} باشد|{IF} {PCT} {CHEAPER} {BECOME}|{PCT} {CHEAPER} شده)"
+INCREASE = rf"(?:با {PCT} افزایش(?: قیمت)?|{IF} {PCT} (?:گران شود|افزایش یابد|بیشتر شود|{DEARER} {BECOME})|{PCT} {DEARER} شده)"
+# All forms ask for the final price, not the amount of discount or a
+# command to buy. The existing currency consistency check sees explicit units.
+PRICE_ASK = rf"(?:{ASK}|چنده|چقدره|(?:چقدر|چند(?: {CURRENCY})?) (?:باید بدم|باید بدهم|می ?دم|می ?دهم|در ?میاد|در ?می آید))"
+END_PRICE = rf"(?:قیمت(?: نهایی| جدید)? |قیمتش )?{PRICE_ASK}"
+PRICE_CHANGE = re.compile(rf"{PRICE}(?:{SEP}| )({DISCOUNT}|{INCREASE})[،,]? {END_PRICE}")
 PCT_SHARE = re.compile(rf"{PCT} (?:از|ِ) ({MONEY})(?: ({CURRENCY}))? {ASK}")
 EACH = re.compile(rf"(?:قیمت )?هر ({ITEM}) ({MONEY}) ({CURRENCY})(?: {COP})?{SEP}({NUM}) ({ITEM})(?: (?:بخرم|بخریم|بخرد))? {ASK}")
 PROPORTION = re.compile(rf"({NUM}) ({UNIT}) ({ITEM}) ({MONEY}) ({CURRENCY})(?: {COP})?{SEP}({NUM}) ({UNIT})(?: ({ITEM}))? {ASK}")
