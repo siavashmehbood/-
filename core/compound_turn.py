@@ -174,6 +174,8 @@ def _question(text, punct=True):
     if classify_calculation(text).kind == "request": return True
     from core.statistics_reasoning import recognizes_request
     if recognizes_request(text):return True
+    from core.algebra_reasoning import recognizes_request as recognizes_algebra
+    if recognizes_algebra(text):return True
     return punct and q.endswith(('؟','?'))
 
 

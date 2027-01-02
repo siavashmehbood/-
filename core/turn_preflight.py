@@ -25,8 +25,9 @@ if TYPE_CHECKING:
 from core.practical_support import KEY as STUDY_KEY
 from core.sequence_tutoring import KEY as TUTOR_KEY
 from core.statistics_reasoning import KEY as STATS_KEY
+from core.algebra_reasoning import KEY as ALGEBRA_KEY
 
-SCOPE_KEYS = (STUDY_KEY, TUTOR_KEY, STATS_KEY, "quantity_context", "premise_context",
+SCOPE_KEYS = (STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 
@@ -52,10 +53,11 @@ class TurnPreflight:
     preamble: SocialPreamble | None = None
     inspection: object | None = None
     statistics: object | None = None
+    algebra: object | None = None
 
     @property
     def routes_to_conversation(self):
-        return (self.support is not None or self.tutorial is not None or self.statistics is not None
+        return (self.support is not None or self.tutorial is not None or self.statistics is not None or self.algebra is not None
                 or self.compound is not None or self.quantity is not None
                 or self.owned_property is not None or self.schedule
                 or (self.read is not None and self.read.kind in {"request","clarify"})
@@ -114,6 +116,13 @@ def prepare_turn(pipeline, text):
         return TurnPreflight(*identity,action=action,request=request,question=question,
                              read=read,calculation=calculation,preamble=frame,statistics=stats)
 
+    from core.algebra_reasoning import respond as algebra_reply
+    algebra=algebra_reply(frame.body if frame else raw,refs[ALGEBRA_KEY])
+    if algebra is not None:
+        if frame is not None and frame.acknowledgement:
+            algebra=replace(algebra,answer=frame.acknowledgement+algebra.answer)
+        return TurnPreflight(*identity,action=action,request=request,question=question,
+                             read=read,calculation=calculation,preamble=frame,algebra=algebra)
     if compound is not None and compound.question_scoped:
         # Scope is determined before any substantive resolver; no tutoring,
         # quantity, property or learning recognizer may consume a report.

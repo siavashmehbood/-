@@ -167,6 +167,10 @@ class CompoundResolver:
         return known(f"{f['predicate']} {f['subject']}: «{f['object']}».",resolved([f]),'exact_local_fact')
 
     def _calculate(self,text):
+        from core.algebra_reasoning import respond as algebra_reply
+        algebra=algebra_reply(text)
+        if algebra is not None:
+            return known(algebra.answer.replace("\n"," "),algebra.evidence,"local_algebra_calculation") if algebra.evidence else unknown(algebra.answer.removeprefix("UNKNOWN: "))
         from core.statistics_reasoning import respond as statistics_reply
         stats=statistics_reply(text)
         if stats is not None:
