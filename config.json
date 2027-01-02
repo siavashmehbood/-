@@ -13,6 +13,7 @@
   },
   "security": {
     "safe_mode": true,
+    "allow_report_exports": false,
     "allow_shell": false,
     "allow_network_tools": false
   },

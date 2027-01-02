@@ -31,7 +31,9 @@ from core.probability_reasoning import KEY as PROBABILITY_KEY
 from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
 from core.progress_followup import KEY as PROGRESS_KEY
 
-SCOPE_KEYS = (DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+from core.report_export import KEY as EXPORT_KEY
+
+SCOPE_KEYS = (EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 

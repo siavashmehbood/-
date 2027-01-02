@@ -17,6 +17,7 @@ def main():
         for entry in source.infolist():
             path = entry.filename
             if (path.startswith(("data/", "logs/", ".venv/")) or
+                    (path.startswith("reports/") and path not in {"reports/", "reports/README.md"}) or
                     path.endswith((".gguf", ".onnx", ".db", ".sqlite", ".sqlite3")) or
                     path in {"reviewers.local.json", ".env", "gui_startup.log"}):
                 raise RuntimeError("Sensitive/unexpected tracked bundle entry: " + path)
