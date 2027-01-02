@@ -1313,7 +1313,7 @@ class CognitivePipeline:
             pass
         if not clean(text):
             return "چیزی برای پردازش دریافت نکردم."
-        from core.turn_preflight import prepare_turn, STUDY_KEY, TUTOR_KEY
+        from core.turn_preflight import prepare_turn, STUDY_KEY, TUTOR_KEY, STATS_KEY
         if preflight is None or not preflight.matches(text, e.state):
             # Recompute stale recognizers without silently relabelling a
             # transcript as typed input.
@@ -1326,12 +1326,13 @@ class CognitivePipeline:
             return is_follow_up(text) and not explicit_why_question
         e.state.references.pop(TUTOR_KEY, None)
         e.state.references.pop(STUDY_KEY, None)
+        e.state.references.pop(STATS_KEY, None)
         tutorial, support = preflight.tutorial, preflight.support
         rename_request = self._project_rename_request(text) if not (compound_plan and compound_plan.question_scoped) else None
         selection = self._project_selection_request(text) if compound_plan is None else ""
         study_request = preflight.learning
         study_only = study_request is not None and study_request.kind in {"user_study","mention"}
-        goal_transition = None if tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection or study_only or (preflight.question is not None and preflight.question.kind=="question") else self._preflight_conversation_route(text)
+        goal_transition = None if preflight.statistics is not None or tutorial is not None or support is not None or compound_plan is not None or rename_request is not None or selection or study_only or (preflight.question is not None and preflight.question.kind=="question") else self._preflight_conversation_route(text)
 
         # Rasa foundation observes every natural-language turn before any deterministic
         # early return. It contributes only NLU/state events; CognitiveSystem remains
@@ -1351,6 +1352,18 @@ class CognitivePipeline:
                 and re.search(r"[+*/×÷−-]|به توان|ضربدر|تقسیم بر|به علاوه|منهای",text)):
             return self._persist_answer(text,"بین رقم‌های عبارت نشانهٔ نامرئی هست. لطفاً عدد و عملگر را روشن و جداگانه بنویس تا نتیجهٔ اشتباه ندهم.",
                                         "META", .90, evidence=[], realize=False, reasoning_status="INPUT_NEEDS_CLARIFICATION")
+        if preflight.statistics is not None:
+            stats=preflight.statistics
+            for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
+                e.state.references.pop(key,None)
+            if stats.state is not None:e.state.references[STATS_KEY]=stats.state
+            self._emit("statistics_reasoning",{"status":stats.status,"canonical":True,"executed":False})
+            answer=self._persist_answer(text,stats.answer,"DIRECT_FACT" if stats.evidence else "META",
+                        .98 if stats.evidence else .70,evidence=list(stats.evidence),realize=False,
+                        reasoning_status="STATISTICS_"+stats.status,proof_sources=("local_statistics_solver",) if stats.evidence else ())
+            if stats.status=="SOLVED" and answer.startswith("UNKNOWN:"):
+                e.state.references.pop(STATS_KEY,None);e.state.save(e.state_path)
+            return answer
         if support is not None:
             for key in ("quantity_context","premise_context","constraint_schedule","active_owned_property_entity"):
                 e.state.references.pop(key,None)

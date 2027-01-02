@@ -167,6 +167,10 @@ class CompoundResolver:
         return known(f"{f['predicate']} {f['subject']}: «{f['object']}».",resolved([f]),'exact_local_fact')
 
     def _calculate(self,text):
+        from core.statistics_reasoning import respond as statistics_reply
+        stats=statistics_reply(text)
+        if stats is not None:
+            return known(stats.answer.replace("\n"," "),stats.evidence,"local_statistics_calculation") if stats.status=="SOLVED" else unknown(stats.answer.removeprefix("UNKNOWN: "))
         from core.calculation_intent import classify_calculation
         if classify_calculation(text).kind != "request": return None
         q=text
