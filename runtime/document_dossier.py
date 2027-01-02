@@ -109,11 +109,11 @@ def create_dossier(runtime,ids):
     return row,snapshots
 
 
-def report_dossier(runtime,gid,keys,*,internal_schedule=False):
-    limit=8 if internal_schedule else MAX_KEYS
+def report_dossier(runtime,gid,keys,*,internal_schedule=False,internal_quote=False):
+    limit=15 if internal_quote else 8 if internal_schedule else MAX_KEYS
     if (not 1<=len(keys)<=limit or not all(valid_text_query(k) for k in keys)
             or len({norm_key(k) for k in keys})!=len(keys)):
-        raise ValueError("کلیدهای برنامه باید معتبر و متفاوت باشند." if internal_schedule else "۱ تا ۵ کلید معتبر و متفاوت لازم است.")
+        raise ValueError("کلیدهای برنامه باید معتبر و متفاوت باشند." if internal_schedule or internal_quote else "۱ تا ۵ کلید معتبر و متفاوت لازم است.")
     _,snapshots=load_dossier(runtime,gid)
     fields=[]
     for key in keys:

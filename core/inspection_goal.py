@@ -57,9 +57,27 @@ class InspectionIntent:
     deadline: int = 0
     alternate_workers: int = 0
     alternate_deadline: int = 0
+    quantity: int = 0
+    allocation_mode: str = ""
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    # Read-only decision from selected historical quotation evidence. This
+    # syntax cannot place orders, communicate with merchants or authorize a purchase.
+    if raw.startswith("انتخاب مستند خرید از پرونده "):
+        from core.persian_text import hidden_numeric_boundary
+        if (ambiguous_action_text(raw) or hidden_numeric_boundary(raw) or len(raw)>500
+                or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
+            return InspectionIntent("document_quote_invalid")
+        q=normalize_prose(raw,joiners="space").translate(DIGITS)
+        m=re.fullmatch(r"انتخاب مستند خرید از پرونده ([1-9][0-9]{0,8}) پیشنهادهای (.+?) برای کالای (.+?) تعداد ([1-9][0-9]?) عدد با بودجه (0|[1-9][0-9]{0,9}) تومان و مهلت (0|[1-9][0-9]{0,2}) روز روش (ترکیبی|تک فروشنده)",q)
+        if m:
+            names=tuple(k.strip() for k in re.split(r"[،,]",m[2]))
+            if (2<=len(names)<=3 and all(valid_text_query(k) and valid_text_query("قیمت نهایی واحد پیشنهاد "+k) for k in names)
+                    and valid_text_query(m[3]) and int(m[4])<=60 and int(m[5])<=1_000_000_000 and int(m[6])<=365):
+                return InspectionIntent("document_quote_decision",goal_id=int(m[1]),keys=names,subject=m[3],
+                    quantity=int(m[4]),budget=int(m[5]),deadline=int(m[6]),allocation_mode="split" if m[7]=="ترکیبی" else "single")
+        return InspectionIntent("document_quote_invalid")
     # Explicit schedule from a previously validated historical dossier.
     if raw.startswith(("برنامه کارها از پرونده ","شروع پیگیری برنامه کارها از پرونده ")):
         if (ambiguous_action_text(raw) or len(raw)>600

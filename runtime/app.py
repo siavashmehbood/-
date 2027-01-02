@@ -1603,6 +1603,9 @@ class IranRuntime:
         from runtime.document_progress import handle_document_progress
         progress_reply=handle_document_progress(self,intent)
         if progress_reply is not None:return progress_reply
+        from runtime.document_quote_decision import handle_document_quote_decision
+        quote_reply=handle_document_quote_decision(self,intent)
+        if quote_reply is not None:return quote_reply
         from runtime.document_schedule import handle_document_schedule
         schedule_reply=handle_document_schedule(self,intent)
         if schedule_reply is not None:return schedule_reply
