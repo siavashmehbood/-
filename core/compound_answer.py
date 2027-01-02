@@ -167,6 +167,10 @@ class CompoundResolver:
         return known(f"{f['predicate']} {f['subject']}: «{f['object']}».",resolved([f]),'exact_local_fact')
 
     def _calculate(self,text):
+        from core.probability_reasoning import respond as probability_reply
+        probability=probability_reply(text)
+        if probability is not None:
+            return known(probability.answer.replace("\n"," "),probability.evidence,"local_probability_calculation") if probability.evidence else unknown(probability.answer.removeprefix("UNKNOWN: "))
         from core.algebra_reasoning import respond as algebra_reply
         algebra=algebra_reply(text)
         if algebra is not None:

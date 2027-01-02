@@ -129,6 +129,9 @@ def _top_parts(text, conjunction=False, hard_only=False):
     from core.statistics_reasoning import numeric_list_spans
     for start,end in numeric_list_spans(text):
         if not any(a<=start<b for a,b in protected.items()):protected[start]=end
+    from core.probability_reasoning import setup_span
+    setup=setup_span(text)
+    if setup and not any(a<setup[1] and b>setup[0] for a,b in protected.items()):protected[setup[0]]=setup[1]
     parts=[]; start=0; stack=[]; i=0
     pairs={'«':'»','(' : ')','[':']','{':'}','"':'"','“':'”'}
     while i<len(text):
@@ -176,6 +179,8 @@ def _question(text, punct=True):
     if recognizes_request(text):return True
     from core.algebra_reasoning import recognizes_request as recognizes_algebra
     if recognizes_algebra(text):return True
+    from core.probability_reasoning import recognizes_request as recognizes_probability
+    if recognizes_probability(text):return True
     return punct and q.endswith(('؟','?'))
 
 
