@@ -163,6 +163,24 @@ class CognitiveSystem:
                 self.last_output = self.unified_output()
                 return str(result)
         preflight = prepare_turn(self.pipeline, request)
+        from core.decision_revision import KEY as DECISION_KEY
+        from runtime.decision_revision import retain_context, revise
+        if preflight.decision_patch is not None:
+            if request.modality=="voice":
+                return self._defer_voice_action(preflight,"voice_decision_revision")
+            context=refs.get(DECISION_KEY)
+            if expire_scopes(state) or receipt_cleared:
+                state.save(self.dialogue.state_path)
+            self._observe_side_route(preflight,"inspection_goal")
+            answer,verification,retained,intent=revise(self.runtime,preflight.decision_patch,context)
+            if retained is not None:
+                refs[DECISION_KEY]=retained
+                state.save(self.dialogue.state_path)
+            self._record_side_outcome("INSPECTION_GOAL",verification)
+            self.last_answer=answer
+            self.last_output={"answer":answer,"inspection_goal":{"action":intent.action if intent else "decision_revision",
+                              "id":intent.goal_id if intent else 0,"verification":verification,"revision":True}}
+            return answer
         if preflight.inspection is not None:
             intent=preflight.inspection
             if request.modality=="voice" and intent.action!="status":
@@ -171,6 +189,11 @@ class CognitiveSystem:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight,"inspection_goal")
             answer,verification=self.runtime.handle_inspection_goal(intent)
+            if verification=="PASS":
+                retained=retain_context(self.runtime,intent)
+                if retained is not None:
+                    refs[DECISION_KEY]=retained
+                    state.save(self.dialogue.state_path)
             self._record_side_outcome("INSPECTION_GOAL",verification)
             self.last_answer=answer
             self.last_output={"answer":answer,"inspection_goal":{"action":intent.action,"id":intent.goal_id,"verification":verification}}
