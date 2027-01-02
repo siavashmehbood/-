@@ -166,6 +166,7 @@ class CognitiveSystem:
         from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
         from runtime.decision_revision import retain_context, revise
         from core.progress_followup import KEY as PROGRESS_KEY
+        from core.report_export import KEY as EXPORT_KEY
         from runtime.document_progress import dispatch_document_progress, follow_progress
         if preflight.progress_followup is not None:
             follow=preflight.progress_followup
@@ -206,11 +207,26 @@ class CognitiveSystem:
                 return self._defer_voice_action(preflight,"voice_inspection_goal")
             decision=refs.get(DECISION_KEY)
             preview=refs.get(ACADEMIC_PREVIEW_KEY)
+            export_preview=refs.get(EXPORT_KEY)
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight,"inspection_goal")
             selected=None
-            if intent.action.startswith("document_academic_tracking_"):
+            artifact=None
+            if intent.action.startswith("document_report_export_"):
+                from runtime.document_report_export import transition
+                export=transition(self.runtime,intent,export_preview)
+                answer,verification,artifact=export.answer,export.verification,export.receipt
+                if artifact is not None:
+                    # Keep the verified artifact receipt separate from task
+                    # completion and learning. The generated file is not a
+                    # proof that the underlying work was performed.
+                    try:self.runtime.events.emit("verified_report_export",{"receipt":artifact})
+                    except OSError:pass
+                if export.pending is not None:
+                    refs[EXPORT_KEY]=export.pending
+                    state.save(self.dialogue.state_path)
+            elif intent.action.startswith("document_academic_tracking_"):
                 from runtime.document_progress import academic_tracking_transition
                 answer,verification,pending,selected=academic_tracking_transition(self.runtime,intent,decision,preview)
                 if pending is not None:
@@ -233,7 +249,8 @@ class CognitiveSystem:
                     state.save(self.dialogue.state_path)
             self._record_side_outcome("INSPECTION_GOAL",verification)
             self.last_answer=answer
-            self.last_output={"answer":answer,"inspection_goal":{"action":intent.action,"id":selected["goal_id"] if selected else intent.goal_id,"verification":verification}}
+            self.last_output={"answer":answer,"inspection_goal":{"action":intent.action,"id":selected["goal_id"] if selected else artifact["goal_id"] if artifact else intent.goal_id,"verification":verification}}
+            if artifact is not None:self.last_output["artifact_receipt"]=artifact
             return answer
         if preflight.routes_to_conversation:
             return self.turn(clean_text, preflight=preflight)

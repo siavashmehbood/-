@@ -5,10 +5,15 @@ class SecurityPolicy:
         self.safe_mode = bool(security.get('safe_mode', True))
         improvement = config.get('self_improvement', {})
         self.auto_deploy = bool(improvement.get('auto_deploy', security.get('auto_deploy', False)))
+        # A separate opt-in for one bounded, consented report adapter. It
+        # grants no generic write, shell, deployment, or automation authority.
+        self.allow_report_exports = security.get('allow_report_exports') is True
         self.allow_shell = bool(security.get('allow_shell', False))
         self.config_network = bool(security.get('allow_network_tools', False))
 
     def allows(self, permission, explicit=False):
+        if permission == 'report_export':
+            return self.allow_report_exports and explicit is True
         if permission == 'read':
             return True
         if permission == 'network':

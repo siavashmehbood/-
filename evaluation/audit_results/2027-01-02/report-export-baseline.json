@@ -1,0 +1,230 @@
+{
+  "base_commit": "9915505c093fff4783bd4ca49bae55e4555b156e",
+  "transcript": [
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md». برای این بخش شواهد کافی ندارم.",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل ../outside.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/CON.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/sub/x.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/CON.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/sub/x.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش ffffffffffffffffffffffffffffffff",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش 00000000000000000000000000000000».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/sub/x.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/sub/x.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/other.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/other.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "سلام",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": true
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/current.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/current.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/current.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش ffffffffffffffffffffffffffffffff».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش گزارش برنامه ۴ در فایل reports/another.md",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش گزارش برنامه ۴ در فایل reports/plan.md».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    },
+    {
+      "input": "«تایید ذخیره گزارش 00000000000000000000000000000000»",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید ذخیره گزارش 00000000000000000000000000000000».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": true
+    },
+    {
+      "input": "تایید ذخیره گزارش 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: ««تایید ذخیره گزارش 00000000000000000000000000000000»».",
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "file_sha256": null,
+      "passed": false
+    }
+  ],
+  "passed": false
+}

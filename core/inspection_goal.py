@@ -69,6 +69,9 @@ class InspectionIntent:
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    from core.report_export import classify_export
+    export=classify_export(raw)
+    if export is not None:return export
     if raw.startswith("انتخاب کارهای برنامه "):
         from core.priority_request import parse_priority_request
         bad=InspectionIntent("document_progress_priority_invalid")
