@@ -207,6 +207,9 @@ def _format(row,params,problem,result,*,compact=False,runtime=None):
         from runtime.plan_observation import plan_observation_summary
         summary=plan_observation_summary(runtime,row,params,problem)
         if summary:text.append(summary)
+        from runtime.plan_report_criterion import report_summary
+        reports=report_summary(runtime,row,params,problem)
+        if reports:text.append(reports)
     return "\n".join(text)
 
 

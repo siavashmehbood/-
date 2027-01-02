@@ -251,7 +251,8 @@ class CognitiveSystem:
                 from runtime.document_report_export import transition
                 export=transition(self.runtime,intent,export_preview)
                 answer,verification,artifact=export.answer,export.verification,export.receipt
-                if artifact is not None:
+                selected=export.selected
+                if artifact is not None and intent.action!="document_report_export_status":
                     # Keep the verified artifact receipt separate from task
                     # completion and learning. The generated file is not a
                     # proof that the underlying work was performed.

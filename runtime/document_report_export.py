@@ -20,6 +20,7 @@ class ReportResult:
     verification: str
     pending: dict | None = None
     receipt: dict | None = None
+    selected: dict | None = None
 
 
 def _snapshot(runtime, gid, scope):
@@ -56,6 +57,7 @@ def _pending(context, scope, data, directory, nonce):
 
 
 def _preview(runtime, intent):
+    if intent.complete_observation:return _linked_preview(runtime,intent)
     context, body, data, _ = _snapshot(runtime, intent.goal_id, intent.scope)
     intro = ("پیش‌نمایش گزارش برنامه؛ هیچ فایلی ساخته یا تغییر داده نشده است.\n"
              f"مسیر در پروژه: {intent.scope}\nمحتوای دقیق فایل (UTF-8):\n\n{body}")
@@ -74,6 +76,7 @@ def _preview(runtime, intent):
 
 
 def _confirm(runtime, intent, preview):
+    if isinstance(preview,dict) and preview.get("version")==2:return _linked_confirm(runtime,intent,preview)
     if (not isinstance(preview, dict) or set(preview) !=
             {"version", "context", "scope", "content_digest", "directory", "nonce", "token"}
             or type(preview["version"]) is not int or preview["version"] != 1
@@ -109,8 +112,91 @@ def _confirm(runtime, intent, preview):
                      "progress_proof": context["progress_proof"]})
 
 
+def _linked_snapshot(runtime,gid,task,scope):
+    from runtime.plan_report_criterion import ready,evidence_text
+    parent,params,problem,context,name=ready(runtime,gid,task,scope)
+    checked,body,_,direct=_snapshot(runtime,gid,scope)
+    if checked!=context:raise ValueError("رسید برنامه یا پیشرفت تغییر کرده است.")
+    if direct:
+        body=body.replace("این تصویر وضعیت از اطلاعات اعلام‌شده توسط کاربر است؛ سند یا منبع مستقلی بررسی نشده.",
+                          "برنامه اولیه از اطلاعات اعلام‌شده توسط کاربر است؛ منشأ مستقل برای اطلاعات اولیه تأیید نشده. مشاهده‌های بعدی جداگانه ثبت شده‌اند.",1)
+    body+=("\nگزارشِ معیار تکمیل کار «"+name+"»؛ تصویر تاریخی پیش از ثبت تکمیل همین کار. "
+           "این گزارش وضعیت و نتایج ثبت‌شده را بازتاب می‌دهد؛ تأیید حقیقت داده یا تازگی فایل منبع نیست.\n"
+           "نتایج معیارهای مستقل قبلی (بدون بازخوانی تازه):\n"+evidence_text(runtime,parent,params)+"\n")
+    data=body.encode("utf-8")
+    if not 1<=len(data)<=MAX_BYTES:raise ValueError("گزارش از محدوده اندازه مجاز خارج است.")
+    return parent,params,problem,context,name,body,data
+
+
+def _linked_pending(b,nonce):
+    bound={"version":2,"binding":b,"nonce":nonce}
+    return {**bound,"token":_digest(bound)[:32]}
+
+
+def _linked_preview(runtime,intent):
+    from runtime.plan_report_criterion import binding
+    _,_,_,context,name,body,data=_linked_snapshot(runtime,intent.goal_id,intent.subject,intent.scope)
+    intro=(f"پیش‌نمایش گزارش تکمیل کار «{name}»؛ هیچ فایلی ساخته یا تغییر داده نشده است.\n"
+           f"مسیر در پروژه: {intent.scope}\nمحتوای دقیق فایل (UTF-8):\n\n{body}")
+    if not runtime.policy.allows("report_export",explicit=True):
+        return ReportResult(intro+"\nذخیره مجاز نیست: مجوز مستقل security.allow_report_exports فعال نیست.","NOT_EXECUTED")
+    directory=directory_binding(runtime.root,intent.scope)
+    b=binding(context,name,intent.scope,data,directory)
+    pending=_linked_pending(b,secrets.token_hex(16))
+    return ReportResult(intro+f"\nSHA-256: {b['content_digest']}\n"
+                        "معیار کامل همین کار ذخیره همین نسخه و تأیید مستقل بازخوانی است. "
+                        "فقط فایل جدید یا محتوای یکسان؛ هیچ فایل متفاوتی بازنویسی نمی‌شود.\n"
+                        f"برای ذخیره همین نسخه تایپ کن: «تایید ذخیره گزارش {pending['token']}».","NOT_EXECUTED",pending)
+
+
+def _linked_confirm(runtime,intent,preview):
+    from runtime.plan_report_criterion import binding,commit
+    if (set(preview)!={"version","binding","nonce","token"} or type(preview["version"]) is not int
+            or not isinstance(preview["binding"],dict) or not isinstance(preview["nonce"],str)
+            or len(preview["nonce"])!=32 or any(c not in "0123456789abcdef" for c in preview["nonce"])
+            or intent.query!=preview["token"]):
+        return ReportResult("پیش‌نمایش فعال یا کد تأیید معتبر نیست؛ دوباره پیش‌نمایش بگیر.","NOT_EXECUTED")
+    if not runtime.policy.allows("report_export",explicit=True):
+        return ReportResult("مجوز مستقل ذخیره گزارش فعال نیست؛ هیچ فایلی نساختم.","NOT_EXECUTED")
+    b=preview["binding"]
+    parent,params,problem,context,name,body,data=_linked_snapshot(runtime,b["plan_id"],b["task"],b["scope"])
+    directory=directory_binding(runtime.root,b["scope"])
+    current=binding(context,name,b["scope"],data,directory)
+    if _linked_pending(current,preview["nonce"])!=preview:
+        return ReportResult("رسید، پیشرفت، مسیر یا متن گزارش تغییر کرده؛ دوباره پیش‌نمایش بگیر.","NOT_EXECUTED")
+    try:
+        receipt=publish(runtime.root,b["scope"],data,directory)
+        # The publisher read the bytes back, but parent could have changed during writing.
+        # Recheck complete snapshot and permission; CAS is a separate guard.
+        if (not runtime.policy.allows("report_export",explicit=True)
+                or _linked_snapshot(runtime,b["plan_id"],b["task"],b["scope"])!=(parent,params,problem,context,name,body,data)
+                or directory_binding(runtime.root,b["scope"])!=directory):
+            raise ValueError("progress or directory changed")
+        if not verify_published(runtime.root,b["scope"],data,directory):
+            raise OSError("fresh readback mismatch")
+        proof,selected=commit(runtime,parent,params,problem,current,body,receipt)
+    except FileExistsError:
+        return ReportResult("نام فایل از قبل با محتوای متفاوت موجود است؛ چیزی بازنویسی نکردم.","NOT_EXECUTED")
+    except (OSError,ValueError,TypeError,KeyError,ArithmeticError,StateCorruptionError):
+        return ReportResult("ذخیره یا ثبت تکمیل مستقل قابل تأیید نیست؛ ممکن است فایل ایجاد شده باشد. "
+                            "فایل قبلی بازنویسی نشده؛ وضعیت برنامه را بررسی کن. برای ادامه پیش‌نمایش و اجازه تازه لازم است.","UNKNOWN")
+    label=("فایل جدید ساخته و با بازخوانی تأیید شد" if receipt.status=="CREATED_VERIFIED" else
+           "فایل یکسان از قبل وجود داشت؛ بدون تغییر با بازخوانی تأیید شد")
+    return ReportResult(f"{label}: {receipt.scope}\nحجم: {receipt.size} بایت\nSHA-256: {receipt.digest}\n"
+                        f"معیار صریح تکمیل همین کار با رسید مستقل ثبت شد؛ گزارش تکمیل {proof['observation_id']}. "
+                        "این گزارش تصویر پیش از تکمیل همین کار است، نه ادعای تازگی فعلی فایل یا انجام کار دیگر.\n"
+                        f"برای بازیابی: «وضعیت گزارش تکمیل {proof['observation_id']}».","PASS",receipt=proof,selected=selected)
+
+
 def transition(runtime, intent, preview):
     try:
+        if intent.action=="document_report_export_status":
+            from runtime.plan_report_criterion import status
+            receipt=status(runtime,intent.goal_id)
+            label="معیار تکمیل مستقل فعال است." if receipt["completion_active"] else "معیار تاریخی، تکمیل فعال نیست."
+            return ReportResult(f"رسید تاریخی گزارش {intent.goal_id} بدون خواندن تازه: {receipt['scope']}\n"
+                                f"کار «{receipt['task']}» | حجم {receipt['size']} بایت | SHA-256: {receipt['digest']}\n"
+                                +label+" تازگی یا وجود فعلی فایل بررسی نشده است.","PASS",receipt=receipt)
         if intent.action == "document_report_export_preview":
             return _preview(runtime, intent)
         if intent.action == "document_report_export_confirm":
