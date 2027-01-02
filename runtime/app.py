@@ -201,6 +201,12 @@ class IranRuntime:
                 if not self.knowledge.best_fact(subject, predicate):
                     self.knowledge.add_fact(subject, predicate, object_, confidence,
                                             "verified_local_seed")
+            from core.concept_seeds import SEEDS
+            for fact in SEEDS:
+                # Do not overwrite a pre-existing assertion, correction or
+                # conflict. A missing exact seed is not automatically proof.
+                if not self.knowledge.best_fact(fact.subject,fact.predicate):
+                    self.knowledge.add_fact(fact.subject,fact.predicate,fact.value,.99,fact.source)
 
     @serialized
     def handle(self, text):

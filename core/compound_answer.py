@@ -111,6 +111,11 @@ class CompoundResolver:
         return None
 
     def _knowledge(self,text):
+        from core.concept_reasoning import answer_concept
+        concept=answer_concept(self.runtime,text)
+        if concept is not None:
+            answer,evidence=concept
+            return known(answer.replace("\n"," "),evidence,"concept_evidence") if evidence else unknown(answer.removeprefix("UNKNOWN: "))
         from core.verified_relations import answer_relation
         relational=answer_relation(self.runtime,text)
         if relational is not None:
@@ -148,7 +153,7 @@ class CompoundResolver:
             return result
         for fact in getattr(self.runtime.knowledge,'facts',[]):
             if not isinstance(fact,dict) or fact.get('superseded') or fact.get('contradicted_by') or not fact.get('object'): continue
-            if str(fact.get('source','')).startswith('explicit_user') or fact.get('predicate')=='trusted_claim': continue
+            if str(fact.get('source','')).startswith('explicit_user') or fact.get('predicate')=='trusted_claim' or str(fact.get('predicate','')).startswith('concept:'): continue
             if float(fact.get('confidence',0))<.72: continue
             if anchor in forms(fact): matches.append(fact)
         # Existing verified local definitions, not a new per-question answer bank.

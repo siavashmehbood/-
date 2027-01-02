@@ -116,6 +116,7 @@ def capture(runtime, question, answer, checked, evidence, trace, *, claim_notes=
         sources=_sources(fact)
         categories=[]
         approved=[]
+        references=[]
         for source in sources:
             source=source.removeprefix("semantic_resolver:")
             if source.startswith("trusted_knowledge:"):
@@ -124,6 +125,12 @@ def capture(runtime, question, answer, checked, evidence, trace, *, claim_notes=
                        and normalize(r["claim"]).rstrip(".؛")==obj.rstrip(".؛")]
                 if match: approved.extend(match)
                 else: categories.append("local")
+            elif source.startswith("curated_concept_seed:"):
+                from core.concept_seeds import seed_reference
+                reference=seed_reference(fact)
+                if reference and reference==fact.get("concept_reference"):
+                    categories.append("curated"); references.append(reference)
+                else:categories.append("local")
             elif source=="verified_local_seed": categories.append("seed")
             elif source.startswith("explicit_user") or source in {"user_statement","conversation_state","user_profile","durable_explicit_memory"}:
                 categories.append("user")
@@ -132,7 +139,7 @@ def capture(runtime, question, answer, checked, evidence, trace, *, claim_notes=
             else: categories.append("local")
         packet["records"].append({"unit":idx,"subject":subject,"predicate":predicate,
                                   "value":obj,"categories":list(dict.fromkeys(categories)),
-                                  "approved":approved[:4]})
+                                  "approved":approved[:4],"references":references})
         if len(packet["records"])>=12: break
     if packet["records"]:
         packet["status"]="supported"
@@ -158,6 +165,7 @@ def explain(runtime):
     if status!="supported":
         return "برای پاسخ قبلی شاهد کافی و منبع قابل اتکای دقیق ثبت نشد؛ اطمینان قطعی ندارم."
     labels={"seed":"دانش پایهٔ محلی برنامه؛ بررسی بیرونی تازه انجام نشده",
+            "curated":"دانش آموزشی پایهٔ محلی؛ بررسی بیرونی تازه انجام نشده",
             "user":"اطلاعاتی که خودت در گفتگو گفته یا اصلاح کرده‌ای؛ تأیید مستقل محسوب نمی‌شود",
             "calculation":"نتیجهٔ محاسبهٔ محلی بر اساس داده‌های سؤال",
             "observation":"مشاهدهٔ محلی ابزار هنگام پاسخ",
@@ -165,6 +173,7 @@ def explain(runtime):
     lines=[]
     for row in packet["records"]:
         parts=[labels[k] for k in row["categories"] if k in labels]
+        if row.get("references"):parts.append("منبع ثبت‌شده: "+"، ".join(row["references"]))
         if row["approved"]:
             domains=sorted({d for a in row["approved"] for d in a["domains"]})
             parts.append("دانش با بازبینی و تأیید انسانی؛ منابع ثبت‌شده: "+"، ".join(domains))
