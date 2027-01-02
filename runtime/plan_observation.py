@@ -239,9 +239,64 @@ def plan_observation_summary(runtime,row,params,problem):
     return "\n".join(lines)
 
 
+def execute_bound(runtime,binding):
+    """Execute only a binding already authorized by the canonical typed route.
+
+    Single observation and exact two-step chain use this same bounded
+    executor. It never interprets text or grants consent. Each stage uses
+    the existing verified read runner and the original explicit scope.
+    """
+    attempted=False
+    try:
+        b=binding
+        full=b.get("completion_mode")==COMPLETION_MODE
+        parent,context,current=_ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)
+        if current!=binding:
+            raise ValueError("برنامه، گزارش پیشرفت یا هویت فایل تغییر کرده؛ دوباره پیش‌نمایش بگیر.")
+        prior=_matches(runtime,current)
+        if prior:
+            row=prior[0]
+            if row["status"]=="completed":
+                if full:raise ValueError("رسید معیار قبلی با وضعیت تکمیل فعال سازگار نیست؛ موفقیت اعلام نمی‌کنم.")
+                answer,receipt=_result_text(runtime,row,current,existing=True)
+                return answer,"PASS",receipt,context
+        else:
+            row=runtime.goals.add(_title(current),status="interactive",scope=current["scope"],kind=KIND,parameters=_parameters(current))
+        # Check current binding before and after every authorized stage.
+        for _ in range(3):
+            if _ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)[2]!=current:
+                raise ValueError("برنامه یا فایل هنگام مشاهده تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
+            attempted=True
+            state,spec,_=_runner(runtime,row,current,advance=True)
+            if _ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)[2]!=current:
+                raise ValueError("برنامه یا فایل هنگام مشاهده تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
+            if state.get("status")!="running":break
+        if state.get("status")!="completed":
+            return f"مشاهده {row['id']} تأیید نهایی نشد؛ فایل یا نتیجهٔ مستقل قابل بررسی نیست. برای تلاش دوباره پیش‌نمایش تازه بگیر.","UNKNOWN",None,None
+        completion=_completion(current,state,spec)
+        parent_replacement=None
+        if full:
+            from runtime.verified_progress import register
+            checked,params,problem=_parent(runtime,b["plan_id"])
+            if checked!=parent:raise ValueError("رسید برنامه تغییر کرد.")
+            parent_replacement=register(params,problem,current,row["id"],completion)
+        final=runtime.goals.complete_linked_observation(row["id"],row["parameters"],parent,completion,parent_replacement=parent_replacement)
+        if final is None:raise ValueError("رسید یا برنامه در این فاصله تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
+        answer,receipt=_result_text(runtime,final,current,existing=False)
+        if full:
+            from runtime.document_progress import make_progress_context
+            context=make_progress_context(runtime,b["plan_id"])
+        return answer,"PASS",receipt,context
+    except (ValueError,OSError) as exc:
+        message=str(exc) if isinstance(exc,ValueError) else "مسیر یا هویت فایل قابل تأیید نیست؛ موفقیت مشاهده اعلام نمی‌شود."
+        if attempted:message+=" مشاهدهٔ جزئی ممکن است انجام شده باشد؛ رسید نهایی تأیید نشده."
+        return message,("UNKNOWN" if attempted else "NOT_EXECUTED"),None,None
+    except (TypeError,KeyError,ArithmeticError,StateCorruptionError,AttributeError):
+        return "رسید برنامه یا مشاهده قابل تأیید نیست؛ موفقیت اعلام نمی‌شود.","UNKNOWN",None,None
+
+
 def transition(runtime,intent,pending):
     from runtime.document_progress import _context_from_row
-    attempted=False
     try:
         if intent.action=="plan_observation_invalid":
             return ("دستور دقیق: «پیش نمایش مشاهده برنامه ۴ کار بررسی داده؛ جستجوی واژه های فروش در فایل notes.txt». "
@@ -283,43 +338,10 @@ def transition(runtime,intent,pending):
         parent,context,current=_ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)
         if _preview(current,pending["nonce"])!=pending:
             raise ValueError("برنامه، گزارش پیشرفت یا هویت فایل تغییر کرده؛ دوباره پیش‌نمایش بگیر.")
-        prior=_matches(runtime,current)
-        if prior:
-            row=prior[0]
-            if row["status"]=="completed":
-                if full:raise ValueError("رسید معیار قبلی با وضعیت تکمیل فعال سازگار نیست؛ موفقیت اعلام نمی‌کنم.")
-                answer,receipt=_result_text(runtime,row,current,existing=True)
-                return answer,"PASS",None,receipt,context
-        else:
-            row=runtime.goals.add(_title(current),status="interactive",scope=current["scope"],kind=KIND,parameters=_parameters(current))
-        # Check current binding before and after every authorized stage.
-        for _ in range(3):
-            if _ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)[2]!=current:
-                raise ValueError("برنامه یا فایل هنگام مشاهده تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
-            attempted=True
-            state,spec,_=_runner(runtime,row,current,advance=True)
-            if _ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)[2]!=current:
-                raise ValueError("برنامه یا فایل هنگام مشاهده تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
-            if state.get("status")!="running":break
-        if state.get("status")!="completed":
-            return f"مشاهده {row['id']} تأیید نهایی نشد؛ فایل یا نتیجهٔ مستقل قابل بررسی نیست. برای تلاش دوباره پیش‌نمایش تازه بگیر.","UNKNOWN",None,None,None
-        completion=_completion(current,state,spec)
-        parent_replacement=None
-        if full:
-            from runtime.verified_progress import register
-            checked,params,problem=_parent(runtime,b["plan_id"])
-            if checked!=parent:raise ValueError("رسید برنامه تغییر کرد.")
-            parent_replacement=register(params,problem,current,row["id"],completion)
-        final=runtime.goals.complete_linked_observation(row["id"],row["parameters"],parent,completion,parent_replacement=parent_replacement)
-        if final is None:raise ValueError("رسید یا برنامه در این فاصله تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
-        answer,receipt=_result_text(runtime,final,current,existing=False)
-        if full:
-            from runtime.document_progress import make_progress_context
-            context=make_progress_context(runtime,b["plan_id"])
-        return answer,"PASS",None,receipt,context
+        answer,verified,receipt,context=execute_bound(runtime,current)
+        return answer,verified,None,receipt,context
     except (ValueError,OSError) as exc:
         message=str(exc) if isinstance(exc,ValueError) else "مسیر یا هویت فایل قابل تأیید نیست؛ موفقیت مشاهده اعلام نمی‌شود."
-        if attempted:message+=" مشاهدهٔ جزئی ممکن است انجام شده باشد؛ رسید نهایی تأیید نشده."
-        return message,("UNKNOWN" if attempted or intent.action=="plan_observation_status" else "NOT_EXECUTED"),None,None,None
+        return message,("UNKNOWN" if intent.action=="plan_observation_status" else "NOT_EXECUTED"),None,None,None
     except (TypeError,KeyError,ArithmeticError,StateCorruptionError,AttributeError):
         return "رسید برنامه یا مشاهده قابل تأیید نیست؛ موفقیت اعلام نمی‌شود.","UNKNOWN",None,None,None
