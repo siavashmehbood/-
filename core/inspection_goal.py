@@ -64,9 +64,22 @@ class InspectionIntent:
     grade_fixed_component: str = ""
     grade_fixed_score: str = ""
     task_keys: tuple[str,...] = ()
+    priority_mode: str = ""
+    priorities: tuple[tuple[str,int],...] = ()
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    if raw.startswith("انتخاب کارهای برنامه "):
+        from core.priority_request import parse_priority_request
+        bad=InspectionIntent("document_progress_priority_invalid")
+        if ambiguous_action_text(raw) or len(raw)>450:return bad
+        match=re.fullmatch(r"انتخاب کارهای برنامه ([1-9][0-9]{0,8}) (.+)",raw.translate(DIGITS))
+        if not match:return bad
+        choice=parse_priority_request(match[2])
+        if choice is None or choice.mode not in {"equal","weighted"}:return bad
+        return InspectionIntent("document_progress_priority",goal_id=int(match[1]),
+                                workers=choice.workers,deadline=choice.minutes,
+                                priority_mode=choice.mode,priorities=choice.weights)
     if raw.startswith(("آماده سازی پیگیری هدف مطالعه","آماده‌سازی پیگیری هدف مطالعه",
                        "تایید پیگیری هدف مطالعه","تأیید پیگیری هدف مطالعه")):
         from core.persian_text import hidden_numeric_boundary

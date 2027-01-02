@@ -17,15 +17,17 @@ class ProgressFollowup:
     task:str=""
     minutes:int=0
     workers:int=0
+    priority_mode:str=""
+    priorities:tuple[tuple[str,int],...]=()
 
     @property
     def read_only(self):
-        return self.kind in {"status","next","replan","clarify","clarify_time"}
+        return self.kind in {"status","next","replan","clarify","clarify_time","priority","priority_missing"}
 
 
 def classify_progress(text,*,active=False):
     raw=str(text or "").strip()
-    if (len(raw)>200 or ambiguous_action_text(raw) or hidden_numeric_boundary(raw)
+    if (len(raw)>400 or ambiguous_action_text(raw) or hidden_numeric_boundary(raw)
             or literal_spans(raw) or any(c in raw for c in ("؛",";","\r","\n"))):
         return None
     q=normalize_prose(raw,joiners="space").translate(DIGITS)
@@ -34,7 +36,17 @@ def classify_progress(text,*,active=False):
                   or "همین برنامه" in q or "کارهای برنامه" in q)
     if not active and not specific:return None
     q=re.sub(r"^در همین برنامه ","",q)
+    from core.priority_request import parse_priority_request
+    choice=parse_priority_request(q,natural=True)
+    if choice is not None:
+        return ProgressFollowup("priority_missing" if choice.mode not in {"equal","weighted"} else "priority",
+                                minutes=choice.minutes,workers=choice.workers,
+                                priority_mode=choice.mode,priorities=choice.weights)
+    # This longer bounded grammar is exclusive to priority selection.
+    if len(raw)>200:return None
     question=q.rstrip("؟?").strip()
+    if active and question in {"بهترین کارها چیه","بهترین کارها چی","بهترین کارها رو پیشنهاد بده"}:
+        return ProgressFollowup("priority_missing")
     if re.match(r"^(?:اگر|اگه|آیا|نه|گفت|گفتم|نگفتم|او گفت|من نگفتم|فکر می کنم)(?:[ ،]|$)",question):
         return None
     pronouns={"اون","اون کار","اون یکی","این","این کار","این یکی","همون","همون کار","همان کار"}
