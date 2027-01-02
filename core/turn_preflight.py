@@ -28,7 +28,9 @@ from core.statistics_reasoning import KEY as STATS_KEY
 from core.algebra_reasoning import KEY as ALGEBRA_KEY
 from core.probability_reasoning import KEY as PROBABILITY_KEY
 
-SCOPE_KEYS = (STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+from core.decision_revision import KEY as DECISION_KEY
+
+SCOPE_KEYS = (DECISION_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 
@@ -53,6 +55,7 @@ class TurnPreflight:
     calculation: CalculationIntent | None = None
     preamble: SocialPreamble | None = None
     inspection: object | None = None
+    decision_patch: object | None = None
     statistics: object | None = None
     algebra: object | None = None
     probability: object | None = None
@@ -104,6 +107,11 @@ def prepare_turn(pipeline, text):
     inspection = classify_inspection(raw)
     if inspection is not None:
         return TurnPreflight(*identity, action=action, request=request, question=question, read=read, calculation=calculation, inspection=inspection)
+    from core.decision_revision import classify_patch
+    decision_patch = classify_patch(raw, active=refs[DECISION_KEY] is not None)
+    if decision_patch is not None:
+        return TurnPreflight(*identity, action=action, request=request, question=question, read=read,
+                             calculation=calculation, decision_patch=decision_patch)
     frame = split_social_preamble(raw)
     body = normalize_prose(frame.body) if frame is not None else normalized
     compound = analyze_compound(raw, calculation=calculation, preamble=frame)
