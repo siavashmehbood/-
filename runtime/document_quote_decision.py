@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from itertools import product
 import re
 
-from core.document_reasoning import norm_key,norm_value,format_answer
+from core.document_reasoning import norm_key,norm_value
 from core.inspection_goal import valid_text_query
 from core.persian_text import ambiguous_action_text,hidden_numeric_boundary
 from persistence import StateCorruptionError
-from runtime.document_dossier import report_dossier,MAX_REPORT_CHARS
+from runtime.document_dossier import report_dossier,MAX_REPORT_CHARS,format_field_sources
 
 FIELDS=("کالای پیشنهاد","قیمت نهایی واحد پیشنهاد","هزینه نهایی ارسال پیشنهاد","موجودی پیشنهاد","زمان تحویل پیشنهاد")
 GOOD={"SUPPORTED","AGREEMENT"}
@@ -180,24 +180,6 @@ def decision_text(quotes,quantity,budget,deadline,mode,result):
     return "\n".join(lines)
 
 
-def quote_sources(report):
-    # Avoid drowning a usable decision in fifteen copies of the same
-    # disclaimer. Keep every distinct accepted field receipt, including
-    # conflicting alternatives and all missing/incomplete-source notices.
-    lines=[]
-    for key,result in report.fields:
-        if result.status not in GOOD:
-            lines.append(format_answer(key,report.snapshots,result))
-            continue
-        seen=set()
-        for c in result.claims:
-            identity=(c.scope,c.digest,c.line,c.key,c.value)
-            if identity in seen:continue
-            seen.add(identity)
-            lines.append(f"• {c.scope}، سطر {c.line} (هدف {c.goal_id}؛ شاهد {c.digest[:16]}): {c.key}: {c.value}")
-    return "\n".join(lines)
-
-
 def plan_quotes(runtime,gid,names,item,quantity,budget,deadline,mode):
     if (not 2<=len(names)<=3 or not all(valid_text_query(n) and all(valid_text_query(f+" "+n) for f in FIELDS) for n in names)
             or len({norm_key(n) for n in names})!=len(names) or not valid_text_query(item)
@@ -215,7 +197,7 @@ def plan_quotes(runtime,gid,names,item,quantity,budget,deadline,mode):
         result=checked_decision(quotes,quantity,deadline,mode)
         headline=decision_text(quotes,quantity,budget,deadline,mode,result)
         status="PASS"
-    sources=quote_sources(report)
+    sources=format_field_sources(report)
     output=(f"تصمیم مستند از پرونده {gid} برای کالای {item}\n"+headline
         +"\nاین توصیه فقط بر پایهٔ ثبت تاریخی است؛ تازگی، موجودی واقعی و شرایط فروش تأیید نشده‌اند. هیچ خریدی انجام نشد.\n"
         +"\nمنشأ همهٔ مقادیر:\n"+sources)

@@ -59,9 +59,30 @@ class InspectionIntent:
     alternate_deadline: int = 0
     quantity: int = 0
     allocation_mode: str = ""
+    grade_target: str = ""
+    grade_step: str = ""
+    grade_fixed_component: str = ""
+    grade_fixed_score: str = ""
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    # Bounded educational grade-target planning from selected historical
+    # rubric and score receipts. No grade predictions or edits.
+    if raw.startswith("برنامه مستند نمره از پرونده "):
+        from core.persian_text import hidden_numeric_boundary
+        if (ambiguous_action_text(raw) or hidden_numeric_boundary(raw) or len(raw)>500
+                or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
+            return InspectionIntent("document_grade_invalid")
+        q=normalize_prose(raw,joiners="space").translate(DIGITS).replace("٫",".")
+        number=r"(?:0|[1-9][0-9]?)(?:\.[0-9]{1,3})?"
+        m=re.fullmatch(rf"برنامه مستند نمره از پرونده ([1-9][0-9]{{0,8}}) درس (.+?) بخش های (.+?) با هدف ({number}) از 20 و گام (0\.1|0\.25|0\.5|1)(?: با فرض نمره بخش (.+?) ({number}) از 20)?",q)
+        if m:
+            names=tuple(k.strip() for k in re.split(r"[،,]",m[3]))
+            if (2<=len(names)<=4 and valid_text_query(m[2]) and all(valid_text_query(k) and valid_text_query("حداقل بخش "+k+" "+m[2]) for k in names)
+                    and (m[6] is None or valid_text_query(m[6]))):
+                return InspectionIntent("document_grade_target",goal_id=int(m[1]),keys=names,subject=m[2],
+                    grade_target=m[4],grade_step=m[5],grade_fixed_component=m[6] or "",grade_fixed_score=m[7] or "")
+        return InspectionIntent("document_grade_invalid")
     # Read-only decision from selected historical quotation evidence. This
     # syntax cannot place orders, communicate with merchants or authorize a purchase.
     if raw.startswith("انتخاب مستند خرید از پرونده "):
