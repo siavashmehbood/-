@@ -145,17 +145,20 @@ def _load(runtime,row):
     return params,problem,result
 
 
-def _format(row,params,problem,result):
+def _format(row,params,problem,result,*,compact=False):
     reported=params["reported"]
     remaining=[n for n in problem["tasks"] if n not in reported]
     text=[f"برنامه مستند {row['id']} | پرونده {params['receipt']['dossier']} | {'لغو شده' if row['status']=='cancelled' else 'در حال پیگیری'}",
           f"گزارش‌شده توسط کاربر: {len(reported)} از {len(problem['tasks'])} کار",
           "تکمیل گزارش‌شده: "+("، ".join(reported) or "هیچ‌کدام"),
           "باقی‌مانده: "+("، ".join(remaining) or "هیچ‌کدام؛ همه به گزارش کاربر تمام شده‌اند"),
-          "این گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم.",
-          "برنامه اولیه (بدون تغییر):",schedule_text(problem,result),
-          "رسید تاریخی: "+params["proof"][:16],
-          "شواهد اولیه: "+ "، ".join(f"هدف {m['goal_id']} ({m['scope']})" for m in params["receipt"]["dossier_binding"]["members"])]
+          "این گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم."]
+    if compact:
+        text.append("رسید تاریخی: "+params["proof"][:16]+f"؛ برای برنامهٔ کامل: «وضعیت برنامه مستند {row['id']}».")
+    else:
+        text.extend(("برنامه اولیه (بدون تغییر):",schedule_text(problem,result),
+                     "رسید تاریخی: "+params["proof"][:16],
+                     "شواهد اولیه: "+ "، ".join(f"هدف {m['goal_id']} ({m['scope']})" for m in params["receipt"]["dossier_binding"]["members"])))
     estimates=params.get("estimates",{})
     if row["status"]!="cancelled":
         ready=[n for n in remaining if all(a in reported for a,b in problem["dependencies"] if b==n)]
@@ -211,7 +214,7 @@ def _start_receipt(runtime,receipt,problem,result):
     return (_format(row,params,problem,result)+f"\nبرای گزارش: «تکمیل کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای اصلاح: «بازگشایی کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای برآورد: «زمان باقی مانده کار در برنامه {row['id']} کار نام‌کار ۱۵ دقیقه»."
-            +f"\nبرای برنامه تازه: «بازبرنامه ریزی برنامه {row['id']} با ۲ نفر و زمان باقی مانده ۴۰ دقیقه»."),"NOT_VERIFIED"
+            +f"\nبرای برنامه تازه: «بازبرنامه ریزی برنامه {row['id']} با ۲ نفر و زمان باقی مانده ۴۰ دقیقه»."),"NOT_VERIFIED",row
 
 
 def academic_tracking_transition(runtime,intent,decision_context,preview):
@@ -232,7 +235,7 @@ def academic_tracking_transition(runtime,intent,decision_context,preview):
                   +_academic_text(receipt)+"\nبرنامه اولیهٔ قابل پیگیری:\n"+schedule_text(problem,result)
                   +"\nفقط گزارش‌های صریح تکمیل یا برآورد باقی‌مانده را ثبت می‌کنم؛ هیچ کاری خودکار اجرا نمی‌شود."
                   +f"\nبرای تأیید همین برنامه تایپ کن: «تایید پیگیری هدف مطالعه {proof[:24]}».")
-            return text,"NOT_EXECUTED",pending
+            return text,"NOT_EXECUTED",pending,None
         if intent.action=="document_academic_tracking_confirm":
             if (not isinstance(preview,dict) or set(preview)!={"version","context","receipt_proof"}
                     or type(preview["version"]) is not int or preview["version"]!=1
@@ -242,25 +245,25 @@ def academic_tracking_transition(runtime,intent,decision_context,preview):
             receipt,problem,result=_academic_receipt(runtime,preview["context"])
             if _digest(receipt)!=preview["receipt_proof"]:
                 raise ValueError("رسید پیش‌نمایش تغییر کرده؛ برای پیگیری باید دوباره تأیید کنی.")
-            answer,status=_start_receipt(runtime,receipt,problem,result)
-            return answer,status,None
-        return "برای آماده‌سازی یا تأیید دقیق هدف مطالعه، دستور کامل نمایش‌داده‌شده را تایپ کن.","NOT_EXECUTED",None
-    except ValueError as exc:return str(exc),"NOT_EXECUTED",None
+            answer,status,row=_start_receipt(runtime,receipt,problem,result)
+            return answer,status,None,_context_from_row(runtime,row)
+        return "برای آماده‌سازی یا تأیید دقیق هدف مطالعه، دستور کامل نمایش‌داده‌شده را تایپ کن.","NOT_EXECUTED",None,None
+    except ValueError as exc:return str(exc),"NOT_EXECUTED",None,None
     except (ArithmeticError,TypeError,KeyError,StateCorruptionError):
-        return "رسید هدف مطالعه قابل تأیید نیست؛ برنامه‌ای ثبت نشد.","UNKNOWN",None
+        return "رسید هدف مطالعه قابل تأیید نیست؛ برنامه‌ای ثبت نشد.","UNKNOWN",None,None
 
 
-def _existing(runtime,row,intent,action):
+def _existing(runtime,row,intent,action,*,compact=False):
     params,problem,result=_load(runtime,row)
     if action in {"status","document_progress_status"}:
-        return _format(row,params,problem,result),"NOT_VERIFIED"
+        return _format(row,params,problem,result,compact=compact),"NOT_VERIFIED",row
     if row["status"]=="cancelled":
-        return "برنامه لغو شده است؛ تغییری ثبت نشد.","NOT_EXECUTED"
+        return "برنامه لغو شده است؛ تغییری ثبت نشد.","NOT_EXECUTED",None
     if action=="cancel":
         runtime.goals.update(row["id"],status="cancelled")
-        return "پیگیری برنامه لغو شد؛ رسید و گزارش‌ها حفظ شدند.","NOT_EXECUTED"
+        return "پیگیری برنامه لغو شد؛ رسید و گزارش‌ها حفظ شدند.","NOT_EXECUTED",None
     if action in {"run","step"}:
-        return "این برنامه فقط پیگیری گزارش کاربر است؛ ایران کارها را اجرا نمی‌کند.","NOT_EXECUTED"
+        return "این برنامه فقط پیگیری گزارش کاربر است؛ ایران کارها را اجرا نمی‌کند.","NOT_EXECUTED",None
     reported=list(params["reported"])
     estimates=dict(params.get("estimates",{}))
     if action in {"document_progress_done","document_progress_undo","document_progress_estimate","document_progress_reset"}:
@@ -290,10 +293,10 @@ def _existing(runtime,row,intent,action):
         _validate_estimates(problem,reported,estimates)
         saved=runtime.goals.replace_document_progress(row["id"],params,reported,estimates,_progress_proof(params["proof"],reported,estimates))
         if saved is None:raise ValueError("برنامه در این فاصله تغییر کرد؛ دوباره وضعیت را بررسی کن.")
-        return _format(saved,saved["parameters"],problem,result),"NOT_VERIFIED"
+        return _format(saved,saved["parameters"],problem,result,compact=compact),"NOT_VERIFIED",saved
     if action in {"document_progress_replan","document_progress_compare"}:
         remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
-        if not remaining:return _format(row,params,problem,result)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED"
+        if not remaining:return _format(row,params,problem,result,compact=compact)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED",row
         variants=[(intent.workers,intent.deadline)]
         if action=="document_progress_compare":
             variants.append((intent.alternate_workers,intent.alternate_deadline))
@@ -305,7 +308,7 @@ def _existing(runtime,row,intent,action):
                      "workers":workers,"deadline":deadline}
             next_result=checked_schedule(updated)
             outcomes.append((updated,next_result))
-        prefix=_format(row,params,problem,result)
+        prefix=_format(row,params,problem,result,compact=compact)
         if len(outcomes)==1:
             output="برنامه پیشنهادی از اکنون بر اساس گزارش کاربر:\n"+schedule_text(*outcomes[0])
         else:
@@ -322,23 +325,110 @@ def _existing(runtime,row,intent,action):
             else:output+="حداقل زمان قابل مقایسه نیست."
         caveat=("برای کارهای دارای برآورد کاربر همان برآورد و سایر کارها کل مدت مستند را لحاظ کردم؛ "
                 if estimates else "برای کارهای باقی‌مانده کل مدت مستند را لحاظ کردم؛ پیشرفت جزئی و زمان سپری‌شده معلوم نیست. ")
-        return prefix+"\n"+output+"\n"+caveat+"برآوردها قطعی یا تأیید مستقل نیستند؛ برنامه اولیه و گزارش‌ها تغییر نکردند.","NOT_VERIFIED"
+        return prefix+"\n"+output+"\n"+caveat+"برآوردها قطعی یا تأیید مستقل نیستند؛ برنامه اولیه و گزارش‌ها تغییر نکردند.","NOT_VERIFIED",row
     return None
 
 
-def handle_document_progress(runtime,intent):
+def make_progress_context(runtime,gid):
+    rows=[r for r in runtime.goals.list() if r.get("id")==gid]
+    if len(rows)!=1:return None
+    return _context_from_row(runtime,rows[0])
+
+
+def _context_from_row(runtime,row):
+    if row.get("kind")!=KIND or row.get("status")!="interactive":return None
+    gid=row.get("id")
+    if type(gid) is not int or gid<1:return None
+    params,_,_=_load(runtime,row)
+    # Legacy receipts have no stored progress hash; replay and derive it.
+    context={"version":1,"goal_id":gid,"receipt_proof":params["proof"],
+             "progress_proof":_progress_proof(params["proof"],params["reported"],params.get("estimates",{}))}
+    context["digest"]=_digest(context)
+    return context
+
+
+def restore_progress_context(runtime,context):
+    if (not isinstance(context,dict) or set(context)!={"version","goal_id","receipt_proof","progress_proof","digest"}
+            or type(context["version"]) is not int or context["version"]!=1
+            or type(context["goal_id"]) is not int or context["goal_id"]<1):
+        raise ValueError("برنامهٔ فعال مشخص نیست؛ ابتدا «وضعیت برنامه مستند» و شمارهٔ برنامه را بفرست.")
+    if make_progress_context(runtime,context["goal_id"])!=context:
+        raise ValueError("زمینه یا گزارش برنامه تغییر کرده یا قابل تأیید نیست؛ ابتدا وضعیت همان برنامه را دوباره بررسی کن.")
+    return context["goal_id"]
+
+
+def dispatch_document_progress(runtime,intent,*,expected_context=None,compact=False):
+    """One validated handler for explicit and scoped progress requests.
+
+    The third value binds a selected, current, interactive receipt. It must
+    not be interpreted as an independent verification of completed work.
+    """
     action=intent.action
     if action=="document_progress_invalid":
-        return "شناسه و نام دقیق کار یا زمان باقی‌مانده را مشخص کن.","NOT_EXECUTED"
+        return "شناسه و نام دقیق کار یا زمان باقی‌مانده را مشخص کن.","NOT_EXECUTED",None
     try:
-        if action=="document_schedule_start":return _start(runtime,intent)
+        if action=="document_schedule_start":
+            answer,status,row=_start(runtime,intent)
+            return answer,status,_context_from_row(runtime,row)
         explicit=action.startswith("document_progress_")
         if not explicit and action not in {"status","run","step","cancel"}:return None
         all_rows=[r for r in runtime.goals.list() if r.get("id")==intent.goal_id]
         rows=[r for r in all_rows if r.get("kind")==KIND]
-        if not rows:return ("برنامه مستند با این شناسه وجود ندارد.","NOT_EXECUTED") if explicit else None
+        if not rows:return ("برنامه مستند با این شناسه وجود ندارد.","NOT_EXECUTED",None) if explicit else None
         if len(all_rows)!=1:raise ValueError("شناسه برنامه یکتا نیست.")
-        return _existing(runtime,rows[0],intent,action)
-    except ValueError as exc:return str(exc),"NOT_EXECUTED"
+        if expected_context is not None and _context_from_row(runtime,rows[0])!=expected_context:
+            raise ValueError("زمینه یا گزارش برنامه تغییر کرده؛ ابتدا وضعیت همان برنامه را دوباره بررسی کن.")
+        outcome=_existing(runtime,rows[0],intent,action,compact=compact)
+        if outcome is None:return None
+        answer,status,row=outcome
+        return answer,status,_context_from_row(runtime,row) if row is not None and status=="NOT_VERIFIED" else None
+    except ValueError as exc:return str(exc),"NOT_EXECUTED",None
     except (ArithmeticError,TypeError,KeyError,StateCorruptionError):
-        return "رسید یا پیشرفت برنامه قابل تأیید نیست؛ تغییری ثبت نشد.","UNKNOWN"
+        return "رسید یا پیشرفت برنامه قابل تأیید نیست؛ تغییری ثبت نشد.","UNKNOWN",None
+
+
+def handle_document_progress(runtime,intent):
+    result=dispatch_document_progress(runtime,intent)
+    return None if result is None else result[:2]
+
+
+def follow_progress(runtime,request,context):
+    """Resolve one typed natural follow-up against the exact active receipt."""
+    from core.inspection_goal import InspectionIntent
+    try:
+        gid=restore_progress_context(runtime,context)
+        if request.kind=="clarify":
+            return "نام دقیق کار را بگو؛ از ضمیر نمی‌توانم تشخیص بدهم کدام کار را گزارش می‌کنی.","NOT_EXECUTED",context
+        if request.kind=="clarify_time":
+            return ("زمان واقعی سپری‌شده را نمی‌دانم؛ اگر می‌خواهی زمان کارهای باقی‌مانده را دوباره برنامه‌ریزی کنم، "
+                    "تعداد نفر و مهلت باقی‌مانده را مشخص کن.","NOT_EXECUTED",context)
+        mapping={"status":"document_progress_status","next":"document_progress_status",
+                 "done":"document_progress_done","undo":"document_progress_undo",
+                 "estimate":"document_progress_estimate","reset":"document_progress_reset",
+                 "replan":"document_progress_replan"}
+        action=mapping[request.kind]
+        if request.task:
+            # Resolve exact normalized labels only. No fuzzy match, pronoun,
+            # inference from another plan or implicit completion.
+            rows=[r for r in runtime.goals.list() if r.get("id")==gid]
+            if len(rows)!=1:raise ValueError("برنامهٔ فعال معتبر نیست.")
+            _,problem,_=_load(runtime,rows[0])
+            matches=[name for name in problem["tasks"] if norm_key(name)==norm_key(request.task)]
+            if len(matches)!=1:
+                return (f"در برنامه {gid} نام این کار یکتا و دقیق نیست؛ یکی از این نام‌ها را مشخص کن: "
+                        +"، ".join(problem["tasks"]),"NOT_EXECUTED",context)
+            task=matches[0]
+        else:task=""
+        intent=InspectionIntent(action,goal_id=gid,subject=task,
+                                minutes=request.minutes,workers=request.workers,deadline=request.minutes)
+        result=dispatch_document_progress(runtime,intent,expected_context=context,compact=True)
+        if result is None:raise ValueError("برنامهٔ فعال معتبر نیست.")
+        answer,status,selected=result
+        # A rejected report (dependency, invalid estimate, etc.) may be
+        # clarified in the same unchanged plan; never retain a stale receipt.
+        if selected is None and status=="NOT_EXECUTED" and make_progress_context(runtime,gid)==context:
+            selected=context
+        return answer,status,selected
+    except ValueError as exc:return str(exc),"NOT_EXECUTED",None
+    except (ArithmeticError,TypeError,KeyError,StateCorruptionError):
+        return "زمینه یا گزارش برنامه قابل تأیید نیست؛ ابتدا وضعیت برنامه را بررسی کن.","UNKNOWN",None
