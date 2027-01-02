@@ -15,7 +15,7 @@ from persistence import StateCorruptionError, json_transaction
 class ReviewDecisionJournal:
     ZERO_HASH = "0" * 64
     _UNVALIDATED = object()
-    REVIEWER_DECISIONS = {"learn", "reject"}
+    REVIEWER_DECISIONS = {"learn", "reject", "conditional_verified"}
     HUMAN_DECISIONS = {"approved", "rejected"}
 
     def __init__(self, path):
@@ -115,6 +115,11 @@ class ReviewDecisionJournal:
                 and event.get("event_hash") == self._hash(event)
                 and event_key not in keys
             )
+            if decision=="conditional_verified":
+                proof=event.get("review_digest")
+                valid = (valid and actor=="reviewer" and event.get("provider")=="local_conditional"
+                         and isinstance(proof,str) and len(proof)==64
+                         and all(c in "0123456789abcdef" for c in proof))
             if not valid:
                 raise StateCorruptionError("Decision journal integrity check failed: " + str(self.path))
             keys.add(event_key)
@@ -128,7 +133,25 @@ class ReviewDecisionJournal:
             if not proposal_id:
                 continue
             reviewer = row.get("chatgpt_decision")
-            if row.get("review_status") == "reviewed" and reviewer in {"learn", "reject"}:
+            local = row.get("local_review") or {}
+            is_local=row.get("kind")=="document.categorical_premise"
+            if is_local and row.get("review_status")=="local_conditional_verified":
+                def digest(value):
+                    return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode("utf-8")).hexdigest()
+                core={k:v for k,v in local.items() if k!="proof_digest"} if isinstance(local,dict) else {}
+                if (row.get("provider")!="local_conditional" or core.get("provider")!="local_conditional"
+                        or core.get("decision")!="conditional_verified" or core.get("candidate_id")!=proposal_id
+                        or core.get("scope")!="conditional_only" or core.get("factual_validation") is not False
+                        or core.get("payload_digest")!=digest(row.get("payload"))
+                        or local.get("proof_digest")!=digest(core)):
+                    raise StateCorruptionError("Invalid local conditional review ledger receipt")
+                yield {
+                    "proposal_id": proposal_id,"actor":"reviewer","decision":"conditional_verified",
+                    "decided_at":str(row.get("reviewed_at") or ""),
+                    "provider":"local_conditional","model":"",
+                    "review_digest":local["proof_digest"],
+                }
+            elif not is_local and row.get("review_status") == "reviewed" and reviewer in {"learn", "reject"}:
                 yield {
                     "proposal_id": proposal_id,
                     "actor": "reviewer",
@@ -160,11 +183,18 @@ class ReviewDecisionJournal:
                 event_key = f"{source['actor']}:{source['proposal_id']}"
                 existing = by_key.get(event_key)
                 if existing is not None:
-                    if existing.get("decision") != source["decision"]:
+                    if (existing.get("decision") != source["decision"]
+                            or (source["decision"]=="conditional_verified"
+                                and (existing.get("provider")!=source.get("provider")
+                                     or existing.get("review_digest")!=source.get("review_digest")))):
                         raise StateCorruptionError(
                             "Decision journal conflicts with review ledger: " + event_key
                         )
                     continue
+                if source["decision"]=="conditional_verified":
+                    proof=source.get("review_digest")
+                    if not isinstance(proof,str) or len(proof)!=64 or any(c not in "0123456789abcdef" for c in proof):
+                        raise StateCorruptionError("Invalid local review receipt digest")
                 event = {
                     "version": 1,
                     "sequence": len(events) + 1,
@@ -181,6 +211,14 @@ class ReviewDecisionJournal:
         self._validated_fingerprint = self._UNVALIDATED
         return {"valid": True, "count": count, "appended": appended, "head_hash": previous}
 
+
+    def decision_event(self,proposal_id,actor):
+        """Find the exact observed decision event in a validated journal."""
+        if actor not in {"reviewer","human"}:
+            raise ValueError("unknown decision actor")
+        key=f"{actor}:{proposal_id}"
+        return next((dict(event) for event in self._validated_events()
+                     if event["event_key"]==key),None)
 
     def page(self, limit=50, cursor=None):
         """Return a stable newest-first page after validating the full chain."""

@@ -75,6 +75,7 @@ def valid_gate_identity(pid, payload):
 
 
 def approved_premises(runtime):
+    from runtime.local_document_reviewer import valid_local_review
     reviews = load_critical_json(runtime._chatgpt_review_path(), [])
     candidates = [r for r in reviews if r.get("kind") == KIND and r.get("source") == "learning_candidate"
                   and r.get("status") == "approved"]
@@ -90,8 +91,10 @@ def approved_premises(runtime):
         pid = review["gate_proposal_id"]
         gate = by_id.get(pid)
         p = review.get("payload") or {}
-        if (review.get("review_status") != "reviewed" or review.get("chatgpt_decision") != "learn"
-                or review.get("human_decision") != "approved" or not gate
+        human_event=runtime._review_decision_journal_store().decision_event(review["proposal_id"],"human")
+        if (not valid_local_review(runtime,review) or not human_event or human_event.get("decision")!="approved"
+                or review.get("human_decision") != "approved" or not review.get("human_source")
+                or not review.get("human_decided_at") or not gate
                 or gate.get("kind") != KIND or gate.get("payload") != p
                 or not valid_payload(runtime, p) or not valid_candidate_identity(review,p)
                 or not valid_gate_identity(pid,p)):
@@ -145,11 +148,14 @@ def handle_document_learning(runtime, intent):
     try:
         if intent.action == "document_learned_query":
             return deduce(runtime, intent.query)
-        if intent.action not in {"document_learning","document_learning_status","document_learning_cancel"}:
+        if intent.action not in {"document_learning","document_learning_status","document_learning_cancel","document_learning_review"}:
             return None
         row = select_candidate(runtime, intent.goal_id, intent.line_refs[0][1],create=intent.action=="document_learning")
         if row is None:
             return "پیشنهاد یادگیری برای این شاهد ثبت نشده.", "NOT_EXECUTED"
+        if intent.action=="document_learning_review":
+            from runtime.local_document_reviewer import review_candidate
+            row=review_candidate(runtime,row)
         if intent.action=="document_learning_cancel":
             if row.get("status")=="approved":
                 return "پیشنهاد قبلاً تأیید شده؛ لغو پیشنهاد، دانش تأییدشده را حذف نمی‌کند.", "NOT_EXECUTED"
@@ -160,9 +166,16 @@ def handle_document_learning(runtime, intent):
                 row=runtime.chatgpt_learning_review_status(row["proposal_id"])["row"]
         p = row["payload"]
         status = row.get("status")
+        if status in {"human_pending","approved"}:
+            from runtime.local_document_reviewer import valid_local_review
+            if not valid_local_review(runtime,row):
+                return "رسید بازبینی محلی معتبر نیست؛ فرض قابل تأیید یا استفاده نیست.", "NOT_EXECUTED"
+        if status=="approved":
+            if p["statement"] not in approved_premises(runtime):
+                return "رسید تأیید فرض مستند معتبر نیست.", "NOT_EXECUTED"
         states = {"approved": "تأییدشده برای استنتاج مشروط، نه حقیقت عمومی.",
                   "rejected": "این پیشنهاد رد شده و دوباره ثبت نشد.",
-                  "human_pending": "بازبینی ثبت شده؛ منتظر تأیید صریح انسان."}
+                  "human_pending": "بازبینی ساختاری آفلاین ثبت شد؛ منتظر تأیید صریح انسان. هنوز یادگرفته نشده؛ حقیقت گزاره بررسی نشده."}
         message = states.get(status, "در صف محلی، منتظر بازبینی مجاز و سپس تأیید انسان؛ هنوز یادگرفته نشده.")
         return (f"پیشنهاد {row['proposal_id']}: {p['statement']}\n"
                 f"منشأ: {p['scope']}، سطر {p['line']} (هدف {p['goal_id']}، شاهد {p['digest'][:16]}).\n"

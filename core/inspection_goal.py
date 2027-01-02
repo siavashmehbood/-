@@ -63,13 +63,13 @@ def classify_inspection(text):
                 or any(c in raw for c in ("«","»",'"',"'", ";","؛"))):
             return InspectionIntent("document_learned_query_invalid")
         return InspectionIntent("document_learned_query",query=query)
-    learning_prefixes = ("پیشنهاد یادگیری از هدف ", "وضعیت پیشنهاد یادگیری از هدف ", "لغو پیشنهاد یادگیری از هدف ")
+    learning_prefixes = ("پیشنهاد یادگیری از هدف ", "وضعیت پیشنهاد یادگیری از هدف ", "لغو پیشنهاد یادگیری از هدف ", "بازبینی محلی پیشنهاد یادگیری از هدف ")
     if raw.startswith(learning_prefixes):
         if ambiguous_action_text(raw) or len(raw)>120:
             return InspectionIntent("document_learning_invalid")
-        m=re.fullmatch(r"(وضعیت |لغو )?پیشنهاد یادگیری از هدف ([1-9][0-9]{0,8}) سطر ([1-9][0-9]{0,3})",raw.translate(DIGITS))
+        m=re.fullmatch(r"(وضعیت |لغو |بازبینی محلی )?پیشنهاد یادگیری از هدف ([1-9][0-9]{0,8}) سطر ([1-9][0-9]{0,3})",raw.translate(DIGITS))
         if m:
-            action={None:"document_learning","وضعیت ":"document_learning_status","لغو ":"document_learning_cancel"}[m[1]]
+            action={None:"document_learning","وضعیت ":"document_learning_status","لغو ":"document_learning_cancel","بازبینی محلی ":"document_learning_review"}[m[1]]
             return InspectionIntent(action,goal_id=int(m[2]),line_refs=((int(m[2]),int(m[3])),))
         return InspectionIntent("document_learning_invalid")
     # A separately bounded, explicit read-only hypothetical question.

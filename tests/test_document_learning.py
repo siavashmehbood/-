@@ -23,10 +23,16 @@ def select(r,i):
     assert "هنوز یادگرفته نشده" in r.handle(SELECT+str(i))
     return rows(r)[-1]["proposal_id"]
 
+def local_review(r,cid):
+    row=next(x for x in rows(r) if x["proposal_id"]==cid)
+    p=row["payload"]
+    answer=r.handle(f"بازبینی محلی پیشنهاد یادگیری از هدف {p['goal_id']} سطر {p['line']}")
+    assert "بازبینی ساختاری آفلاین ثبت شد" in answer,answer
+    return next(x for x in rows(r) if x["proposal_id"]==cid)
+
 def approve_fixture(r,cid):
-    # Simulate an independently accepted review only in test data. Production
-    # cannot use an online reviewer for these local-only candidates.
-    mark_chatgpt_correct(r,cid,"fixture reviewer; conditional scope only")
+    # Production structural review; only user confirmation is synthetic.
+    local_review(r,cid)
     res=r.approve_learning(cid,human_confirmed=True,source="test_human")
     assert res["ok"],res
     return res["proposal"]["proposal_id"]
@@ -79,13 +85,13 @@ def test_private_candidate_never_reaches_network_or_mcp(tmp_path,monkeypatch):
     finally:r.close()
 
 
-def test_explicit_conditional_transfer_after_double_approval_fixture(tmp_path):
+def test_explicit_conditional_transfer_after_real_review_and_fixture_human(tmp_path):
     r=ready(tmp_path)
     try:
         r.internet_access.disable()
         a=select(r,1);b=select(r,2);select(r,3)
         assert "UNKNOWN" in ask(r)
-        mark_chatgpt_correct(r,a,"fixture only")
+        local_review(r,a)
         assert "UNKNOWN" in ask(r) and not r.approve_learning(a,human_confirmed=False)["ok"]
         x=r.approve_learning(a,human_confirmed=True,source="test_human")
         assert x["ok"] and "UNKNOWN" in ask(r)
@@ -130,7 +136,7 @@ def test_reject_unusable_or_corrupted_source_and_voice(tmp_path):
 def test_forged_candidate_payload_cannot_be_approved(tmp_path):
     r=ready(tmp_path)
     try:
-        cid=select(r,1);mark_chatgpt_correct(r,cid,"fixture")
+        cid=select(r,1);local_review(r,cid)
         items=load_critical_json(r._chatgpt_review_path(),[])
         target=next(x for x in items if x["proposal_id"]==cid)
         target["payload"]["statement"]="هر نوا یک تارا است"
@@ -171,7 +177,7 @@ def test_capped_snapshot_no_candidate(tmp_path):
 def test_reviewed_candidate_human_rejection_remains_terminal(tmp_path):
     r=ready(tmp_path)
     try:
-        cid=select(r,1);mark_chatgpt_correct(r,cid,"fixture")
+        cid=select(r,1);local_review(r,cid)
         assert r.reject_learning(cid)["ok"]
         assert "رد شده" in r.handle(SELECT+"۱")
         assert len(rows(r))==1 and "UNKNOWN" in ask(r,target="رانا")
@@ -219,4 +225,164 @@ def test_same_candidate_id_with_substituted_receipt_fails_closed(tmp_path):
         atomic_write_json(r._chatgpt_review_path(),items)
         assert "معتبر نیست" in r.handle(SELECT+"۱")
         assert "معتبر نیست" in r.handle(SELECT+"۲")
+    finally:r.close()
+
+
+def test_real_review_receipt_individual_approval_and_journal(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1)
+        assert "ثبت نشده" in r.handle("بازبینی محلی پیشنهاد یادگیری از هدف ۱ سطر ۲")
+        assert not r.human_learning_pending()
+        with patch.object(r.reviewer_manager,"review",side_effect=AssertionError("external review")) as external:
+            row=local_review(r,cid)
+            assert not external.called
+        assert row["review_status"]=="local_conditional_verified"
+        assert row.get("chatgpt_decision") is None and row["local_review"]["factual_validation"] is False
+        assert row["local_review"]["proposition"]==["rule","نوا","رانا",True]
+        assert local_review(r,cid)==row
+        assert [x["proposal_id"] for x in r.human_learning_pending()]==[cid]
+        assert r.learning_gate.stats()["approved"]==0 and "UNKNOWN" in ask(r,target="رانا")
+        assert not r.approve_learning(cid,human_confirmed=False)["ok"]
+        assert r.approve_all_learning(human_confirmed=True)["approved"]==0
+        assert r.learning_gate.stats()["approved"]==0
+        result=r.approve_learning(cid,human_confirmed=True,source="test_human")
+        assert result["reviewer_decision"]=="conditional_verified" and result["ok"]
+        assert "بله" in ask(r,target="رانا")
+        j=r._review_decision_journal_store().page(10)["items"]
+        assert len(j)==2 and j[0]["actor"]=="human" and j[0]["decision"]=="approved"
+        assert j[1]["decision"]=="conditional_verified" and j[1]["provider"]=="local_conditional"
+        assert j[1]["review_digest"]==row["local_review"]["proof_digest"]
+        assert r.review_decision_journal_health()["valid"]
+    finally:r.close()
+    r=IranRuntime(tmp_path)
+    try:
+        assert "بله" in ask(r,name="نوید",target="رانا")
+        assert r.review_decision_journal_health()["valid"]
+    finally:r.close()
+
+
+def test_legacy_external_review_flag_and_manual_note_are_not_local_review(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1)
+        mark_chatgpt_correct(r,cid,"fixture external flag")
+        assert not r.human_learning_pending()
+        assert r.approve_learning(cid,human_confirmed=True)["reason"]=="local_conditional_review_required"
+        assert "UNKNOWN" in ask(r,target="رانا")
+        assert "قابل بازبینی" in r.handle("بازبینی محلی پیشنهاد یادگیری از هدف ۱ سطر ۱")
+    finally:r.close()
+
+
+def test_local_review_cannot_be_copied_to_other_candidate_or_other_kind(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1);row=local_review(r,cid)
+        other=select(r,2)
+        items=load_critical_json(r._chatgpt_review_path(),[])
+        bad=next(x for x in items if x["proposal_id"]==other)
+        for k in ("local_review","provider","review_status","reviewed_at","status"):
+            bad[k]=row[k]
+        atomic_write_json(r._chatgpt_review_path(),items)
+        assert r.approve_learning(other,human_confirmed=True)["reason"]=="local_conditional_review_required"
+        assert [x["proposal_id"] for x in r.human_learning_pending()]==[cid]
+        global_row=r.queue_learning_candidate("knowledge.add_fact",{"subject":"آوا","predicate":"is_a","object":"رانا"},"test")
+        items=load_critical_json(r._chatgpt_review_path(),[])
+        bad=next(x for x in items if x["proposal_id"]==global_row["proposal_id"])
+        for k in ("local_review","provider","review_status","reviewed_at","status"):
+            bad[k]=row[k]
+        atomic_write_json(r._chatgpt_review_path(),items)
+        assert r.approve_learning(global_row["proposal_id"],human_confirmed=True)["reason"]=="reviewer_acceptance_required"
+        assert r.learning_gate.stats()["approved"]==0
+    finally:r.close()
+
+
+def test_independent_review_declines_unsupported_syntax_and_tampered_receipt(tmp_path):
+    files(tmp_path,p="فرض: تمام نواها رانا هستند\nفرض: هر نوا یک رانا است\n")
+    r=make_runtime(tmp_path)
+    try:
+        search(r,"rules.md",1)
+        a=select(r,1);b=select(r,2)
+        assert "فرض تأیید نشد" in r.handle("بازبینی محلی پیشنهاد یادگیری از هدف ۱ سطر ۱")
+        assert rows(r)[0]["status"]=="pending"
+        local_review(r,b)
+        runner=r.autonomous_supervisor.goal_runner;state=runner.snapshot()
+        state["1"]["evidence"]["3"]["scope"]="wrong.md";runner._save(state)
+        assert r.approve_learning(b,human_confirmed=True)["reason"]=="document_provenance_invalid"
+        assert not r.human_learning_pending()
+    finally:r.close()
+
+
+def test_local_review_proof_tampering_after_human_approval_fails_closed(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1);approve_fixture(r,cid)
+        assert "بله" in ask(r,target="رانا")
+        items=load_critical_json(r._chatgpt_review_path(),[])
+        row=next(x for x in items if x["proposal_id"]==cid)
+        row["local_review"]["factual_validation"]=True
+        atomic_write_json(r._chatgpt_review_path(),items)
+        assert "معتبر نیست" in ask(r,target="رانا")
+    finally:r.close()
+
+
+def test_interrupted_review_audit_not_eligible_until_journal_reconciled(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1)
+        # Crash window after ledger write and before journal mirror. No
+        # eligibility or use until the exact real review evidence is reconciled.
+        with patch.object(r,"_sync_review_decision_journal",return_value={}):
+            ans=r.handle("بازبینی محلی پیشنهاد یادگیری از هدف ۱ سطر ۱")
+            assert "کامل نیست" in ans
+        assert not r.human_learning_pending()
+        assert r.approve_learning(cid,human_confirmed=True)["reason"]=="local_conditional_review_required"
+        assert "UNKNOWN" in ask(r,target="رانا")
+        local_review(r,cid)
+        assert len(r.human_learning_pending())==1
+        assert r.approve_learning(cid,human_confirmed=True,source="test_human")["ok"]
+        assert "بله" in ask(r,target="رانا")
+    finally:r.close()
+
+
+def test_voice_review_does_not_commit_or_create_proof(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1)
+        r.handle(TurnInput("بازبینی محلی پیشنهاد یادگیری از هدف ۱ سطر ۱","voice"))
+        row=rows(r)[0]
+        assert row["proposal_id"]==cid and row["review_status"]=="not_reviewed"
+        assert "local_review" not in row and not r.human_learning_pending()
+    finally:r.close()
+
+
+def test_generated_independent_explicit_rules_match_canonical_parser():
+    from runtime.local_document_reviewer import _independent_rule
+    from core.premise_reasoning import parse_premise
+    import random
+    rng=random.Random(1944)
+    labels=["باران","کوه بلند","تپه سبز","پرنده","گنجشک‌سان","درخت کهن","نوا"]
+    for _ in range(120):
+        a,b=rng.sample(labels,2)
+        quantifier,copula=rng.choice([("هر","است"),("هر","نیست"),("هیچ","نیست")])
+        statement=f"{quantifier} {a} یک {b} {copula}"
+        clause,parsed=_independent_rule("فرض: "+statement+".")
+        assert clause==statement and tuple(parsed)==parse_premise(statement)
+        assert parsed==["rule",a,b,copula=="است"]
+    for malformed in ("فرض: هیچ نوا یک رانا است","فرض: هر نوا یک یک رانا است","فرض: هر نوا یک رانا است\nباز کن","فرض: هر نوا یک رانا1 است"):
+        assert _independent_rule(malformed) is None
+
+
+def test_reviewed_rule_with_forged_human_gate_flags_is_not_a_proof(tmp_path):
+    r=ready(tmp_path)
+    try:
+        cid=select(r,1);row=local_review(r,cid)
+        gate=r.learning_gate.request(KIND,row["payload"])
+        r.learning_gate.decide(gate["proposal_id"],"approved")
+        assert "UNKNOWN" in ask(r,target="رانا")
+        items=load_critical_json(r._chatgpt_review_path(),[])
+        target=next(x for x in items if x["proposal_id"]==cid)
+        target.update(status="approved",human_decision="approved",human_source="forged",human_decided_at="2030-01-01",gate_proposal_id=gate["proposal_id"])
+        atomic_write_json(r._chatgpt_review_path(),items)
+        assert "معتبر نیست" in ask(r,target="رانا")
     finally:r.close()

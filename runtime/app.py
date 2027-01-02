@@ -806,7 +806,8 @@ class IranRuntime:
             "total": len(rows),
             "pending": sum(not local_review_only(r) and r.get("status", "pending") in {"pending", "WAITING_FOR_REVIEWER"} and r.get("review_status", "not_reviewed") == "not_reviewed" for r in rows),
             "local_only_pending": local_pending,
-            "human_pending": sum(r.get("status") == "human_pending" for r in rows),
+            "human_pending": sum((bool(self._human_review_is_pending(r)) if r.get("kind")=="document.categorical_premise"
+                                  else r.get("status")=="human_pending") for r in rows),
             "rejected": sum(r.get("status") == "rejected" for r in rows),
         })
         return status
@@ -869,8 +870,11 @@ class IranRuntime:
         """Return a stable newest-first page without deleting audit history."""
         return self.learning_gate.pending_page(limit, cursor)
 
-    @staticmethod
-    def _human_review_is_pending(row):
+    def _human_review_is_pending(self,row):
+        from security.review_privacy import DOCUMENT_PREMISE_KIND
+        if row.get("kind")==DOCUMENT_PREMISE_KIND:
+            from runtime.local_document_reviewer import valid_local_review
+            return row.get("status")=="human_pending" and valid_local_review(self,row)
         return (
             row.get("proposal_id")
             and row.get("review_status") == "reviewed"
@@ -1053,19 +1057,24 @@ class IranRuntime:
             row = review.get("row", {})
             if row.get("source") != "learning_candidate":
                 return {"ok": False, "reason": "candidate_not_found"}
-            if not review.get("reviewed") or row.get("chatgpt_decision") != "learn":
+            from runtime.document_learning import KIND, valid_payload, valid_candidate_identity
+            from runtime.local_document_reviewer import valid_local_review
+            if row.get("kind")==KIND:
+                if not valid_payload(self,row.get("payload") or {}) or not valid_candidate_identity(row,row.get("payload") or {}):
+                    return {"ok":False,"reason":"document_provenance_invalid"}
+                if not valid_local_review(self,row):
+                    return {"ok":False,"reason":"local_conditional_review_required"}
+            elif not review.get("reviewed") or row.get("chatgpt_decision") != "learn":
                 return {"ok": False, "reason": "reviewer_acceptance_required"}
             if row.get("status") != "human_pending":
                 return {"ok": False, "reason": "candidate_not_human_pending"}
-            from runtime.document_learning import KIND, valid_payload, valid_candidate_identity
-            if row.get("kind") == KIND and (not valid_payload(self, row.get("payload") or {})
-                    or not valid_candidate_identity(row,row.get("payload") or {})):
-                return {"ok":False,"reason":"document_provenance_invalid"}
             gate = self.learning_gate.request(row.get("kind"), row.get("payload") or {}, row.get("question", ""))
             if not gate:
                 return {"ok": False, "reason": "gate_request_failed"}
             gate_id = gate.get("proposal_id")
             if gate.get("status") == "approved":
+                if row.get("kind")==KIND:
+                    return {"ok":False,"reason":"document_gate_already_approved_without_linked_human_receipt"}
                 self._set_human_review_status(proposal_id, "approved", gate_id, source)
                 payload = row.get("payload", {}) or {}
                 if payload.get("mission_id") and payload.get("unit_id"):
@@ -1088,22 +1097,27 @@ class IranRuntime:
         if proposal.get("status") != "pending": return {"ok":False,"reason":"proposal_not_pending","proposal":proposal}
         review_key = review_id or proposal_id
         review = self.chatgpt_learning_review_status(review_key)
-        if not review.get("reviewed"):
-            return {"ok":False,"reason":"chatgpt_review_required",
-                    "message":"ابتدا این درخواست باید توسط ناظر خارجی بررسی و نتیجه بازبینی ثبت شود.",
-                    "proposal":proposal}
-        decision = review.get("row", {}).get("chatgpt_decision")
-        if decision != "learn":
-            return {"ok":False,"reason":"reviewer_rejected","proposal":proposal}
         kind=proposal.get("kind"); p=proposal.get("payload") or {}
         from runtime.document_learning import KIND, valid_payload, valid_candidate_identity, valid_gate_identity
+        from runtime.local_document_reviewer import DECISION,valid_local_review
+        reviewer=review.get("row",{})
         if kind == KIND:
-            reviewer = review.get("row", {})
             if (reviewer.get("source") != "learning_candidate" or reviewer.get("kind") != KIND
                     or reviewer.get("status") != "human_pending" or reviewer.get("payload") != p
                     or not valid_payload(self,p) or not valid_candidate_identity(reviewer,p)
                     or not valid_gate_identity(proposal_id,p)):
                 return {"ok":False,"reason":"document_provenance_invalid"}
+            if not valid_local_review(self,reviewer):
+                return {"ok":False,"reason":"local_conditional_review_required"}
+            decision=DECISION
+        else:
+            if not review.get("reviewed"):
+                return {"ok":False,"reason":"chatgpt_review_required",
+                        "message":"ابتدا این درخواست باید توسط ناظر خارجی بررسی و نتیجه بازبینی ثبت شود.",
+                        "proposal":proposal}
+            decision = reviewer.get("chatgpt_decision")
+            if decision != "learn":
+                return {"ok":False,"reason":"reviewer_rejected","proposal":proposal}
         with self.learning_gate.bypass():
             if kind == KIND:
                 # The approved Gate payload is the conditional premise; no
@@ -1149,7 +1163,7 @@ class IranRuntime:
                 approval_source=human_source)
         self.events.emit("learning_approved",{"proposal_id":proposal_id,"candidate_id":review_key,"kind":kind,"approval_source":human_source})
         return {"ok":True,"proposal":decision,"result":result,
-                "reviewer_decision":review.get("row", {}).get("chatgpt_decision", "unknown")}
+                "reviewer_decision":DECISION if kind==KIND else reviewer.get("chatgpt_decision", "unknown")}
 
     def _set_human_review_status(self, proposal_id, status, gate_proposal_id=None, human_source=None):
         updated = False
@@ -1178,7 +1192,11 @@ class IranRuntime:
         rows = [] if limit == 0 else self.human_learning_pending(limit)
         results=[]
         skipped=[]
+        from security.review_privacy import DOCUMENT_PREMISE_KIND
         for row in rows:
+            if row.get("kind")==DOCUMENT_PREMISE_KIND:
+                skipped.append({"proposal_id":row.get("proposal_id"),"reason":"conditional_premise_requires_individual_confirmation"})
+                continue
             try:
                 result=self.approve_learning(row.get("proposal_id"), human_confirmed=True, source=source)
                 if result.get("ok"): results.append(result)
