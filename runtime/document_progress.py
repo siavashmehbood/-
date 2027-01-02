@@ -253,6 +253,14 @@ def academic_tracking_transition(runtime,intent,decision_context,preview):
         return "رسید هدف مطالعه قابل تأیید نیست؛ برنامه‌ای ثبت نشد.","UNKNOWN",None,None
 
 
+def _remaining_problem(problem,reported,estimates,workers,deadline):
+    if type(workers) is not int or not 1<=workers<=4 or type(deadline) is not int or not 1<=deadline<=1440:
+        raise ValueError("ظرفیت و مهلت دقیق لازم است.")
+    remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
+    return {"tasks":remaining,"dependencies":[(a,b) for a,b in problem["dependencies"] if a in remaining and b in remaining],
+            "workers":workers,"deadline":deadline}
+
+
 def _existing(runtime,row,intent,action,*,compact=False):
     params,problem,result=_load(runtime,row)
     if action in {"status","document_progress_status"}:
@@ -294,6 +302,16 @@ def _existing(runtime,row,intent,action,*,compact=False):
         saved=runtime.goals.replace_document_progress(row["id"],params,reported,estimates,_progress_proof(params["proof"],reported,estimates))
         if saved is None:raise ValueError("برنامه در این فاصله تغییر کرد؛ دوباره وضعیت را بررسی کن.")
         return _format(saved,saved["parameters"],problem,result,compact=compact),"NOT_VERIFIED",saved
+    if action=="document_progress_priority":
+        from runtime.priority_selection import explicit_weights,checked_selection,selection_text
+        remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
+        if not remaining:
+            return _format(row,params,problem,result,compact=compact)+"\nکار باقی‌مانده‌ای برای انتخاب نیست.","NOT_VERIFIED",row
+        updated=_remaining_problem(problem,reported,estimates,intent.workers,intent.deadline)
+        weights=explicit_weights(updated,intent.priority_mode,intent.priorities)
+        choice=checked_selection(updated,weights)
+        return (_format(row,params,problem,result,compact=True)+"\n"+selection_text(updated,weights,choice,intent.priority_mode),
+                "NOT_VERIFIED",row)
     if action in {"document_progress_replan","document_progress_compare"}:
         remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
         if not remaining:return _format(row,params,problem,result,compact=compact)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED",row
@@ -302,10 +320,7 @@ def _existing(runtime,row,intent,action,*,compact=False):
             variants.append((intent.alternate_workers,intent.alternate_deadline))
         outcomes=[]
         for workers,deadline in variants:
-            if type(workers) is not int or not 1<=workers<=4 or type(deadline) is not int or not 1<=deadline<=1440:
-                raise ValueError("ظرفیت و مهلت دقیق لازم است.")
-            updated={"tasks":remaining,"dependencies":[(a,b) for a,b in problem["dependencies"] if a in remaining and b in remaining],
-                     "workers":workers,"deadline":deadline}
+            updated=_remaining_problem(problem,reported,estimates,workers,deadline)
             next_result=checked_schedule(updated)
             outcomes.append((updated,next_result))
         prefix=_format(row,params,problem,result,compact=compact)
@@ -364,6 +379,8 @@ def dispatch_document_progress(runtime,intent,*,expected_context=None,compact=Fa
     not be interpreted as an independent verification of completed work.
     """
     action=intent.action
+    if action=="document_progress_priority_invalid":
+        return "شناسه، ظرفیت، مهلت و اولویت را دقیق بنویس: «انتخاب کارهای برنامه ۴ با ۱ نفر و ۳۰ دقیقه باقی مانده با اولویت برابر» یا «با امتیازهای نام کار ۵، نام کار دیگر ۲». امتیاز هر کار باقی‌مانده لازم است.","NOT_EXECUTED",None
     if action=="document_progress_invalid":
         return "شناسه و نام دقیق کار یا زمان باقی‌مانده را مشخص کن.","NOT_EXECUTED",None
     try:
@@ -402,9 +419,11 @@ def follow_progress(runtime,request,context):
         if request.kind=="clarify_time":
             return ("زمان واقعی سپری‌شده را نمی‌دانم؛ اگر می‌خواهی زمان کارهای باقی‌مانده را دوباره برنامه‌ریزی کنم، "
                     "تعداد نفر و مهلت باقی‌مانده را مشخص کن.","NOT_EXECUTED",context)
+        if request.kind=="priority_missing":
+            return ("اولویت را حدس نمی‌زنم؛ ظرفیت و مهلت باقی‌مانده را با «با اولویت برابر» یا امتیاز صریح ۱ تا ۱۰۰ برای هر کار باقی‌مانده مشخص کن.","NOT_EXECUTED",context)
         mapping={"status":"document_progress_status","next":"document_progress_status",
                  "done":"document_progress_done","undo":"document_progress_undo",
-                 "estimate":"document_progress_estimate","reset":"document_progress_reset",
+                 "estimate":"document_progress_estimate","reset":"document_progress_reset","priority":"document_progress_priority",
                  "replan":"document_progress_replan"}
         action=mapping[request.kind]
         if request.task:
@@ -420,7 +439,8 @@ def follow_progress(runtime,request,context):
             task=matches[0]
         else:task=""
         intent=InspectionIntent(action,goal_id=gid,subject=task,
-                                minutes=request.minutes,workers=request.workers,deadline=request.minutes)
+                                minutes=request.minutes,workers=request.workers,deadline=request.minutes,
+                                priority_mode=request.priority_mode,priorities=request.priorities)
         result=dispatch_document_progress(runtime,intent,expected_context=context,compact=True)
         if result is None:raise ValueError("برنامهٔ فعال معتبر نیست.")
         answer,status,selected=result
