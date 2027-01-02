@@ -719,7 +719,7 @@ class ChatWindow(QMainWindow):
                 for row in providers
             ) or "بدون ارائه‌دهنده"
             self.online_review_status.setText(f"ناظر آنلاین: {provider_text}")
-            self.queue_status.setText(f"صف: {pending:,} | منتظر ناظر: {waiting:,}")
+            self.queue_status.setText(f"صف آنلاین: {pending:,} | منتظر ناظر: {waiting:,} | محلی بدون ارسال: {int(status.get('local_only_pending',0) or 0):,}")
             self.human_pending.setText(f"در انتظار انسان: {human_pending:,}")
             cooldown = int(status.get("cooldown_seconds", 0) or 0)
             self.cooldown_status.setText(

@@ -124,9 +124,11 @@ class ChatGPTReviewWorker:
             "memory.add_lesson": 70, "learning.record_experience": 60,
             "user_model.record_facts": 50, "learning.goal_request": 10,
         }
+        from security.review_privacy import local_review_only
         candidates = [
             (index, row) for index, row in enumerate(rows)
-            if row.get("source") in {"learning_gate", "learning_candidate"}
+            if not local_review_only(row)
+            and row.get("source") in {"learning_gate", "learning_candidate"}
             and (proposal_id is None
                  or str(row.get("proposal_id")) == str(proposal_id))
             and row.get("review_status", "not_reviewed") == "not_reviewed"
@@ -191,6 +193,9 @@ class ChatGPTReviewWorker:
             if row is None:
                 return {"ok": True, "reason": "no_candidate",
                         "proposal_id": proposal_id, "status": self.status()}
+            from security.review_privacy import local_review_only
+            if local_review_only(row):
+                return {"ok":False,"reason":"local_review_only","proposal_id":row.get("proposal_id")}
             last_request = self._parse_iso(state.get("last_request_at"))
             if last_request and now - last_request < self.MIN_INTERVAL:
                 wait_until = last_request + self.MIN_INTERVAL
