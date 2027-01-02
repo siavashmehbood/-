@@ -1336,6 +1336,8 @@ class CognitivePipeline:
         e.state.references.pop(PROGRESS_KEY, None)
         from core.report_export import KEY as EXPORT_KEY
         e.state.references.pop(EXPORT_KEY, None)
+        from core.user_plan import KEY as USER_PLAN_KEY
+        e.state.references.pop(USER_PLAN_KEY, None)
         tutorial, support = preflight.tutorial, preflight.support
         rename_request = self._project_rename_request(text) if not (compound_plan and compound_plan.question_scoped) else None
         selection = self._project_selection_request(text) if compound_plan is None else ""
