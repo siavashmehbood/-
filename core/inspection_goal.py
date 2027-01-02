@@ -59,18 +59,30 @@ class InspectionIntent:
 def classify_inspection(text):
     raw=str(text or "").strip()
     # Explicit schedule from a previously validated historical dossier.
-    if raw.startswith("برنامه کارها از پرونده "):
+    if raw.startswith(("برنامه کارها از پرونده ","شروع پیگیری برنامه کارها از پرونده ")):
         if (ambiguous_action_text(raw) or len(raw)>600
                 or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
             return InspectionIntent("document_schedule_invalid")
-        m=re.fullmatch(r"برنامه کارها از پرونده ([1-9][0-9]{0,8}) کارهای (.+) با ([1-4]) نفر و مهلت ([1-9][0-9]{0,3}) دقیقه",raw.translate(DIGITS))
+        m=re.fullmatch(r"(شروع پیگیری )?برنامه کارها از پرونده ([1-9][0-9]{0,8}) کارهای (.+) با ([1-4]) نفر و مهلت ([1-9][0-9]{0,3}) دقیقه",raw.translate(DIGITS))
         if m:
-            tasks=tuple(k.strip() for k in re.split(r"[،,]",m[2]))
+            tasks=tuple(k.strip() for k in re.split(r"[،,]",m[3]))
             if (2<=len(tasks)<=4 and all(valid_text_query("پیشنیاز کار "+k)
-                    and valid_text_query(k) for k in tasks) and int(m[4])<=1440):
-                return InspectionIntent("document_schedule",goal_id=int(m[1]),keys=tasks,
-                                        workers=int(m[3]),deadline=int(m[4]))
+                    and valid_text_query(k) for k in tasks) and int(m[5])<=1440):
+                return InspectionIntent("document_schedule_start" if m[1] else "document_schedule",goal_id=int(m[2]),keys=tasks,
+                                        workers=int(m[4]),deadline=int(m[5]))
         return InspectionIntent("document_schedule_invalid")
+    if raw.startswith(("تکمیل کار در برنامه ","بازگشایی کار در برنامه ","بازبرنامه ریزی برنامه ","وضعیت برنامه مستند ")):
+        if (ambiguous_action_text(raw) or len(raw)>240 or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
+            return InspectionIntent("document_progress_invalid")
+        m=re.fullmatch(r"(تکمیل|بازگشایی) کار در برنامه ([1-9][0-9]{0,8}) کار (.+)",raw.translate(DIGITS))
+        if m and valid_text_query(m[3]):
+            return InspectionIntent("document_progress_done" if m[1]=="تکمیل" else "document_progress_undo",goal_id=int(m[2]),subject=m[3])
+        m=re.fullmatch(r"بازبرنامه ریزی برنامه ([1-9][0-9]{0,8}) با ([1-4]) نفر و زمان باقی مانده ([1-9][0-9]{0,3}) دقیقه",raw.translate(DIGITS))
+        if m and int(m[3])<=1440:
+            return InspectionIntent("document_progress_replan",goal_id=int(m[1]),workers=int(m[2]),deadline=int(m[3]))
+        m=re.fullmatch(r"وضعیت برنامه مستند ([1-9][0-9]{0,8})",raw.translate(DIGITS))
+        if m:return InspectionIntent("document_progress_status",goal_id=int(m[1]))
+        return InspectionIntent("document_progress_invalid")
     # Explicit immutable historical document collection. Inputs are
     # bounded, and no file access follows from this recognition.
     if raw.startswith(("ساخت پرونده مستند از هدف ","پاسخ مستند پرونده ","وضعیت پرونده مستند ")):
