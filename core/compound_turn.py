@@ -126,6 +126,9 @@ def _top_parts(text, conjunction=False, hard_only=False):
     """Split at top-level punctuation/conjunction; protect quotes and decimals."""
     from core.persian_text import literal_spans
     protected=dict(literal_spans(text))
+    from core.statistics_reasoning import numeric_list_spans
+    for start,end in numeric_list_spans(text):
+        if not any(a<=start<b for a,b in protected.items()):protected[start]=end
     parts=[]; start=0; stack=[]; i=0
     pairs={'«':'»','(' : ')','[':']','{':'}','"':'"','“':'”'}
     while i<len(text):
@@ -169,6 +172,8 @@ def _question(text, punct=True):
         return True
     from core.calculation_intent import classify_calculation
     if classify_calculation(text).kind == "request": return True
+    from core.statistics_reasoning import recognizes_request
+    if recognizes_request(text):return True
     return punct and q.endswith(('؟','?'))
 
 

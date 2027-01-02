@@ -24,8 +24,9 @@ if TYPE_CHECKING:
 
 from core.practical_support import KEY as STUDY_KEY
 from core.sequence_tutoring import KEY as TUTOR_KEY
+from core.statistics_reasoning import KEY as STATS_KEY
 
-SCOPE_KEYS = (STUDY_KEY, TUTOR_KEY, "quantity_context", "premise_context",
+SCOPE_KEYS = (STUDY_KEY, TUTOR_KEY, STATS_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 
@@ -50,10 +51,11 @@ class TurnPreflight:
     calculation: CalculationIntent | None = None
     preamble: SocialPreamble | None = None
     inspection: object | None = None
+    statistics: object | None = None
 
     @property
     def routes_to_conversation(self):
-        return (self.support is not None or self.tutorial is not None
+        return (self.support is not None or self.tutorial is not None or self.statistics is not None
                 or self.compound is not None or self.quantity is not None
                 or self.owned_property is not None or self.schedule
                 or (self.read is not None and self.read.kind in {"request","clarify"})
@@ -101,6 +103,17 @@ def prepare_turn(pipeline, text):
     frame = split_social_preamble(raw)
     body = normalize_prose(frame.body) if frame is not None else normalized
     compound = analyze_compound(raw, calculation=calculation, preamble=frame)
+    # An exact full-turn statistics grammar owns a numeric comma-separated
+    # dataset, not the generic clause splitter's list fragments. It never
+    # accepts a quoted or reported request.
+    from core.statistics_reasoning import respond as statistics_reply
+    stats=statistics_reply(frame.body if frame else raw,refs[STATS_KEY])
+    if stats is not None:
+        if frame is not None and frame.acknowledgement:
+            stats=replace(stats,answer=frame.acknowledgement+stats.answer)
+        return TurnPreflight(*identity,action=action,request=request,question=question,
+                             read=read,calculation=calculation,preamble=frame,statistics=stats)
+
     if compound is not None and compound.question_scoped:
         # Scope is determined before any substantive resolver; no tutoring,
         # quantity, property or learning recognizer may consume a report.
