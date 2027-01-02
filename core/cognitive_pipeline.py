@@ -1342,6 +1342,8 @@ class CognitivePipeline:
         e.state.references.pop(DRAFT_KEY, None)
         from core.plan_observation import KEY as OBSERVATION_KEY
         e.state.references.pop(OBSERVATION_KEY, None)
+        from core.plan_chain import KEY as CHAIN_KEY
+        e.state.references.pop(CHAIN_KEY, None)
         tutorial, support = preflight.tutorial, preflight.support
         rename_request = self._project_rename_request(text) if not (compound_plan and compound_plan.question_scoped) else None
         selection = self._project_selection_request(text) if compound_plan is None else ""

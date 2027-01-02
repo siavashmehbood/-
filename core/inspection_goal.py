@@ -68,9 +68,13 @@ class InspectionIntent:
     priorities: tuple[tuple[str,int],...] = ()
     declared_plan: object | None = None
     complete_observation: bool = False
+    batch_steps: tuple[tuple[str,str,str],...] = ()
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    from core.plan_chain import classify_chain
+    chain=classify_chain(raw)
+    if chain is not None:return chain
     from core.plan_observation import classify_observation
     observation=classify_observation(raw)
     if observation is not None:return observation
