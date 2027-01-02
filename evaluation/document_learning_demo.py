@@ -1,7 +1,5 @@
-"""Public-runtime comparison; all documents/reviewer decisions synthetic.
-
-Production candidates remain local-only and pending unless a permitted review
-exists; mark_chatgpt_correct below is explicitly a test fixture, not a reviewer.
+"""Public-runtime comparison: synthetic document, real offline structural
+review, and explicit synthetic human confirmation. No external factual reviewer.
 """
 import json
 import subprocess
@@ -11,7 +9,6 @@ from unittest.mock import patch
 
 from persistence import load_critical_json
 from tests.test_compound_turn_grounding import make_runtime
-from tests.chatgpt_test_helper import mark_chatgpt_correct
 from runtime.app import IranRuntime
 
 KIND="document.categorical_premise"
@@ -47,18 +44,22 @@ def run():
             if len(queue)==2:
                 cid=queue[0]["proposal_id"]
                 assert not r.approve_learning(cid,human_confirmed=True)["ok"]
-                mark_chatgpt_correct(r,cid,"SIMULATED fixture review, not real factual validation")
+                step("بازبینی محلی "+SELECT+"۱",["بازبینی ساختاری آفلاین ثبت شد","منتظر تأیید صریح انسان"])
                 step(ASK.format(name="نمونه"),["UNKNOWN"])
                 assert not r.approve_learning(cid,human_confirmed=False)["ok"]
-                assert r.approve_learning(cid,human_confirmed=True,source="test_human")["ok"]
+                first=r.approve_learning(cid,human_confirmed=True,source="test_human")
+                transcript.append({"input":"explicit synthetic human confirmation 1","answer":first,
+                                   "passed":first.get("ok") is True,"gate":r.learning_gate.stats()["approved"]})
                 step(ASK.format(name="نمونه"),["UNKNOWN"])
-                mark_chatgpt_correct(r,queue[1]["proposal_id"],"SIMULATED fixture review, not real factual validation")
-                assert r.approve_learning(queue[1]["proposal_id"],human_confirmed=True,source="test_human")["ok"]
+                step("بازبینی محلی "+SELECT+"۲",["بازبینی ساختاری آفلاین ثبت شد","منتظر تأیید صریح انسان"])
+                second=r.approve_learning(queue[1]["proposal_id"],human_confirmed=True,source="test_human")
+                transcript.append({"input":"explicit synthetic human confirmation 2","answer":second,
+                                   "passed":second.get("ok") is True,"gate":r.learning_gate.stats()["approved"]})
             r.close();r=IranRuntime(root);r.internet_access.disable()
             step(ASK.format(name="آذرخش"),["بله","آذرخش یک پرنده است","lesson.md، سطر 1","lesson.md، سطر 2","حقیقت بیرونی تأیید نشده"])
             step("با دانش تأییدشده، اگر آذرخش یک چکاوک است، آیا آذرخش یک پرنده است؟",["UNKNOWN"])
         finally:r.close()
         return {"base_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
-                "review":"SIMULATED fixture only; production no external disclosure or review bypass",
+                "review":"Production offline conditional structural review; human confirmations synthetic; no factual validation",
                 "transcript":transcript,"passed":all(t["passed"] for t in transcript)}
 if __name__=="__main__":print(json.dumps(run(),ensure_ascii=False,indent=2))

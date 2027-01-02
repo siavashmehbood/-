@@ -621,7 +621,14 @@ class ChatWindow(QMainWindow):
             l.addWidget(QLabel(f"درخواست {index} از {len(rows)} | نوع: {kind} | شناسه: {proposal_id}"))
             box = QPlainTextEdit()
             box.setReadOnly(True)
-            if payload.get("mission_id") or payload.get("candidate_type"):
+            from security.review_privacy import DOCUMENT_PREMISE_KIND
+            if kind==DOCUMENT_PREMISE_KIND:
+                detail=("بازبینی ساختاری آفلاین؛ صحت واقعی گزاره بررسی نشده.\n"
+                        "تأیید فقط اجازهٔ استفاده به عنوان فرض مشروط را می‌دهد.\n"
+                        f"قاعده: {payload.get('statement','')}\n"
+                        f"منبع: {payload.get('scope','')}، سطر {payload.get('line','')}\n"
+                        f"رسید بازبینی: {json.dumps(review.get('local_review',{}),ensure_ascii=False,indent=2)}\n")
+            elif payload.get("mission_id") or payload.get("candidate_type"):
                 detail = format_mission_candidate_review(row, chatgpt)
             else:
                 detail = (f"هدف:\n{goal}\n\nعمل انجام‌شده:\n{action}\n\nنتیجه:\n{result}\n\nدرس استخراج‌شده:\n{lesson}\n\n"
@@ -636,7 +643,7 @@ class ChatWindow(QMainWindow):
             buttons = QHBoxLayout()
             copy = QPushButton("کپی درخواست")
             reject = QPushButton("رد کردن")
-            approve = QPushButton("تأیید یادگیری")
+            approve = QPushButton("تأیید فرض مشروط" if kind==DOCUMENT_PREMISE_KIND else "تأیید یادگیری")
             next_item = QPushButton("مورد بعدی")
             buttons.addWidget(copy); buttons.addWidget(reject); buttons.addWidget(approve); buttons.addWidget(next_item); l.addLayout(buttons)
             copy.clicked.connect(lambda checked=False, text=box.toPlainText(): (QApplication.clipboard().setText(text), self.status.setText("درخواست کپی شد")))
