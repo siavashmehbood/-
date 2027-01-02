@@ -88,7 +88,7 @@ class GoalStore:
         children=[i for i in items if i.get("id")==goal_id]
         if len(parents)!=1 or parents[0]!=parent or len(children)!=1:return None
         row=children[0]
-        if (row.get("kind")!="plan_task_text_evidence" or row.get("status")!="interactive"
+        if (row.get("kind") not in {"plan_task_text_evidence","plan_task_csv_evidence"} or row.get("status")!="interactive"
                 or row.get("parameters")!=expected or expected.get("completion") is not None):
             return None
         if parent_replacement is not None:

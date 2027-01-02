@@ -68,7 +68,7 @@ class InspectionIntent:
     priorities: tuple[tuple[str,int],...] = ()
     declared_plan: object | None = None
     complete_observation: bool = False
-    batch_steps: tuple[tuple[str,str,str],...] = ()
+    batch_steps: tuple[tuple[str,...],...] = ()
 
 def classify_inspection(text):
     raw=str(text or "").strip()
