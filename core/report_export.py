@@ -18,17 +18,27 @@ def valid_report_path(path):
 
 def classify_export(raw):
     from core.inspection_goal import InspectionIntent
-    if not raw.startswith(_PREVIEW + _CONFIRM):
+    if not raw.startswith(_PREVIEW + _CONFIRM + ("وضعیت گزارش تکمیل ",)):
         return None
     bad = InspectionIntent("document_report_export_invalid")
-    if len(raw) > 180 or ambiguous_action_text(raw) or hidden_numeric_boundary(raw):
+    if len(raw) > 350 or ambiguous_action_text(raw) or hidden_numeric_boundary(raw):
         return bad
     if raw.startswith(_PREVIEW):
+        from core.inspection_goal import valid_text_query
+        linked = re.fullmatch(r"پیش[ ‌]نمایش گزارش برنامه ([0-9۰-۹٠-٩]{1,9}) کار (.+?) در فایل (.+?)؛ معیار تکمیل همین کار: همین گزارش",raw)
+        if linked and valid_text_query(linked[2]) and valid_report_path(linked[3]):
+            gid=linked[1].translate(DIGITS)
+            if not gid.startswith("0"):
+                return InspectionIntent("document_report_export_preview",scope=linked[3],goal_id=int(gid),
+                                        subject=linked[2],complete_observation=True)
         match = re.fullmatch(r"پیش[ ‌]نمایش گزارش برنامه ([0-9۰-۹٠-٩]{1,9}) در فایل (.+)", raw)
         if match and valid_report_path(match[2]):
             gid = match[1].translate(DIGITS)
             if not gid.startswith("0"):
                 return InspectionIntent("document_report_export_preview", scope=match[2], goal_id=int(gid))
+    elif raw.startswith("وضعیت گزارش تکمیل "):
+        match=re.fullmatch(r"وضعیت گزارش تکمیل ([1-9][0-9]{0,8})",raw.translate(DIGITS))
+        if match:return InspectionIntent("document_report_export_status",goal_id=int(match[1]))
     else:
         match = re.fullmatch(r"ت(?:ا|أ)یید ذخیره گزارش ([0-9a-f]{32})", raw)
         if match:

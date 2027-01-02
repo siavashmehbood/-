@@ -184,7 +184,11 @@ def verify_for_progress(runtime,plan_id,plan_proof,name,entry):
     """Prove an exact ledger link; caller already checked immutable parent."""
     rows=[r for r in runtime.goals.list() if r.get("id")==entry["observation_id"]]
     if len(rows)!=1:raise ValueError("مشاهدهٔ تکمیل مستقل یکتا یا موجود نیست.")
-    row=rows[0];b=_binding(row)
+    row=rows[0]
+    if row.get("kind")=="plan_task_report_evidence":
+        from runtime.plan_report_criterion import verify_for_progress as verify_report
+        return verify_report(row,plan_id,plan_proof,name,entry)
+    b=_binding(row)
     if (b["plan_id"]!=plan_id or b["plan_proof"]!=plan_proof or b["task"]!=name
             or b.get("completion_mode") not in FULL_MODES):
         raise ValueError("رسید مشاهده معیار تکمیل همین کار نیست.")

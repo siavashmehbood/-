@@ -104,5 +104,28 @@ class GoalStore:
         self._save(items)
         return row
 
+    def add_completed_report(self,parent,child,parent_replacement):
+        """One atomic insertion and progress CAS after verified publication.
+        No row is created by a preview; a crash before this commit leaves
+        only the exact no-clobber file, which may be reverified on fresh consent.
+        """
+        items=self._load()
+        parents=[i for i in items if i.get("id")==parent.get("id")]
+        next_id=max((int(i.get("id",0)) for i in items),default=0)+1
+        if (len(parents)!=1 or parents[0]!=parent or child.get("id")!=next_id
+                or child.get("kind")!="plan_task_report_evidence" or child.get("status")!="completed"):
+            return None
+        old=parent["parameters"]
+        if (parent_replacement.get("receipt")!=old["receipt"] or parent_replacement.get("proof")!=old["proof"]
+                or parent_replacement.get("reported")!=old["reported"]):
+            return None
+        now=datetime.now().isoformat(timespec="seconds")
+        row={**child,"created_at":now,"updated_at":now}
+        parents[0]["parameters"]=parent_replacement
+        parents[0]["updated_at"]=now
+        items.append(row)
+        self._save(items)
+        return row
+
     def complete(self, goal_id):
         return self.update(goal_id, status='completed')
