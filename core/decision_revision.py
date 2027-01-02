@@ -10,6 +10,7 @@ from core.persian_numbers import DIGITS, WORD, parse_word_number
 from core.persian_text import ambiguous_action_text, hidden_numeric_boundary, normalize_prose, literal_spans
 
 KEY = "document_decision_context"
+ACADEMIC_PREVIEW_KEY = "academic_tracking_preview"
 DOMAINS = {
     "document_quote_decision": ("quantity", "budget", "deadline", "allocation_mode"),
     "document_grade_target": ("grade_target", "grade_step", "grade_fixed_component", "grade_fixed_score"),

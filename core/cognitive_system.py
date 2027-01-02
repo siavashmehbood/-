@@ -163,7 +163,7 @@ class CognitiveSystem:
                 self.last_output = self.unified_output()
                 return str(result)
         preflight = prepare_turn(self.pipeline, request)
-        from core.decision_revision import KEY as DECISION_KEY
+        from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
         from runtime.decision_revision import retain_context, revise
         if preflight.decision_patch is not None:
             if request.modality=="voice":
@@ -185,10 +185,19 @@ class CognitiveSystem:
             intent=preflight.inspection
             if request.modality=="voice" and intent.action!="status":
                 return self._defer_voice_action(preflight,"voice_inspection_goal")
+            decision=refs.get(DECISION_KEY)
+            preview=refs.get(ACADEMIC_PREVIEW_KEY)
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight,"inspection_goal")
-            answer,verification=self.runtime.handle_inspection_goal(intent)
+            if intent.action.startswith("document_academic_tracking_"):
+                from runtime.document_progress import academic_tracking_transition
+                answer,verification,pending=academic_tracking_transition(self.runtime,intent,decision,preview)
+                if pending is not None:
+                    refs[ACADEMIC_PREVIEW_KEY]=pending
+                    state.save(self.dialogue.state_path)
+            else:
+                answer,verification=self.runtime.handle_inspection_goal(intent)
             if verification=="PASS":
                 retained=retain_context(self.runtime,intent)
                 if retained is not None:
