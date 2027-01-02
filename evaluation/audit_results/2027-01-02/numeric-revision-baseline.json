@@ -1,0 +1,405 @@
+{
+  "base_commit": "25486fb41ac4fd8163b2817cea660f390dc621f8",
+  "transcript": [
+    {
+      "input": "اگه هزینه ۲۰ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 2c018951226c4f3c653960a1c8490a63ad90cb583d26055dc59faa7afd1fdc03\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 745052e9aa529c343148e47eb00efcd3b5f82ba47bca4b0dfa48579e128397c1\nفرض انتخابی تو: اول درآمد، دوم هزینه، دوره و دامنه یکسان؛ واحد اعلام‌شده نه واحد کشف‌شده.\nنتیجه پایه:\nهزینه: 60 تومان | مازاد درآمد بر هزینه: 120 تومان\nنسبت مازاد به درآمد: 200/3 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: 20 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 20 تومان.\nسناریو با افزایش فرضی هزینه 50 درصد (درآمد ثابت):\nهزینه: 90 تومان | مازاد درآمد بر هزینه: 90 تومان\nنسبت مازاد به درآمد: 50 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: -10 تومان\nشرط عددی برقرار نیست؛ حداقل افزایش درآمد یا کاهش هزینه لازم: 10 تومان.\nمازاد محاسباتی لزوماً سود واقعی نیست؛ پوشش همه درآمدها، هزینه‌ها یا آینده را تأیید نمی‌کند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 14eb6be9b6d4104260c17312f52c460cfb23341203dd4d63e8c30c40ba1def1a",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "net_threshold",
+          "metric": "total",
+          "threshold": "100",
+          "cost_increase": "50"
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "2c018951226c4f3c653960a1c8490a63ad90cb583d26055dc59faa7afd1fdc03",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "745052e9aa529c343148e47eb00efcd3b5f82ba47bca4b0dfa48579e128397c1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "base": {
+            "cost": "60",
+            "net": "120",
+            "margin_percent": "200/3",
+            "threshold": "100",
+            "slack": "20",
+            "meets": true,
+            "additional_cost_capacity": "20",
+            "required_cost_reduction_or_revenue_increase": "0"
+          },
+          "scenario": {
+            "cost_increase_percent": "50",
+            "cost": "90",
+            "net": "90",
+            "margin_percent": "50",
+            "threshold": "100",
+            "slack": "-10",
+            "meets": false,
+            "additional_cost_capacity": "0",
+            "required_cost_reduction_or_revenue_increase": "10"
+          }
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "14eb6be9b6d4104260c17312f52c460cfb23341203dd4d63e8c30c40ba1def1a"
+      },
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگه هزینه ۲۰ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "حداقل مازاد رو ۸۰ کن",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگه ۲۰ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "حداقل مازاد رو ۸۰ ریال کن",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «حداقل مازاد رو ۸۰ کن».",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگه هزینه ۲۲٫۵ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "حداقل مازاد رو ۱۰۶٫۵ تومن کن",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «حداقل مازاد رو ۸۰ کن».",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگر بدون افزایش هزینه باشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگه هزینه ۰ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "سلام",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "حداقل مازاد رو ۸۰ کن",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «حداقل مازاد رو ۸۰ ریال کن».",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 2c018951226c4f3c653960a1c8490a63ad90cb583d26055dc59faa7afd1fdc03\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 745052e9aa529c343148e47eb00efcd3b5f82ba47bca4b0dfa48579e128397c1\nفرض انتخابی تو: اول درآمد، دوم هزینه، دوره و دامنه یکسان؛ واحد اعلام‌شده نه واحد کشف‌شده.\nنتیجه پایه:\nهزینه: 60 تومان | مازاد درآمد بر هزینه: 120 تومان\nنسبت مازاد به درآمد: 200/3 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: 20 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 20 تومان.\nسناریو با افزایش فرضی هزینه 50 درصد (درآمد ثابت):\nهزینه: 90 تومان | مازاد درآمد بر هزینه: 90 تومان\nنسبت مازاد به درآمد: 50 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: -10 تومان\nشرط عددی برقرار نیست؛ حداقل افزایش درآمد یا کاهش هزینه لازم: 10 تومان.\nمازاد محاسباتی لزوماً سود واقعی نیست؛ پوشش همه درآمدها، هزینه‌ها یا آینده را تأیید نمی‌کند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 14eb6be9b6d4104260c17312f52c460cfb23341203dd4d63e8c30c40ba1def1a",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "net_threshold",
+          "metric": "total",
+          "threshold": "100",
+          "cost_increase": "50"
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "2c018951226c4f3c653960a1c8490a63ad90cb583d26055dc59faa7afd1fdc03",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "745052e9aa529c343148e47eb00efcd3b5f82ba47bca4b0dfa48579e128397c1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "base": {
+            "cost": "60",
+            "net": "120",
+            "margin_percent": "200/3",
+            "threshold": "100",
+            "slack": "20",
+            "meets": true,
+            "additional_cost_capacity": "20",
+            "required_cost_reduction_or_revenue_increase": "0"
+          },
+          "scenario": {
+            "cost_increase_percent": "50",
+            "cost": "90",
+            "net": "90",
+            "margin_percent": "50",
+            "threshold": "100",
+            "slack": "-10",
+            "meets": false,
+            "additional_cost_capacity": "0",
+            "required_cost_reduction_or_revenue_increase": "10"
+          }
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "14eb6be9b6d4104260c17312f52c460cfb23341203dd4d63e8c30c40ba1def1a"
+      },
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگه هزینه ۲۰ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "حداقل مازاد رو ۸۰ کن",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «حداقل مازاد رو ۸۰ ریال کن».",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 2c018951226c4f3c653960a1c8490a63ad90cb583d26055dc59faa7afd1fdc03\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 745052e9aa529c343148e47eb00efcd3b5f82ba47bca4b0dfa48579e128397c1\nفرض انتخابی تو: اول درآمد، دوم هزینه، دوره و دامنه یکسان؛ واحد اعلام‌شده نه واحد کشف‌شده.\nنتیجه پایه:\nهزینه: 60 تومان | مازاد درآمد بر هزینه: 120 تومان\nنسبت مازاد به درآمد: 200/3 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: 20 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 20 تومان.\nسناریو با افزایش فرضی هزینه 50 درصد (درآمد ثابت):\nهزینه: 90 تومان | مازاد درآمد بر هزینه: 90 تومان\nنسبت مازاد به درآمد: 50 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: -10 تومان\nشرط عددی برقرار نیست؛ حداقل افزایش درآمد یا کاهش هزینه لازم: 10 تومان.\nمازاد محاسباتی لزوماً سود واقعی نیست؛ پوشش همه درآمدها، هزینه‌ها یا آینده را تأیید نمی‌کند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 14eb6be9b6d4104260c17312f52c460cfb23341203dd4d63e8c30c40ba1def1a",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "net_threshold",
+          "metric": "total",
+          "threshold": "100",
+          "cost_increase": "50"
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "2c018951226c4f3c653960a1c8490a63ad90cb583d26055dc59faa7afd1fdc03",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "745052e9aa529c343148e47eb00efcd3b5f82ba47bca4b0dfa48579e128397c1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "base": {
+            "cost": "60",
+            "net": "120",
+            "margin_percent": "200/3",
+            "threshold": "100",
+            "slack": "20",
+            "meets": true,
+            "additional_cost_capacity": "20",
+            "required_cost_reduction_or_revenue_increase": "0"
+          },
+          "scenario": {
+            "cost_increase_percent": "50",
+            "cost": "90",
+            "net": "90",
+            "margin_percent": "50",
+            "threshold": "100",
+            "slack": "-10",
+            "meets": false,
+            "additional_cost_capacity": "0",
+            "required_cost_reduction_or_revenue_increase": "10"
+          }
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "14eb6be9b6d4104260c17312f52c460cfb23341203dd4d63e8c30c40ba1def1a"
+      },
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    },
+    {
+      "input": "اگه هزینه ۲۰ درصد بیشتر بشه چی؟",
+      "answer": "UNKNOWN: برای این سؤال در دانش و شواهد محلی اطلاعات کافی ندارم؛ نمی‌خواهم حدس را به‌عنوان واقعیت بگویم.",
+      "receipt": null,
+      "scope": null,
+      "tools": [],
+      "unchanged_goals": true,
+      "passed": false
+    }
+  ],
+  "passed": false
+}

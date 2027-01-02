@@ -164,7 +164,7 @@ class CognitiveSystem:
                 return str(result)
         preflight = prepare_turn(self.pipeline, request)
         from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
-        from runtime.decision_revision import retain_context, revise
+        from runtime.decision_revision import retain_context, revise_with_receipt
         from core.progress_followup import KEY as PROGRESS_KEY
         from core.report_export import KEY as EXPORT_KEY
         from core.user_plan import KEY as USER_PLAN_KEY
@@ -196,7 +196,7 @@ class CognitiveSystem:
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight,"inspection_goal")
-            answer,verification,retained,intent=revise(self.runtime,preflight.decision_patch,context)
+            answer,verification,retained,intent,numeric_receipt=revise_with_receipt(self.runtime,preflight.decision_patch,context)
             if retained is not None:
                 refs[DECISION_KEY]=retained
                 state.save(self.dialogue.state_path)
@@ -204,6 +204,7 @@ class CognitiveSystem:
             self.last_answer=answer
             self.last_output={"answer":answer,"inspection_goal":{"action":intent.action if intent else "decision_revision",
                               "id":intent.goal_id if intent else 0,"verification":verification,"revision":True}}
+            if numeric_receipt is not None:self.last_output["numeric_evidence_receipt"]=numeric_receipt
             return answer
         if preflight.inspection is not None:
             intent=preflight.inspection
@@ -282,7 +283,7 @@ class CognitiveSystem:
                 state.save(self.dialogue.state_path)
                 answer+="\nمی‌توانی در ادامه دربارهٔ همین برنامه بپرسی: «چی مونده؟» یا گزارش صریحی مثل «نام کار رو انجام دادم» بفرستی."
             if verification=="PASS":
-                retained=retain_context(self.runtime,intent)
+                retained=retain_context(self.runtime,intent,numeric_receipt=numeric_receipt)
                 if retained is not None:
                     refs[DECISION_KEY]=retained
                     state.save(self.dialogue.state_path)
