@@ -55,7 +55,7 @@ class Workflow:
         return goal["scope"] if self.kind=="scoped_inventory" else [goal["scope"],goal["parameters"]]
 
     def bound_sources(self):
-        return self.kind in {"csv_comparison","text_evidence"}
+        return self.kind in {"csv_comparison","text_evidence","linked_csv_analysis"}
 
     def valid_summary(self,value,goal,index=None):
         if self.bound_sources():
@@ -100,7 +100,9 @@ class Workflow:
         if self.kind=="csv_comparison":
             first,second=(evidence[str(i)]["observation"] for i in (5,6))
             return self.format_comparison(gid,goal,first,second)
-        return self.format_report(gid,goal["scope"],evidence[str(len(self.stages))])
+        summary=evidence[str(len(self.stages))]
+        if self.kind=="linked_csv_analysis":summary=summary["observation"]
+        return self.format_report(gid,goal["scope"],summary)
 
     def format_comparison(self,gid,goal,first,second):
         a,b=Fraction(first["overall"]["total"]),Fraction(second["overall"]["total"])
@@ -158,6 +160,11 @@ WORKFLOWS={
      ReadStage(0,False,1),ReadStage(1,False,2)))
 }
 
+# Reserved synthetic view used only by the consent-bound plan observation.
+# The persisted linked row uses a different kind, never a generic goal.
+LINKED_CSV=Workflow("linked_csv_analysis","verified-csv-analysis","scoped_csv_rows","scoped_csv_summary",
+                    "csv_changed_replan","فقط فایل و ستون‌های صریح؛ سه مشاهدهٔ سازگار.")
+
 def workflow_for(goal):
-    spec=WORKFLOWS.get(goal.get("kind"))
+    spec=LINKED_CSV if goal.get("kind")==LINKED_CSV.kind else WORKFLOWS.get(goal.get("kind"))
     return spec if spec and spec.accepts(goal) else None

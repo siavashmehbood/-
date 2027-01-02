@@ -18,7 +18,7 @@ VALUE=re.compile(r"-?[0-9]{1,24}(?:/[1-9][0-9]{0,20})?")
 
 def _read(root,scope):
     from tools.scoped_file import read_scoped_bytes
-    return read_scoped_bytes(root,scope,valid_csv_scope,MAX_BYTES)
+    return read_scoped_bytes(root,scope,valid_csv_scope,MAX_BYTES,deny_hardlinks=True)
 
 def scan(root,scope,column,group=""):
     if not valid_column(column) or (group and not valid_column(group)) or column==group:

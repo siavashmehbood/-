@@ -1,4 +1,4 @@
-"""Associate a verified scoped lexical read with one explicit ready plan task.
+"""Associate a verified scoped lexical or numeric read with one explicit ready plan task.
 
 The plan and its user reports are immutable here. A separate GoalStore row
 holds consent-bound scope and the existing runner's evidence identity.
@@ -10,21 +10,26 @@ import stat
 
 from core.document_reasoning import norm_key
 from core.goal_workflows import workflow_for
-from core.inspection_goal import valid_text_scope, valid_text_query
+from core.inspection_goal import valid_text_scope, valid_text_query, valid_csv_scope, valid_column
 from persistence import StateCorruptionError
 from tools.scoped_inventory import _safe_stat
 from tools.scoped_text import MAX_BYTES
-from tools.scoped_csv import valid_digest
+from tools.scoped_csv import valid_digest, MAX_BYTES as CSV_MAX_BYTES
 
 KIND="plan_task_text_evidence"
+CSV_KIND="plan_task_csv_evidence"
+KINDS={KIND,CSV_KIND}
 CRITERION="three_consistent_lexical_observations"
+CSV_CRITERION="three_consistent_numeric_observations"
+CSV_MODE="exact_csv"
+FULL_MODES={CSV_MODE,"exact_search"}
 MAX_PER_PLAN=8
 COMPLETION_MODE="exact_search"
 
 
-def _stamp(root,scope):
+def _stamp(root,scope,*,csv=False):
     """Metadata only: scope/identity, not contents, before and after stages."""
-    if not valid_text_scope(scope):raise ValueError("مسیر فایل معتبر نیست.")
+    if not (valid_csv_scope(scope) if csv else valid_text_scope(scope)):raise ValueError("مسیر فایل معتبر نیست.")
     if any(re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])",p.split(".")[0],re.I) for p in scope.split("/")):
         raise ValueError("نام دستگاه به جای فایل مجاز نیست.")
     root=Path(root).resolve(strict=True);current=root;out=[]
@@ -37,7 +42,7 @@ def _stamp(root,scope):
             if not stat.S_ISDIR(st.st_mode):raise PermissionError("unsafe directory")
             out.append([st.st_dev,st.st_ino])
         else:
-            if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_BYTES or st.st_nlink!=1:
+            if not stat.S_ISREG(st.st_mode) or st.st_size>(CSV_MAX_BYTES if csv else MAX_BYTES) or st.st_nlink!=1:
                 raise PermissionError("invalid text file or link")
             out.append([st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns])
     return out
@@ -52,9 +57,12 @@ def _parent(runtime,gid):
     return row,params,problem
 
 
-def _ready(runtime,gid,task,scope,query,*,full=False):
+def _ready(runtime,gid,task,scope,query="",*,full=False,column=None,group=""):
     from runtime.document_progress import _context_from_row
-    if type(gid) is not int or gid<1 or not valid_text_query(task) or not valid_text_scope(scope) or not valid_text_query(query):
+    csv=column is not None
+    valid=(full and valid_csv_scope(scope) and valid_column(column) and isinstance(group,str)
+           and (not group or valid_column(group)) and column!=group and not query) if csv else (valid_text_scope(scope) and valid_text_query(query))
+    if type(gid) is not int or gid<1 or not valid_text_query(task) or not valid:
         raise ValueError("شناسه برنامه، نام کار، مسیر یا واژه‌ها معتبر نیستند.")
     row,params,problem=_parent(runtime,gid)
     context=_context_from_row(runtime,row)
@@ -67,12 +75,20 @@ def _ready(runtime,gid,task,scope,query,*,full=False):
     if name in reported:raise ValueError("کار قبلاً تکمیل گزارش شده است؛ مشاهده تازه‌ای برای قدم آماده اجرا نمی‌کنم.")
     if any(a not in done for a,b in problem["dependencies"] if b==name):
         raise ValueError("ابتدا تکمیل پیشنیازهای همین کار را گزارش کن؛ مشاهده اجرا نشد.")
-    stamp=_stamp(runtime.root,scope)
+    stamp=_stamp(runtime.root,scope,csv=csv)
     binding={"version":2 if full else 1,"plan_id":gid,"task":name,"plan_proof":context["receipt_proof"],
              "progress_proof":context["progress_proof"],"scope":scope,"query":query,
              "criterion":CRITERION,"file_stamp":stamp}
-    if full:binding["completion_mode"]=COMPLETION_MODE
+    if csv:
+        binding.pop("query")
+        binding.update(version=3,column=column,group=group,criterion=CSV_CRITERION,completion_mode=CSV_MODE)
+    elif full:binding["completion_mode"]=COMPLETION_MODE
     return row,context,binding
+
+
+def _recheck(runtime,b):
+    return _ready(runtime,b["plan_id"],b["task"],b["scope"],b.get("query",""),
+                  full=b.get("completion_mode") in FULL_MODES,column=b.get("column"),group=b.get("group",""))
 
 
 def _title(binding):
@@ -94,23 +110,30 @@ def _preview(binding,nonce):
 def _view(row,binding):
     # Reserved linked child is not a generic runnable text_evidence goal.
     # The same existing scoped runner receives only its approved read view.
+    if binding.get("version")==3:
+        return {"id":row["id"],"scope":binding["scope"],"kind":"linked_csv_analysis",
+                "parameters":{"column":binding["column"],"group":binding["group"]}}
     return {"id":row["id"],"scope":binding["scope"],"kind":"text_evidence","parameters":{"query":binding["query"]}}
 
 
 def _binding(row):
     from runtime.document_progress import _digest
     p=row.get("parameters")
-    if (row.get("kind")!=KIND or row.get("status") not in {"interactive","completed"} or type(row.get("id")) is not int
+    if (row.get("kind") not in KINDS or row.get("status") not in {"interactive","completed"} or type(row.get("id")) is not int
             or not isinstance(p,dict) or set(p)!={"binding","binding_proof","completion"}):
         raise ValueError("رسید مشاهده معتبر نیست.")
     b=p["binding"]
     common={"version","plan_id","task","plan_proof","progress_proof","scope","query","criterion","file_stamp"}
     if (not isinstance(b,dict) or type(b.get("version")) is not int
             or not ((b["version"]==1 and set(b)==common)
-                    or (b["version"]==2 and set(b)==common|{"completion_mode"} and b["completion_mode"]==COMPLETION_MODE))
+                    or (b["version"]==2 and set(b)==common|{"completion_mode"} and b["completion_mode"]==COMPLETION_MODE)
+                    or (b["version"]==3 and set(b)==(common-{"query"})|{"completion_mode","column","group"} and b["completion_mode"]==CSV_MODE))
+            or row["kind"]!=(CSV_KIND if b["version"]==3 else KIND)
             or type(b["plan_id"]) is not int or b["plan_id"]<1
             or not valid_text_query(b["task"]) or not valid_digest(b["plan_proof"]) or not valid_digest(b["progress_proof"])
-            or not valid_text_scope(b["scope"]) or not valid_text_query(b["query"]) or b["criterion"]!=CRITERION
+            or (not (valid_csv_scope(b["scope"]) and valid_column(b["column"]) and isinstance(b["group"],str)
+                      and (not b["group"] or valid_column(b["group"])) and b["column"]!=b["group"] and b["criterion"]==CSV_CRITERION)
+                if b["version"]==3 else not (valid_text_scope(b["scope"]) and valid_text_query(b["query"]) and b["criterion"]==CRITERION))
             or not isinstance(b["file_stamp"],list) or len(b["file_stamp"])!=len(b["scope"].split("/"))+1
             or any(not isinstance(s,list) or len(s)!=(5 if i==len(b["file_stamp"])-1 else 2)
                    or any(type(x) is not int for x in s) for i,s in enumerate(b["file_stamp"]))
@@ -134,8 +157,10 @@ def _completion(binding,state,spec):
             or not valid_digest(state.get("plan_identity"))):
         raise ValueError("هر سه مشاهده قابل تأیید نیست.")
     ev=state["evidence"][str(len(spec.stages))]["observation"]
-    value={"runner_identity":state["plan_identity"],"evidence_proof":_digest(state["evidence"]),
-           "file_digest":ev["digest"],"match_count":ev["match_count"],"line_count":ev["line_count"]}
+    value={"runner_identity":state["plan_identity"],"evidence_proof":_digest(state["evidence"]),"file_digest":ev["digest"]}
+    if binding["version"]==3:
+        value.update(overall=ev["overall"],groups=ev["groups"])
+    else:value.update(match_count=ev["match_count"],line_count=ev["line_count"])
     return {**value,"proof":_digest({"binding":binding,"completion":value})}
 
 
@@ -147,9 +172,11 @@ def _validated_child(runtime,row,binding):
     if row["parameters"]["completion"]!=completion:
         raise ValueError("رسید نهایی مشاهده تغییر کرده یا قابل تأیید نیست.")
     receipt={"observation_id":row["id"],"plan_id":binding["plan_id"],"task":binding["task"],
-             "scope":binding["scope"],"query":binding["query"],"criterion":CRITERION,
+             "scope":binding["scope"],"criterion":binding["criterion"],
              "plan_proof":binding["plan_proof"],"authorized_progress_proof":binding["progress_proof"],**completion}
-    if binding.get("completion_mode")==COMPLETION_MODE:receipt["completion_mode"]=COMPLETION_MODE
+    if binding["version"]==3:receipt.update(column=binding["column"],group=binding["group"])
+    else:receipt["query"]=binding["query"]
+    if binding.get("completion_mode") in FULL_MODES:receipt["completion_mode"]=binding["completion_mode"]
     return receipt,state,spec,view
 
 
@@ -159,7 +186,7 @@ def verify_for_progress(runtime,plan_id,plan_proof,name,entry):
     if len(rows)!=1:raise ValueError("مشاهدهٔ تکمیل مستقل یکتا یا موجود نیست.")
     row=rows[0];b=_binding(row)
     if (b["plan_id"]!=plan_id or b["plan_proof"]!=plan_proof or b["task"]!=name
-            or b.get("completion_mode")!=COMPLETION_MODE):
+            or b.get("completion_mode") not in FULL_MODES):
         raise ValueError("رسید مشاهده معیار تکمیل همین کار نیست.")
     try:receipt,_,_,_=_validated_child(runtime,row,b)
     except (OSError,AttributeError,TypeError,KeyError,StateCorruptionError) as exc:
@@ -173,7 +200,7 @@ def _validated_result(runtime,row,binding):
     if params["proof"]!=binding["plan_proof"] or binding["task"] not in problem["tasks"]:
         raise ValueError("رسید برنامه یا نام کار تغییر کرده است.")
     receipt,state,spec,view=_validated_child(runtime,row,binding)
-    if binding.get("completion_mode")==COMPLETION_MODE:
+    if binding.get("completion_mode") in FULL_MODES:
         receipt["completion_active"]=params.get("verified",{}).get(binding["task"])=={"observation_id":row["id"],"proof":receipt["proof"]}
     return receipt,state,spec,view
 
@@ -181,11 +208,11 @@ def _validated_result(runtime,row,binding):
 def _result_text(runtime,row,binding,*,existing):
     receipt,state,spec,view=_validated_result(runtime,row,binding)
     intro=("رسید قبلی بدون خواندن تازه بازیابی شد." if existing else "مشاهدهٔ خواندنی کار با سه مشاهده سازگار تأیید شد.")
-    if binding.get("completion_mode")==COMPLETION_MODE:
+    if binding.get("completion_mode") in FULL_MODES:
         if receipt["completion_active"]:
             caveat="معیار صریح تکمیل همین کار با رسید مستقل ثبت شده است؛ گزارش کاربر یا تکمیل کار دیگر ثبت نشد."
         else:
-            caveat="معیار جستجو در زمان مشاهده تأیید شد؛ تکمیل مستقل فعال این کار نیست (مثلاً پس از بازگشایی)."
+            caveat=("معیار تحلیل" if binding["version"]==3 else "معیار جستجو")+" در زمان مشاهده تأیید شد؛ تکمیل مستقل فعال این کار نیست (مثلاً پس از بازگشایی)."
         caveat+=" این شاهد تاریخی است؛ تازگی فعلی فایل یا حقیقت محتوای آن را ادعا نمی‌کنم."
     else:
         caveat=("این فقط نتیجهٔ جستجوی مشخص است (حتی اگر تطابق صفر باشد)؛ انجام کل کار یا کارهای دیگر را تأیید نمی‌کند. "
@@ -200,7 +227,7 @@ def _matches(runtime,binding):
     from runtime.document_progress import _digest
     rows=[];total=0;proof=_digest(binding)
     for r in runtime.goals.list():
-        if r.get("kind")!=KIND:continue
+        if r.get("kind") not in KINDS:continue
         p=r.get("parameters")
         b=p.get("binding") if isinstance(p,dict) else None
         if isinstance(b,dict) and b.get("plan_id")==binding["plan_id"]:total+=1
@@ -216,7 +243,7 @@ def plan_observation_summary(runtime,row,params,problem):
     """Read only historical receipts; no fresh file content or task mutation."""
     related=[]
     for r in runtime.goals.list():
-        if r.get("kind")!=KIND:continue
+        if r.get("kind") not in KINDS:continue
         p=r.get("parameters");b=p.get("binding") if isinstance(p,dict) else None
         hint=isinstance(r.get("title"),str) and r["title"].startswith(f"مشاهده برنامه {row['id']} کار ")
         if not hint and (not isinstance(b,dict) or b.get("plan_id")!=row["id"]):continue
@@ -231,8 +258,9 @@ def plan_observation_summary(runtime,row,params,problem):
             if r["status"]=="completed":
                 receipt,_,_,_=_validated_result(runtime,r,b)
                 label=("؛ معیار تکمیل مستقل فعال" if receipt.get("completion_active") else
-                       "؛ معیار تاریخی، تکمیل فعال نیست" if b.get("completion_mode")==COMPLETION_MODE else "")
-                lines.append(f"• {b['task']} | مشاهده {r['id']} تأییدشدهٔ تاریخی؛ {receipt['match_count']} سطر منطبق{label}؛ وضعیت مشاهده {r['id']}")
+                       "؛ معیار تاریخی، تکمیل فعال نیست" if b.get("completion_mode") in FULL_MODES else "")
+                metric=(f"{receipt['overall']['count']} سطر عددی، جمع {receipt['overall']['total']}" if b["version"]==3 else f"{receipt['match_count']} سطر منطبق")
+                lines.append(f"• {b['task']} | مشاهده {r['id']} تأییدشدهٔ تاریخی؛ {metric}{label}؛ وضعیت مشاهده {r['id']}")
             else:lines.append(f"• {b['task']} | مشاهده {r['id']} هنوز تأیید نهایی نشده.")
         except (ValueError,KeyError,TypeError,ArithmeticError,StateCorruptionError,AttributeError,OSError):
             lines.append(f"• مشاهده {r.get('id','?')} قابل تأیید نیست.")
@@ -249,8 +277,8 @@ def execute_bound(runtime,binding):
     attempted=False
     try:
         b=binding
-        full=b.get("completion_mode")==COMPLETION_MODE
-        parent,context,current=_ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)
+        full=b.get("completion_mode") in FULL_MODES
+        parent,context,current=_recheck(runtime,b)
         if current!=binding:
             raise ValueError("برنامه، گزارش پیشرفت یا هویت فایل تغییر کرده؛ دوباره پیش‌نمایش بگیر.")
         prior=_matches(runtime,current)
@@ -261,14 +289,14 @@ def execute_bound(runtime,binding):
                 answer,receipt=_result_text(runtime,row,current,existing=True)
                 return answer,"PASS",receipt,context
         else:
-            row=runtime.goals.add(_title(current),status="interactive",scope=current["scope"],kind=KIND,parameters=_parameters(current))
+            row=runtime.goals.add(_title(current),status="interactive",scope=current["scope"],kind=CSV_KIND if current["version"]==3 else KIND,parameters=_parameters(current))
         # Check current binding before and after every authorized stage.
         for _ in range(3):
-            if _ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)[2]!=current:
+            if _recheck(runtime,b)[2]!=current:
                 raise ValueError("برنامه یا فایل هنگام مشاهده تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
             attempted=True
             state,spec,_=_runner(runtime,row,current,advance=True)
-            if _ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)[2]!=current:
+            if _recheck(runtime,b)[2]!=current:
                 raise ValueError("برنامه یا فایل هنگام مشاهده تغییر کرد؛ موفقیت اعلام نمی‌کنم.")
             if state.get("status")!="running":break
         if state.get("status")!="completed":
@@ -300,10 +328,11 @@ def transition(runtime,intent,pending):
     try:
         if intent.action=="plan_observation_invalid":
             return ("دستور دقیق: «پیش نمایش مشاهده برنامه ۴ کار بررسی داده؛ جستجوی واژه های فروش در فایل notes.txt». "
-                    "فقط فایل نسبی TXT/MD، نام کار آماده و واژه‌های مشخص.","NOT_EXECUTED",None,None,None)
+                    "برای تحلیل عددی: «پیش نمایش مشاهده برنامه ۴ کار بررسی داده؛ تحلیل فایل sales.csv ستون مبلغ؛ بدون گروه بندی؛ معیار تکمیل همین کار: همین تحلیل». "
+                    "برای گروه بندی، صریحاً «گروه بندی ستون دسته» را جایگزین کن.","NOT_EXECUTED",None,None,None)
         if intent.action=="plan_observation_status":
             rows=[r for r in runtime.goals.list() if r.get("id")==intent.goal_id]
-            if len(rows)!=1 or rows[0].get("kind")!=KIND:raise ValueError("مشاهده مرتبط با برنامه پیدا نشد.")
+            if len(rows)!=1 or rows[0].get("kind") not in KINDS:raise ValueError("مشاهده مرتبط با برنامه پیدا نشد.")
             row=rows[0];b=_binding(row);parent,params,problem=_parent(runtime,b["plan_id"])
             if params["proof"]!=b["plan_proof"] or b["task"] not in problem["tasks"]:raise ValueError("انتساب مشاهده قابل تأیید نیست.")
             if row["status"]!="completed":
@@ -311,16 +340,25 @@ def transition(runtime,intent,pending):
             answer,receipt=_result_text(runtime,row,b,existing=True)
             return answer,"PASS",None,receipt,None
         if intent.action=="plan_observation_preview":
-            _,_,b=_ready(runtime,intent.goal_id,intent.subject,intent.scope,intent.query,full=intent.complete_observation)
+            _,_,b=_ready(runtime,intent.goal_id,intent.subject,intent.scope,intent.query,full=intent.complete_observation,
+                         column=intent.column if intent.kind=="linked_csv_analysis" else None,group=intent.group)
             prior=_matches(runtime,b)
             old=""
             if prior and prior[0]["status"]=="completed":
                 _validated_result(runtime,prior[0],b)
                 old="رسید همین مشاهده قبلاً ثبت شده؛ تأیید آن را بدون خواندن تازه بازیابی می‌کند.\n"
             preview=_preview(b,secrets.token_hex(16))
+            if b["version"]==3:
+                group=f"گروه بندی ستون {b['group']}" if b["group"] else "بدون گروه بندی"
+                return (f"پیش‌نمایش مشاهده کار «{b['task']}» در برنامه {b['plan_id']}\n"
+                        f"فقط فایل {b['scope']} | ستون عددی: {b['column']} | {group}\n"
+                        "معیار کامل همین کار همین تحلیل دقیق است: تعداد، جمع، میانگین، کمینه و بیشینه با سه مشاهده سازگار. "
+                        "سطر نامعتبر یا تغییر فایل مانع تکمیل است. هنوز محتوای فایل خوانده نشده.\n"
+                        +f"برای اجازهٔ همین مشاهده تایپ کن: «تایید مشاهده برنامه {preview['token']}».",
+                        "NOT_EXECUTED",preview,None,None)
             consent_text=("طبق انتخاب صریح تو، همین جستجوی تأییدشده معیار کامل همین کار است (صفر تطابق هم پایان معتبر جستجوست). "
                           "پس از تأیید واقعی فقط تکمیل مستقل همین معیار ثبت می‌شود و پیشنیازهای بعدی بر این اساس بررسی می‌شوند."
-                          if b.get("completion_mode")==COMPLETION_MODE else "این فقط مشاهده خواندنی است و کل کار یا تکمیل آن را اثبات نمی‌کند.")
+                          if b.get("completion_mode") in FULL_MODES else "این فقط مشاهده خواندنی است و کل کار یا تکمیل آن را اثبات نمی‌کند.")
             return (f"پیش‌نمایش مشاهده کار «{b['task']}» در برنامه {b['plan_id']}\n"
                     f"فقط فایل {b['scope']} | واژه‌ها: {b['query']}\n"
                     "معیار موفقیت: سه مشاهدهٔ سازگارِ جستجوی واژگانی؛ صفر تطابق هم نتیجهٔ معتبر جستجوست. "
@@ -334,8 +372,7 @@ def transition(runtime,intent,pending):
                 or any(c not in "0123456789abcdef" for c in pending["nonce"]) or intent.query!=pending["token"]):
             raise ValueError("پیش‌نمایش فعال یا کد تأیید مشاهده معتبر نیست.")
         b=pending["binding"]
-        full=b.get("completion_mode")==COMPLETION_MODE
-        parent,context,current=_ready(runtime,b["plan_id"],b["task"],b["scope"],b["query"],full=full)
+        parent,context,current=_recheck(runtime,b)
         if _preview(current,pending["nonce"])!=pending:
             raise ValueError("برنامه، گزارش پیشرفت یا هویت فایل تغییر کرده؛ دوباره پیش‌نمایش بگیر.")
         answer,verified,receipt,context=execute_bound(runtime,current)
