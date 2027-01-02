@@ -167,6 +167,7 @@ class CognitiveSystem:
         from runtime.decision_revision import retain_context, revise
         from core.progress_followup import KEY as PROGRESS_KEY
         from core.report_export import KEY as EXPORT_KEY
+        from core.user_plan import KEY as USER_PLAN_KEY
         from runtime.document_progress import dispatch_document_progress, follow_progress
         if preflight.progress_followup is not None:
             follow=preflight.progress_followup
@@ -208,12 +209,19 @@ class CognitiveSystem:
             decision=refs.get(DECISION_KEY)
             preview=refs.get(ACADEMIC_PREVIEW_KEY)
             export_preview=refs.get(EXPORT_KEY)
+            user_plan_preview=refs.get(USER_PLAN_KEY)
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight,"inspection_goal")
             selected=None
             artifact=None
-            if intent.action.startswith("document_report_export_"):
+            if intent.action.startswith("user_plan_"):
+                from runtime.user_plan import transition
+                answer,verification,pending,selected=transition(self.runtime,intent,user_plan_preview)
+                if pending is not None:
+                    refs[USER_PLAN_KEY]=pending
+                    state.save(self.dialogue.state_path)
+            elif intent.action.startswith("document_report_export_"):
                 from runtime.document_report_export import transition
                 export=transition(self.runtime,intent,export_preview)
                 answer,verification,artifact=export.answer,export.verification,export.receipt

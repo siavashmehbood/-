@@ -33,7 +33,9 @@ from core.progress_followup import KEY as PROGRESS_KEY
 
 from core.report_export import KEY as EXPORT_KEY
 
-SCOPE_KEYS = (EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+from core.user_plan import KEY as USER_PLAN_KEY
+
+SCOPE_KEYS = (USER_PLAN_KEY, EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 

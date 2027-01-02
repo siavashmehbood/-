@@ -1,7 +1,7 @@
-"""Track explicit user reports against an immutable historical schedule.
+"""Track explicit user reports against an immutable historical or declared schedule.
 
 No execution, no elapsed-time inference, no extra reads. The GoalStore is the
-only durable state. Replay validates the historical inputs and optimum before
+only durable state. Replay validates the source binding and optimum before
 displaying or mutating reports.
 """
 from dataclasses import replace
@@ -13,10 +13,20 @@ from core.document_reasoning import norm_key
 from persistence import StateCorruptionError
 from runtime.document_dossier import _parameters
 from runtime.document_schedule import dossier_problem, checked_schedule, schedule_text
+from runtime.user_plan import KIND as USER_KIND, SCOPE as USER_SCOPE, SOURCE as USER_SOURCE
 
 KIND="historical_document_schedule"
 SCOPE="historical_schedule_tracking"
 VERSION=1
+KINDS={KIND,USER_KIND}
+
+
+def _is_user(receipt):
+    return receipt.get("source")==USER_SOURCE
+
+
+def _kind_scope(receipt):
+    return (USER_KIND,USER_SCOPE) if _is_user(receipt) else (KIND,SCOPE)
 
 
 def _digest(value):
@@ -93,6 +103,8 @@ def _academic_text(receipt):
 
 def _title(receipt):
     # Binding to precise selected source, constraints and schedule.
+    if _is_user(receipt):
+        return f"پیگیری برنامه اعلام‌شده کاربر {receipt['declared']['goal']} | {_digest(receipt)}"
     return f"پیگیری برنامه مستند پرونده {receipt['dossier']} | {_digest(receipt)}"
 
 
@@ -123,15 +135,21 @@ def _validate_estimates(problem,reported,estimates):
 
 def _load(runtime,row):
     params=row.get("parameters")
-    if (row.get("kind")!=KIND or row.get("scope")!=SCOPE or row.get("status") not in {"interactive","cancelled"}
+    if (row.get("kind") not in KINDS or row.get("status") not in {"interactive","cancelled"}
             or not isinstance(params,dict) or set(params) not in ({"receipt","proof","reported"},
                                                                     {"receipt","proof","reported","estimates","progress_proof"})):
         raise ValueError("رسید برنامه معتبر نیست.")
     original=params["receipt"]
     if (not isinstance(original,dict) or params["proof"]!=_digest(original)
+            or (row.get("kind"),row.get("scope"))!=_kind_scope(original)
             or row.get("title")!=_title(original)):
         raise ValueError("رسید برنامه معتبر نیست.")
-    if "academic" in original:
+    if _is_user(original):
+        if set(params)!={"receipt","proof","reported","estimates","progress_proof"}:
+            raise ValueError("رسید پیشرفت برنامه اعلام‌شده معتبر نیست.")
+        from runtime.user_plan import restore_receipt
+        receipt,problem,result=restore_receipt(original)
+    elif "academic" in original:
         receipt,problem,result=_academic_receipt(runtime,original["academic"]["context"])
     else:
         receipt,problem,result=_receipt(runtime,original["dossier"],original["names"],original["workers"],original["deadline"])
@@ -148,12 +166,23 @@ def _load(runtime,row):
 def _format(row,params,problem,result,*,compact=False):
     reported=params["reported"]
     remaining=[n for n in problem["tasks"] if n not in reported]
-    text=[f"برنامه مستند {row['id']} | پرونده {params['receipt']['dossier']} | {'لغو شده' if row['status']=='cancelled' else 'در حال پیگیری'}",
+    receipt=params["receipt"]
+    direct=_is_user(receipt)
+    headline=(f"برنامه کاربر {row['id']} | هدف اعلام‌شده: {receipt['declared']['goal']}" if direct
+              else f"برنامه مستند {row['id']} | پرونده {receipt['dossier']}")
+    text=[headline+f" | {'لغو شده' if row['status']=='cancelled' else 'در حال پیگیری'}",
           f"گزارش‌شده توسط کاربر: {len(reported)} از {len(problem['tasks'])} کار",
           "تکمیل گزارش‌شده: "+("، ".join(reported) or "هیچ‌کدام"),
           "باقی‌مانده: "+("، ".join(remaining) or "هیچ‌کدام؛ همه به گزارش کاربر تمام شده‌اند"),
           "این گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم."]
-    if compact:
+    if direct:
+        text.append("منشأ: فقط هدف، کارها، مدت‌ها و پیشنیازهای اعلام‌شده توسط کاربر؛ شواهد مستقل ندارم.")
+        text.append("رسید اطلاعات اعلام‌شده: "+params["proof"][:16])
+        if compact:text.append(f"برای برنامهٔ کامل: «وضعیت برنامه {row['id']}».")
+        else:
+            text.extend(("برنامه اولیه (بدون تغییر):",schedule_text(problem,result)))
+            text.extend(f"پیشنیاز {t['name']}: "+("، ".join(t["prerequisites"]) or "بدون پیشنیاز") for t in receipt["declared"]["tasks"])
+    elif compact:
         text.append("رسید تاریخی: "+params["proof"][:16]+f"؛ برای برنامهٔ کامل: «وضعیت برنامه مستند {row['id']}».")
     else:
         text.extend(("برنامه اولیه (بدون تغییر):",schedule_text(problem,result),
@@ -165,11 +194,12 @@ def _format(row,params,problem,result,*,compact=False):
         text.append("کارهای آمادهٔ شروع بر اساس گزارش پیش‌نیازها: "+("، ".join(ready) or "هیچ‌کدام"))
     if "academic" in params["receipt"]:text.append(_academic_text(params["receipt"]))
     text.append("مبنای زمان باقی‌مانده (نه زمان سپری‌شده):")
+    duration_label="مدت اعلام‌شده اولیه" if direct else "مدت مستند اولیه"
     for n in remaining:
         if n in estimates:
-            text.append(f"• {n}: {estimates[n]} دقیقه برآورد کاربر؛ مدت مستند اولیه {problem['tasks'][n]} دقیقه.")
+            text.append(f"• {n}: {estimates[n]} دقیقه برآورد کاربر؛ {duration_label} {problem['tasks'][n]} دقیقه.")
         else:
-            text.append(f"• {n}: {problem['tasks'][n]} دقیقه مدت مستند اولیه؛ برآورد جدید ندارم.")
+            text.append(f"• {n}: {problem['tasks'][n]} دقیقه {duration_label}؛ برآورد جدید ندارم.")
     return "\n".join(text)
 
 
@@ -179,6 +209,7 @@ def _start(runtime,intent):
 
 
 def _identity(receipt):
+    if _is_user(receipt):return {"source":USER_SOURCE,"declared":receipt.get("declared")}
     identity={key:receipt.get(key) for key in ("dossier","names","workers","deadline")}
     academic=receipt.get("academic")
     if isinstance(academic,dict):
@@ -194,7 +225,7 @@ def _matching_rows(runtime,receipt):
     # do not evade corrupted receipts by creating a second copy.
     prior=[]
     for row in runtime.goals.list():
-        if row.get("kind")!=KIND:continue
+        if row.get("kind") not in KINDS:continue
         other=row.get("parameters")
         old=other.get("receipt") if isinstance(other,dict) else None
         same=isinstance(old,dict) and _identity(old)==_identity(receipt)
@@ -210,7 +241,8 @@ def _start_receipt(runtime,receipt,problem,result):
     if prior:
         row=prior[0];params,problem,result=_load(runtime,row)
     else:
-        row=runtime.goals.add(_title(receipt),status="interactive",kind=KIND,scope=SCOPE,parameters=params)
+        kind,scope=_kind_scope(receipt)
+        row=runtime.goals.add(_title(receipt),status="interactive",kind=kind,scope=scope,parameters=params)
     return (_format(row,params,problem,result)+f"\nبرای گزارش: «تکمیل کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای اصلاح: «بازگشایی کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای برآورد: «زمان باقی مانده کار در برنامه {row['id']} کار نام‌کار ۱۵ دقیقه»."
@@ -338,8 +370,9 @@ def _existing(runtime,row,intent,action,*,compact=False):
                 delta=left.makespan-right.makespan
                 output+=(f"حالت {2 if delta>0 else 1} به اندازه {abs(delta)} دقیقه سریع‌تر است." if delta else "حداقل زمان دو حالت برابر است.")
             else:output+="حداقل زمان قابل مقایسه نیست."
-        caveat=("برای کارهای دارای برآورد کاربر همان برآورد و سایر کارها کل مدت مستند را لحاظ کردم؛ "
-                if estimates else "برای کارهای باقی‌مانده کل مدت مستند را لحاظ کردم؛ پیشرفت جزئی و زمان سپری‌شده معلوم نیست. ")
+        basis="اعلام‌شده" if _is_user(params["receipt"]) else "مستند"
+        caveat=(f"برای کارهای دارای برآورد کاربر همان برآورد و سایر کارها کل مدت {basis} را لحاظ کردم؛ "
+                if estimates else f"برای کارهای باقی‌مانده کل مدت {basis} را لحاظ کردم؛ پیشرفت جزئی و زمان سپری‌شده معلوم نیست. ")
         return prefix+"\n"+output+"\n"+caveat+"برآوردها قطعی یا تأیید مستقل نیستند؛ برنامه اولیه و گزارش‌ها تغییر نکردند.","NOT_VERIFIED",row
     return None
 
@@ -351,7 +384,7 @@ def make_progress_context(runtime,gid):
 
 
 def _context_from_row(runtime,row):
-    if row.get("kind")!=KIND or row.get("status")!="interactive":return None
+    if row.get("kind") not in KINDS or row.get("status")!="interactive":return None
     gid=row.get("id")
     if type(gid) is not int or gid<1:return None
     params,_,_=_load(runtime,row)
@@ -390,8 +423,8 @@ def dispatch_document_progress(runtime,intent,*,expected_context=None,compact=Fa
         explicit=action.startswith("document_progress_")
         if not explicit and action not in {"status","run","step","cancel"}:return None
         all_rows=[r for r in runtime.goals.list() if r.get("id")==intent.goal_id]
-        rows=[r for r in all_rows if r.get("kind")==KIND]
-        if not rows:return ("برنامه مستند با این شناسه وجود ندارد.","NOT_EXECUTED",None) if explicit else None
+        rows=[r for r in all_rows if r.get("kind") in KINDS]
+        if not rows:return ("برنامه مستند با این شناسه وجود ندارد؛ برنامه اعلام‌شده‌ای هم پیدا نشد.","NOT_EXECUTED",None) if explicit else None
         if len(all_rows)!=1:raise ValueError("شناسه برنامه یکتا نیست.")
         if expected_context is not None and _context_from_row(runtime,rows[0])!=expected_context:
             raise ValueError("زمینه یا گزارش برنامه تغییر کرده؛ ابتدا وضعیت همان برنامه را دوباره بررسی کن.")

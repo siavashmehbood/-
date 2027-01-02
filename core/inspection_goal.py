@@ -66,9 +66,13 @@ class InspectionIntent:
     task_keys: tuple[str,...] = ()
     priority_mode: str = ""
     priorities: tuple[tuple[str,int],...] = ()
+    declared_plan: object | None = None
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    from core.user_plan import classify_user_plan
+    direct=classify_user_plan(raw)
+    if direct is not None:return direct
     from core.report_export import classify_export
     export=classify_export(raw)
     if export is not None:return export
@@ -158,6 +162,9 @@ def classify_inspection(text):
                 return InspectionIntent("document_schedule_start" if m[1] else "document_schedule",goal_id=int(m[2]),keys=tasks,
                                         workers=int(m[4]),deadline=int(m[5]))
         return InspectionIntent("document_schedule_invalid")
+    # The origin-neutral status alias is exact, not a generic question prefix.
+    status_alias=re.fullmatch(r"وضعیت برنامه ([1-9][0-9]{0,8})",raw.translate(DIGITS))
+    if status_alias:return InspectionIntent("document_progress_status",goal_id=int(status_alias[1]))
     if raw.startswith(("تکمیل کار در برنامه ","بازگشایی کار در برنامه ","بازبرنامه ریزی برنامه ","وضعیت برنامه مستند ","زمان باقی مانده کار در برنامه ","بازنشانی زمان کار در برنامه ","مقایسه برنامه مستند ")):
         if (ambiguous_action_text(raw) or len(raw)>240 or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
             return InspectionIntent("document_progress_invalid")
@@ -176,7 +183,7 @@ def classify_inspection(text):
         m=re.fullmatch(r"مقایسه برنامه مستند ([1-9][0-9]{0,8}) با ([1-4]) نفر و مهلت ([1-9][0-9]{0,3}) دقیقه در برابر ([1-4]) نفر و مهلت ([1-9][0-9]{0,3}) دقیقه",raw.translate(DIGITS))
         if m and max(int(m[3]),int(m[5]))<=1440:
             return InspectionIntent("document_progress_compare",goal_id=int(m[1]),workers=int(m[2]),deadline=int(m[3]),alternate_workers=int(m[4]),alternate_deadline=int(m[5]))
-        m=re.fullmatch(r"وضعیت برنامه مستند ([1-9][0-9]{0,8})",raw.translate(DIGITS))
+        m=re.fullmatch(r"وضعیت برنامه(?: مستند)? ([1-9][0-9]{0,8})",raw.translate(DIGITS))
         if m:return InspectionIntent("document_progress_status",goal_id=int(m[1]))
         return InspectionIntent("document_progress_invalid")
     # Explicit immutable historical document collection. Inputs are
