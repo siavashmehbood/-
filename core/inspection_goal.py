@@ -70,6 +70,9 @@ class InspectionIntent:
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    from core.plan_observation import classify_observation
+    observation=classify_observation(raw)
+    if observation is not None:return observation
     from core.user_plan import classify_user_plan
     direct=classify_user_plan(raw)
     if direct is not None:return direct

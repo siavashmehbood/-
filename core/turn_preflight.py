@@ -37,7 +37,9 @@ from core.user_plan import KEY as USER_PLAN_KEY
 
 from core.user_plan_draft import KEY as DRAFT_KEY
 
-SCOPE_KEYS = (DRAFT_KEY, USER_PLAN_KEY, EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+from core.plan_observation import KEY as OBSERVATION_KEY
+
+SCOPE_KEYS = (OBSERVATION_KEY, DRAFT_KEY, USER_PLAN_KEY, EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 

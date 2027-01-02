@@ -1,0 +1,285 @@
+{
+  "base_commit": "fd29f36de1ac01cc9a43f9910fa397b7c72700a9",
+  "transcript": [
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.\n\nبخش باقی‌مانده سؤال: «تایید مشاهده برنامه 00000000000000000000000000000000». برای این بخش شواهد کافی ندارم.",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار نوشتن گزارش؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه 00000000000000000000000000000000».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار کار نامعلوم؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار نوشتن گزارش؛ جستجوی واژه های فروش در فایل sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار کار نامعلوم؛ جستجوی واژه های فروش در فایل sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه ffffffffffffffffffffffffffffffff",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه 00000000000000000000000000000000».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "سلام",
+      "answer": "سلام، من ایران هستم. بگو ببینم چی می‌خوای انجام بدیم.",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "وضعیت برنامه ۱",
+      "answer": "برنامه کاربر 1 | هدف اعلام‌شده: بررسی فروش | در حال پیگیری\nگزارش‌شده توسط کاربر: 0 از 3 کار\nتکمیل گزارش‌شده: هیچ‌کدام\nباقی‌مانده: بررسی داده، مرور نتیجه، نوشتن گزارش\nاین گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم.\nمنشأ: فقط هدف، کارها، مدت‌ها و پیشنیازهای اعلام‌شده توسط کاربر؛ شواهد مستقل ندارم.\nرسید اطلاعات اعلام‌شده: 9326201bd270dcbb\nبرنامه اولیه (بدون تغییر):\nبرنامه پیشنهادی با 1 نفر: حداقل زمان 45 دقیقه؛ مهلت 45 دقیقه شدنی است.\nکار بررسی داده: دقیقه 0 تا 15 (نفر 1)\nکار نوشتن گزارش: دقیقه 15 تا 35 (نفر 1)\nکار مرور نتیجه: دقیقه 35 تا 45 (نفر 1)\nپیشنیاز بررسی داده: بدون پیشنیاز\nپیشنیاز مرور نتیجه: نوشتن گزارش\nپیشنیاز نوشتن گزارش: بررسی داده\nکارهای آمادهٔ شروع بر اساس گزارش پیش‌نیازها: بررسی داده\nمبنای زمان باقی‌مانده (نه زمان سپری‌شده):\n• بررسی داده: 15 دقیقه مدت اعلام‌شده اولیه؛ برآورد جدید ندارم.\n• مرور نتیجه: 10 دقیقه مدت اعلام‌شده اولیه؛ برآورد جدید ندارم.\n• نوشتن گزارش: 20 دقیقه مدت اعلام‌شده اولیه؛ برآورد جدید ندارم.\nمی‌توانی در ادامه دربارهٔ همین برنامه بپرسی: «چی مونده؟» یا گزارش صریحی مثل «نام کار رو انجام دادم» بفرستی.",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "نوشتن گزارش رو انجام دادم",
+      "answer": "ابتدا تکمیل پیشنیاز این کار را گزارش کن؛ تغییری ثبت نشد.",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "اجرای هدف ۲",
+      "answer": "هدف مشخصی با این شناسه ندارم؛ ابتدا هدف را تعریف کن.",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": true
+    },
+    {
+      "input": "وضعیت مشاهده ۲",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه 00000000000000000000000000000000».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "بررسی داده رو انجام دادم",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار بررسی داده؛ جستجوی واژه های فروش در فایل ../sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "پیش نمایش مشاهده برنامه ۱ کار نوشتن گزارش؛ جستجوی واژه های فروش در فایل sales.txt",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «پیش نمایش مشاهده برنامه ۱ کار کار نامعلوم؛ جستجوی واژه های فروش در فایل sales.txt».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "لغو هدف ۱",
+      "answer": "پیگیری برنامه لغو شد؛ رسید و گزارش‌ها حفظ شدند.",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": false,
+      "passed": true
+    },
+    {
+      "input": "تایید مشاهده برنامه 00000000000000000000000000000000",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه ffffffffffffffffffffffffffffffff».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    },
+    {
+      "input": "وضعیت مشاهده ۲",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «تایید مشاهده برنامه 00000000000000000000000000000000».",
+      "tools": [],
+      "goals_before": 1,
+      "goals_after": 1,
+      "parent_unchanged": true,
+      "passed": false
+    }
+  ],
+  "passed": false
+}
