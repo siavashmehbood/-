@@ -223,7 +223,11 @@ class CognitiveSystem:
             artifact=None
             observation=None
             chain_receipts=None
-            if intent.action.startswith("plan_chain_"):
+            numeric_receipt=None
+            if intent.action.startswith("numeric_evidence"):
+                from runtime.numeric_evidence import transition
+                answer,verification,numeric_receipt=transition(self.runtime,intent)
+            elif intent.action.startswith("plan_chain_"):
                 from runtime.plan_chain import transition
                 answer,verification,pending,chain_receipts,selected=transition(self.runtime,intent,chain_scope)
                 if pending is not None:
@@ -288,6 +292,7 @@ class CognitiveSystem:
             if artifact is not None:self.last_output["artifact_receipt"]=artifact
             if observation is not None:self.last_output["observation_receipt"]=observation
             if chain_receipts is not None:self.last_output["chain_receipts"]=chain_receipts
+            if numeric_receipt is not None:self.last_output["numeric_evidence_receipt"]=numeric_receipt
             return answer
         if preflight.routes_to_conversation:
             return self.turn(clean_text, preflight=preflight)

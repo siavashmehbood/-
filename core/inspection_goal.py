@@ -69,9 +69,13 @@ class InspectionIntent:
     declared_plan: object | None = None
     complete_observation: bool = False
     batch_steps: tuple[tuple[str,...],...] = ()
+    numeric_question: object | None = None
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    from core.numeric_evidence import classify_numeric_evidence
+    numeric=classify_numeric_evidence(raw)
+    if numeric is not None:return numeric
     from core.plan_chain import classify_chain
     chain=classify_chain(raw)
     if chain is not None:return chain
