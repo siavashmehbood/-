@@ -309,6 +309,9 @@ class ReviewerProvider:
         return 'AVAILABLE', ''
 
     def _review_with_model(self, candidate, model):
+        from security.review_privacy import local_review_only
+        if local_review_only(candidate):
+            raise ReviewFailure("local_review_only","UNAVAILABLE")
         ok, _proxy = local_proxy_status()
         if not ok:
             raise ReviewFailure('proxy_unavailable', 'UNAVAILABLE', 5)
@@ -348,6 +351,9 @@ class ReviewerProvider:
             raise ReviewFailure('invalid_response') from None
 
     def review(self, candidate):
+        from security.review_privacy import local_review_only
+        if local_review_only(candidate):
+            raise ReviewFailure("local_review_only","UNAVAILABLE")
         status, reason = self.availability()
         if status != 'AVAILABLE': raise ReviewFailure(reason, status)
         started = time.monotonic()
@@ -455,6 +461,9 @@ class ProviderManager:
         return result
 
     def review(self, candidate):
+        from security.review_privacy import local_review_only
+        if local_review_only(candidate):
+            return {'ok':False,'reason':'local_review_only','state':'WAITING_FOR_REVIEWER','attempts':[]}
         if self.invalid_config:
             return {'ok':False, 'reason':'invalid_manager_configuration', 'state':'WAITING_FOR_REVIEWER', 'attempts':[]}
         if not self.internet.status()['enabled']:

@@ -796,12 +796,16 @@ class IranRuntime:
         """Return persisted worker state and queue counts without an API call."""
         path = self._chatgpt_review_path()
         rows = load_critical_json(path, [])
+        from security.review_privacy import local_review_only
+        local_pending = sum(local_review_only(r) and r.get("status","pending") in {"pending","WAITING_FOR_REVIEWER"}
+                            and r.get("review_status","not_reviewed")=="not_reviewed" for r in rows)
         status = self.chatgpt_review_worker.status()
         status.update({
             "providers": self.reviewer_manager.health() if hasattr(self, "reviewer_manager") else [],
             "waiting": sum(r.get("status") == "WAITING_FOR_REVIEWER" for r in rows),
             "total": len(rows),
-            "pending": sum(r.get("status", "pending") in {"pending", "WAITING_FOR_REVIEWER"} and r.get("review_status", "not_reviewed") == "not_reviewed" for r in rows),
+            "pending": sum(not local_review_only(r) and r.get("status", "pending") in {"pending", "WAITING_FOR_REVIEWER"} and r.get("review_status", "not_reviewed") == "not_reviewed" for r in rows),
+            "local_only_pending": local_pending,
             "human_pending": sum(r.get("status") == "human_pending" for r in rows),
             "rejected": sum(r.get("status") == "rejected" for r in rows),
         })
@@ -1009,7 +1013,9 @@ class IranRuntime:
         status=dict(self.learning_gate.stats())
         status["gate_pending"] = status.get("pending", 0)
         status["pending"] = self._human_learning_pending_count()
-        status["candidate_queue"] = self.chatgpt_review_status().get("pending", 0)
+        review_status = self.chatgpt_review_status()
+        status["candidate_queue"] = review_status.get("pending", 0) + review_status.get("local_only_pending", 0)
+        status["local_only_pending"] = review_status.get("local_only_pending",0)
         effect=self.effect_learning.stats()
         transfers=self.effect_learning.state.get("transfer_evaluations", [])
         improvements=[float(r.get("improvement", 0) or 0) for r in transfers if "improvement" in r]
@@ -1051,6 +1057,10 @@ class IranRuntime:
                 return {"ok": False, "reason": "reviewer_acceptance_required"}
             if row.get("status") != "human_pending":
                 return {"ok": False, "reason": "candidate_not_human_pending"}
+            from runtime.document_learning import KIND, valid_payload, valid_candidate_identity
+            if row.get("kind") == KIND and (not valid_payload(self, row.get("payload") or {})
+                    or not valid_candidate_identity(row,row.get("payload") or {})):
+                return {"ok":False,"reason":"document_provenance_invalid"}
             gate = self.learning_gate.request(row.get("kind"), row.get("payload") or {}, row.get("question", ""))
             if not gate:
                 return {"ok": False, "reason": "gate_request_failed"}
@@ -1086,8 +1096,20 @@ class IranRuntime:
         if decision != "learn":
             return {"ok":False,"reason":"reviewer_rejected","proposal":proposal}
         kind=proposal.get("kind"); p=proposal.get("payload") or {}
+        from runtime.document_learning import KIND, valid_payload, valid_candidate_identity, valid_gate_identity
+        if kind == KIND:
+            reviewer = review.get("row", {})
+            if (reviewer.get("source") != "learning_candidate" or reviewer.get("kind") != KIND
+                    or reviewer.get("status") != "human_pending" or reviewer.get("payload") != p
+                    or not valid_payload(self,p) or not valid_candidate_identity(reviewer,p)
+                    or not valid_gate_identity(proposal_id,p)):
+                return {"ok":False,"reason":"document_provenance_invalid"}
         with self.learning_gate.bypass():
-            if kind == "knowledge.add_fact": result=self.knowledge.add_fact(p["subject"],p["predicate"],p["object"],p.get("confidence",1.0),p.get("source","approved"))
+            if kind == KIND:
+                # The approved Gate payload is the conditional premise; no
+                # mutation of general knowledge, lessons, or XP for mastery.
+                result={"recorded":True,"conditional_only":True}
+            elif kind == "knowledge.add_fact": result=self.knowledge.add_fact(p["subject"],p["predicate"],p["object"],p.get("confidence",1.0),p.get("source","approved"))
             elif kind == "knowledge.contradict": result=self.knowledge.contradict(p["subject"],p["predicate"],p["object"],p.get("confidence",.7),p.get("source","approved"))
             elif kind == "trusted_knowledge.bootstrap": result=self._apply_trusted_knowledge(proposal)
             elif kind == "learning.goal_request":
@@ -1168,7 +1190,11 @@ class IranRuntime:
     def _reject_learning(self, proposal_id, sync_reviews=True):
         review = self.chatgpt_learning_review_status(proposal_id)
         if review.get("row", {}).get("source") == "learning_candidate":
-            if review.get("row", {}).get("status") != "human_pending":
+            from security.review_privacy import DOCUMENT_PREMISE_KIND
+            row=review["row"]
+            local_pending=(row.get("kind")==DOCUMENT_PREMISE_KIND and row.get("status")=="pending"
+                           and row.get("review_status")=="not_reviewed")
+            if row.get("status") != "human_pending" and not local_pending:
                 return {"ok":False,"reason":"candidate_not_human_pending"}
             self._set_human_review_status(proposal_id, "rejected")
             payload = review.get("row", {}).get("payload", {}) or {}
@@ -1544,6 +1570,9 @@ class IranRuntime:
         """Manual goal lifecycle, under the canonical CognitiveSystem dispatch."""
         from core.goal_workflows import workflow_for,WORKFLOWS
         runner=self.autonomous_supervisor.goal_runner
+        from runtime.document_learning import handle_document_learning
+        learning_reply=handle_document_learning(self,intent)
+        if learning_reply is not None:return learning_reply
         from runtime.document_logic import handle_document_logic
         logic_reply=handle_document_logic(self,intent)
         if logic_reply is not None:return logic_reply

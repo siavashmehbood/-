@@ -8,6 +8,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from security.learning_gate import LearningGate
+from security.review_privacy import local_review_only
 from persistence import file_lock, atomic_write_json, load_json_with_backup
 
 REVIEWS = ROOT / "data" / "chatgpt_reviews.json"
@@ -98,7 +99,7 @@ def _handle(req):
         limit = min(20, max(1, int(args.get("limit", 1))))
         pending = [
             r for r in rows
-            if r.get("source") == "learning_gate"
+            if not local_review_only(r) and r.get("source") == "learning_gate"
             and r.get("review_status", "not_reviewed") == "not_reviewed"
             and r.get("status", "pending") in {"pending", "WAITING_FOR_REVIEWER"}
         ]
@@ -116,6 +117,9 @@ def _handle(req):
         row = next((r for r in rows if str(r.get("proposal_id", "")) == pid), None)
         if row is None:
             return err(i, -32004, "proposal_not_found")
+
+        if local_review_only(row):
+            return err(i, -32007, "local_review_only")
 
         if row.get("review_status") == "reviewed":
             return reply(i, {"content": [{"type": "text", "text": json.dumps({
