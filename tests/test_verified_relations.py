@@ -31,7 +31,12 @@ def test_causal_and_material_queries_only_after_both_approvals(tmp_path):
         assert "example.net" in r.handle("از کجا مطمئنی؟")
         assert r.effect_learning.stats()["xp"]==0
         assert r.handle("علت قطع جریان الکتریکی چیست؟").startswith("UNKNOWN:") # no reverse cause
-        assert r.handle("چرا آب تبخیر می‌شود؟").startswith("UNKNOWN:")
+        # Curated science now has its own source, not the synthetic device
+        # cause. Preserve the unknown guard for genuinely unsupported events.
+        out=r.handle("چرا آب تبخیر می‌شود؟")
+        assert "مولکول" in out and "انرژی" in out and "قطع جریان" not in out
+        assert "openstax.org" in out
+        assert r.handle("چرا دستگاه گالینور خاموش می‌شود؟").startswith("UNKNOWN:")
     finally:r.close()
 
 
