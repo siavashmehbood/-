@@ -61,14 +61,14 @@ class GoalStore:
                 return item
         return None
 
-    def replace_document_progress(self, goal_id, expected, reported):
+    def replace_document_progress(self, goal_id, expected, reported, estimates, progress_proof):
         """Compare-and-replace only the user report, never the plan receipt."""
         items=self._load()
         for item in items:
             if (item.get("id")==goal_id and item.get("kind")=="historical_document_schedule"
                     and item.get("status")=="interactive" and item.get("parameters")==expected):
-                if expected["reported"]==reported:return item
-                item["parameters"]={**expected,"reported":list(reported)}
+                if expected["reported"]==reported and expected.get("estimates",{})==estimates:return item
+                item["parameters"]={**expected,"reported":list(reported),"estimates":dict(estimates),"progress_proof":progress_proof}
                 item["updated_at"]=datetime.now().isoformat(timespec="seconds")
                 self._save(items)
                 return item
