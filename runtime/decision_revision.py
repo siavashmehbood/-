@@ -12,7 +12,14 @@ def retain_context(runtime,intent):
         query=canonical_query(intent)
         if classify_inspection(query)!=intent:return None
         row,_=load_dossier(runtime,intent.goal_id)
-        context={"version":1,"query":query,"proof":row["parameters"]["proof"]}
+        proof=row["parameters"]["proof"]
+        if intent.action=="document_academic_plan":
+            other,_=load_dossier(runtime,intent.second_goal_id)
+            # Ordered pair: the two explicit roles cannot be swapped or
+            # silently retargeted across revisions, even if they overlap.
+            proof=hashlib.sha256(json.dumps([[intent.goal_id,proof],
+                [intent.second_goal_id,other["parameters"]["proof"]]],separators=(",",":")).encode()).hexdigest()
+        context={"version":1,"query":query,"proof":proof}
         context["digest"]=hashlib.sha256(json.dumps(context,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
         return context
     except (ValueError,ArithmeticError,KeyError,TypeError,StateCorruptionError):
@@ -34,7 +41,9 @@ def comparison_line(intent,text):
         lines=text.splitlines()
         if len(lines)<2:raise ValueError("خلاصهٔ نتیجه قبلی معتبر نیست.")
         return lines[1]
-    if intent.action=="document_grade_target":
+    if intent.action=="document_academic_plan":
+        prefixes=("جمع‌بندی هدف:", "زمان:", "نمره:")
+    elif intent.action=="document_grade_target":
         prefixes=("هدف شدنی نیست", "هدف شدنی است", "نمره کل پیشنهادی =", "نمره کل =")
     else:
         prefixes=("بودجه کافی نیست", "پیشنهاد شدنی", "تعداد خواسته", "کمترین هزینه =")
@@ -61,7 +70,8 @@ def revise(runtime,patch,context):
         retained=retain_context(runtime,new)
         if retained is None or retained["proof"]!=context["proof"]:
             return "رسید شواهد در اصلاح تصمیم قابل تأیید نیست.", "UNKNOWN", None,new
-        header=(f"همان پرونده {old.goal_id}؛ فقط تغییر در سناریو: {describe_changes(old,new,patch)}\n"
+        scope=f"همان پرونده {old.goal_id}" if old.action!="document_academic_plan" else f"همان پرونده نمره {old.goal_id} و پرونده کارها {old.second_goal_id}"
+        header=(f"{scope}؛ فقط تغییر در سناریو: {describe_changes(old,new,patch)}\n"
                 f"نتیجه قبلی: {comparison_line(old,before)}\nنتیجه با تغییر:\n")
         return header+after,"PASS",retained,new
     except ValueError as exc:return str(exc),"NOT_EXECUTED",None,None
