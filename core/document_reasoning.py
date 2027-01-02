@@ -5,10 +5,13 @@ knowledge. No similarity weighting, date preference, external lookup or
 learning. Source disagreement remains visible even if one value repeats.
 """
 from dataclasses import dataclass
+from itertools import combinations
 import re
 from core.inspection_goal import valid_text_query
 from core.answer_provenance import normalize
 from tools.scoped_text import tokens,query_terms
+
+MAX_DOCUMENT_SOURCES=8
 
 @dataclass(frozen=True)
 class DocumentSnapshot:
@@ -48,7 +51,7 @@ def _adequate(key,snapshot):
             and set(query_terms(snapshot.query))<=set(tokens(key)))
 
 def answer(key,snapshots):
-    if not valid_text_query(key) or not 1<=len(snapshots)<=2:
+    if not valid_text_query(key) or not 1<=len(snapshots)<=MAX_DOCUMENT_SOURCES:
         raise ValueError("invalid_document_question")
     target=norm_key(key);claims=[];incomplete=[];missing=[]
     for s in snapshots:
@@ -66,13 +69,14 @@ def answer(key,snapshots):
     if len(distinct)>1:status="CONFLICT"
     elif incomplete:status="INCOMPLETE"
     elif not claims:status="MISSING"
-    elif len({c.scope.casefold() for c in claims})>=2:status="AGREEMENT"
+    elif any(a.scope.casefold()!=b.scope.casefold() and a.digest!=b.digest
+             for a,b in combinations(claims,2)):status="AGREEMENT"
     else:status="SUPPORTED"
     return DocumentAnswer(status,tuple(claims),tuple(incomplete),tuple(missing))
 
 def verify_answer(key,snapshots,result):
     """Independent whole-line parser checks exact output, omissions and status."""
-    if not isinstance(result,DocumentAnswer) or not valid_text_query(key):return False
+    if not isinstance(result,DocumentAnswer) or not valid_text_query(key) or not 1<=len(snapshots)<=MAX_DOCUMENT_SOURCES:return False
     expected=[];uncertain=[];absent=[]
     for snap in snapshots:
         enough=(len(snap.lines)==snap.count and all(t in tokens(key) for t in query_terms(snap.query)))
@@ -93,8 +97,12 @@ def verify_answer(key,snapshots,result):
     if values and any(v!=values[0] for v in values):return result.status=="CONFLICT"
     if uncertain:return result.status=="INCOMPLETE"
     if not values:return result.status=="MISSING"
-    same_source=all(x[1].casefold()==expected[0][1].casefold() for x in expected)
-    return result.status==("SUPPORTED" if same_source else "AGREEMENT")
+    # A separate set-based check: at least two distinct paths AND byte
+    # digests are required. Copies or multiple versions of one path alone
+    # aren't corroboration, even when their key values agree.
+    paths={x[1].casefold() for x in expected}
+    digests={x[2] for x in expected}
+    return result.status==("AGREEMENT" if len(paths)>1 and len(digests)>1 else "SUPPORTED")
 
 def format_answer(key,snapshots,result):
     lines=[f"کلید: {key} | شواهد تاریخیِ هدف‌های "+ "، ".join(str(s.goal_id) for s in snapshots)]
@@ -106,7 +114,9 @@ def format_answer(key,snapshots,result):
         lines.append("شاهد ساختاریافته‌ای نیافتم؛ نبود شاهد به معنی نادرست بودن ادعا نیست.")
     else:
         lines.append(f"مقدار ثبت‌شده: {result.claims[0].value}")
-        if result.status=="AGREEMENT":lines.append("دو منبع انتخاب‌شده هم‌خوان‌اند؛ این تأیید مستقل حقیقت نیست.")
+        if result.status=="AGREEMENT":
+            if len(snapshots)==2:lines.append("دو منبع انتخاب‌شده هم‌خوان‌اند؛ این تأیید مستقل حقیقت نیست.")
+            else:lines.append("دست‌کم دو فایل با مسیر و محتوای متفاوت هم‌خوان‌اند؛ این تأیید مستقل حقیقت نیست.")
         elif len(snapshots)>1:lines.append("هم‌خوانی دو فایل مستقل تأیید نشده است.")
     # Quotes retain original values, even if they normalized to the same form.
     seen=set()
@@ -121,5 +131,9 @@ def format_answer(key,snapshots,result):
         lines.append("کلید در شاهد کامل انتخاب‌شدهٔ هدف "+ "، ".join(map(str,result.missing))+" ثبت نشده.")
     if len(snapshots)==2 and snapshots[0].scope.casefold()==snapshots[1].scope.casefold():
         lines.append("هر دو شاهد از یک مسیرند، نه دو منبع مستقل؛ ممکن است نسخه‌های زمانی متفاوت باشند.")
+    elif len({s.scope.casefold() for s in snapshots})<len(snapshots):
+        lines.append("شاهدهای تکراری از یک مسیر، منبع مستقل محسوب نمی‌شوند.")
+    if any(a.digest==b.digest and a.scope.casefold()!=b.scope.casefold() for a,b in combinations(snapshots,2)):
+        lines.append("فایل‌های دارای محتوای یکسان، شاهد مستقل اضافه محسوب نمی‌شوند.")
     lines.append("فقط سطرهای ساختاریافتهٔ کلید: مقدار از شواهد ثبت‌شده بررسی شدند؛ فایل تازه خوانده نشد و حقیقت ادعا یا تازگی آن اثبات نشده.")
     return "\n".join(lines)

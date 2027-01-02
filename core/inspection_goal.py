@@ -51,9 +51,31 @@ class InspectionIntent:
     query: str = ""
     second_goal_id: int = 0
     line_refs: tuple[tuple[int,int],...] = ()
+    goal_ids: tuple[int,...] = ()
+    keys: tuple[str,...] = ()
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    # Explicit immutable historical document collection. Inputs are
+    # bounded, and no file access follows from this recognition.
+    if raw.startswith(("ساخت پرونده مستند از هدف ","پاسخ مستند پرونده ","وضعیت پرونده مستند ")):
+        if (ambiguous_action_text(raw) or len(raw)>600
+                or any(c in raw for c in ("«","»",'"',"'", ";","؛","؟","?"))):
+            return InspectionIntent("document_dossier_invalid")
+        m=re.fullmatch(r"ساخت پرونده مستند از هدف ([1-9][0-9]{0,8}(?: و [1-9][0-9]{0,8}){1,7})",raw.translate(DIGITS))
+        if m:
+            ids=tuple(map(int,m[1].split(" و ")))
+            if len(set(ids))==len(ids):
+                return InspectionIntent("document_dossier_create",goal_ids=ids)
+        m=re.fullmatch(r"وضعیت پرونده مستند ([1-9][0-9]{0,8})",raw.translate(DIGITS))
+        if m:
+            return InspectionIntent("document_dossier_status",goal_id=int(m[1]))
+        m=re.fullmatch(r"پاسخ مستند پرونده ([0-9۰-۹٠-٩]{1,9}) کلید(?:ها|های)? (.+)",raw)
+        if m:
+            gid=int(m[1].translate(DIGITS));keys=tuple(k.strip() for k in re.split(r"[،,]",m[2]))
+            if gid>0 and 1<=len(keys)<=5 and all(valid_text_query(k) for k in keys):
+                return InspectionIntent("document_dossier_query",goal_id=gid,keys=keys)
+        return InspectionIntent("document_dossier_invalid")
     # Explicit conditional knowledge scope; never enters ordinary world
     # knowledge retrieval or automatic candidate discovery.
     prefix = re.match(r"استنتاج از فرض(?:‌| )های مستند ت[اأ]یید(?:‌| )?شده:",raw)
