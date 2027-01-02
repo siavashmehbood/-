@@ -61,7 +61,7 @@ class GoalStore:
                 return item
         return None
 
-    def replace_document_progress(self, goal_id, expected, reported, estimates, progress_proof):
+    def replace_document_progress(self, goal_id, expected, reported, estimates, progress_proof, *,replacement=None):
         """Compare-and-replace only the user report, never the plan receipt."""
         items=self._load()
         declared=expected.get("receipt",{}).get("source")=="user_declared"
@@ -70,14 +70,18 @@ class GoalStore:
         for item in items:
             if (item.get("id")==goal_id and item.get("kind")==kind and item.get("scope")==scope
                     and item.get("status")=="interactive" and item.get("parameters")==expected):
-                if expected["reported"]==reported and expected.get("estimates",{})==estimates:return item
-                item["parameters"]={**expected,"reported":list(reported),"estimates":dict(estimates),"progress_proof":progress_proof}
+                if replacement is None:
+                    if expected["reported"]==reported and expected.get("estimates",{})==estimates:return item
+                    replacement={**expected,"reported":list(reported),"estimates":dict(estimates),"progress_proof":progress_proof}
+                if replacement==expected:return item
+                if replacement.get("receipt")!=expected["receipt"] or replacement.get("proof")!=expected["proof"]:return None
+                item["parameters"]=replacement
                 item["updated_at"]=datetime.now().isoformat(timespec="seconds")
                 self._save(items)
                 return item
         return None
 
-    def complete_linked_observation(self,goal_id,expected,parent,completion):
+    def complete_linked_observation(self,goal_id,expected,parent,completion,*,parent_replacement=None):
         """Atomic final receipt, only for the exact linked row/current parent."""
         items=self._load()
         parents=[i for i in items if i.get("id")==parent.get("id")]
@@ -87,6 +91,13 @@ class GoalStore:
         if (row.get("kind")!="plan_task_text_evidence" or row.get("status")!="interactive"
                 or row.get("parameters")!=expected or expected.get("completion") is not None):
             return None
+        if parent_replacement is not None:
+            old=parent["parameters"]
+            if (parent_replacement.get("receipt")!=old["receipt"] or parent_replacement.get("proof")!=old["proof"]
+                    or parent_replacement.get("reported")!=old["reported"]):
+                return None
+            parents[0]["parameters"]=parent_replacement
+            parents[0]["updated_at"]=datetime.now().isoformat(timespec="seconds")
         row["parameters"]={**expected,"completion":completion}
         row["status"]="completed"
         row["updated_at"]=datetime.now().isoformat(timespec="seconds")

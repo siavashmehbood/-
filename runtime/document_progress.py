@@ -14,6 +14,7 @@ from persistence import StateCorruptionError
 from runtime.document_dossier import _parameters
 from runtime.document_schedule import dossier_problem, checked_schedule, schedule_text
 from runtime.user_plan import KIND as USER_KIND, SCOPE as USER_SCOPE, SOURCE as USER_SOURCE
+from runtime.verified_progress import EXPANDED,BASE,effective,proof as verified_proof,validate as validate_progress,updated as update_progress
 
 KIND="historical_document_schedule"
 SCOPE="historical_schedule_tracking"
@@ -136,8 +137,7 @@ def _validate_estimates(problem,reported,estimates):
 def _load(runtime,row):
     params=row.get("parameters")
     if (row.get("kind") not in KINDS or row.get("status") not in {"interactive","cancelled"}
-            or not isinstance(params,dict) or set(params) not in ({"receipt","proof","reported"},
-                                                                    {"receipt","proof","reported","estimates","progress_proof"})):
+            or not isinstance(params,dict) or set(params) not in ({"receipt","proof","reported"},BASE,EXPANDED)):
         raise ValueError("رسید برنامه معتبر نیست.")
     original=params["receipt"]
     if (not isinstance(original,dict) or params["proof"]!=_digest(original)
@@ -145,7 +145,7 @@ def _load(runtime,row):
             or row.get("title")!=_title(original)):
         raise ValueError("رسید برنامه معتبر نیست.")
     if _is_user(original):
-        if set(params)!={"receipt","proof","reported","estimates","progress_proof"}:
+        if set(params) not in (BASE,EXPANDED):
             raise ValueError("رسید پیشرفت برنامه اعلام‌شده معتبر نیست.")
         from runtime.user_plan import restore_receipt
         receipt,problem,result=restore_receipt(original)
@@ -156,16 +156,14 @@ def _load(runtime,row):
     # Canonical serialized comparison also distinguishes bools from ints.
     if _digest(receipt)!=_digest(original):
         raise ValueError("شاهد اولیه یا رسید برنامه تغییر کرده است؛ نتیجه قابل تأیید نیست.")
-    _validate_reports(problem,params["reported"])
-    _validate_estimates(problem,params["reported"],params.get("estimates",{}))
-    if "estimates" in params and params["progress_proof"]!=_progress_proof(params["proof"],params["reported"],params["estimates"]):
-        raise ValueError("رسید گزارش پیشرفت معتبر نیست.")
+    validate_progress(runtime,row,params,problem)
     return params,problem,result
 
 
 def _format(row,params,problem,result,*,compact=False,runtime=None):
     reported=params["reported"]
-    remaining=[n for n in problem["tasks"] if n not in reported]
+    done=effective(params)
+    remaining=[n for n in problem["tasks"] if n not in done]
     receipt=params["receipt"]
     direct=_is_user(receipt)
     headline=(f"برنامه کاربر {row['id']} | هدف اعلام‌شده: {receipt['declared']['goal']}" if direct
@@ -173,10 +171,15 @@ def _format(row,params,problem,result,*,compact=False,runtime=None):
     text=[headline+f" | {'لغو شده' if row['status']=='cancelled' else 'در حال پیگیری'}",
           f"گزارش‌شده توسط کاربر: {len(reported)} از {len(problem['tasks'])} کار",
           "تکمیل گزارش‌شده: "+("، ".join(reported) or "هیچ‌کدام"),
-          "باقی‌مانده: "+("، ".join(remaining) or "هیچ‌کدام؛ همه به گزارش کاربر تمام شده‌اند"),
-          "این گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم."]
+          "باقی‌مانده: "+("، ".join(remaining) or ("هیچ‌کدام؛ همه با رسید مستقل یا گزارش کاربر ثبت شده‌اند" if "verified" in params else "هیچ‌کدام؛ همه به گزارش کاربر تمام شده‌اند")),
+          ("گزارش کاربر تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم." if "verified" in params else "این گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم.")]
+    if "verified" in params:
+        independent=params["verified"]
+        text.extend((f"تکمیل مستقل معیار صریح: {len(independent)} از {len(problem['tasks'])} کار",
+                     "معیارهای تکمیل‌شده با رسید مستقل: "+("، ".join(independent) or "هیچ‌کدام"),
+                     f"مجموع تکمیل ثبت‌شده (مستقل یا گزارش کاربر): {len(done)} از {len(problem['tasks'])}"))
     if direct:
-        text.append("منشأ: فقط هدف، کارها، مدت‌ها و پیشنیازهای اعلام‌شده توسط کاربر؛ شواهد مستقل ندارم.")
+        text.append("منشأ: فقط هدف، کارها، مدت‌ها و پیشنیازهای اعلام‌شده توسط کاربر؛ "+("درباره اطلاعات اولیه شواهد مستقل ندارم." if "verified" in params else "شواهد مستقل ندارم."))
         text.append("رسید اطلاعات اعلام‌شده: "+params["proof"][:16])
         if compact:text.append(f"برای برنامهٔ کامل: «وضعیت برنامه {row['id']}».")
         else:
@@ -190,8 +193,8 @@ def _format(row,params,problem,result,*,compact=False,runtime=None):
                      "شواهد اولیه: "+ "، ".join(f"هدف {m['goal_id']} ({m['scope']})" for m in params["receipt"]["dossier_binding"]["members"])))
     estimates=params.get("estimates",{})
     if row["status"]!="cancelled":
-        ready=[n for n in remaining if all(a in reported for a,b in problem["dependencies"] if b==n)]
-        text.append("کارهای آمادهٔ شروع بر اساس گزارش پیش‌نیازها: "+("، ".join(ready) or "هیچ‌کدام"))
+        ready=[n for n in remaining if all(a in done for a,b in problem["dependencies"] if b==n)]
+        text.append(("کارهای آمادهٔ شروع بر اساس تکمیل‌های ثبت‌شده: " if "verified" in params else "کارهای آمادهٔ شروع بر اساس گزارش پیش‌نیازها: ")+("، ".join(ready) or "هیچ‌کدام"))
     if "academic" in params["receipt"]:text.append(_academic_text(params["receipt"]))
     text.append("مبنای زمان باقی‌مانده (نه زمان سپری‌شده):")
     duration_label="مدت اعلام‌شده اولیه" if direct else "مدت مستند اولیه"
@@ -310,58 +313,66 @@ def _existing(runtime,row,intent,action,*,compact=False):
         return "این برنامه فقط پیگیری گزارش کاربر است؛ ایران کارها را اجرا نمی‌کند.","NOT_EXECUTED",None
     reported=list(params["reported"])
     estimates=dict(params.get("estimates",{}))
-    if action in {"document_progress_done","document_progress_undo","document_progress_estimate","document_progress_reset"}:
+    verified=dict(params.get("verified",{}))
+    order=effective(params)
+    if action in {"document_progress_done","document_progress_undo","document_progress_estimate","document_progress_reset","document_progress_reopen_verified"}:
         name=next((n for n in problem["tasks"] if norm_key(n)==norm_key(intent.subject)),None)
         if name is None:raise ValueError("نام کار در این برنامه وجود ندارد.")
-        if action=="document_progress_done" and name not in reported:
-            if any(a not in reported for a,b in problem["dependencies"] if b==name):
-                raise ValueError("ابتدا تکمیل پیشنیاز این کار را گزارش کن؛ تغییری ثبت نشد.")
-            reported.append(name)
-            estimates.pop(name,None)
-        if action=="document_progress_undo" and name in reported:
-            if any(a==name and b in reported for a,b in problem["dependencies"]):
-                raise ValueError("ابتدا گزارش تکمیل کار وابسته را اصلاح کن؛ تغییری ثبت نشد.")
-            reported.remove(name)
-            # A completed task loses its old estimate; reopening never revives it.
-            estimates.pop(name,None)
-        if action in {"document_progress_estimate","document_progress_reset"}:
+        if action=="document_progress_done":
+            if name in verified:raise ValueError("معیار این کار با رسید مستقل تکمیل شده؛ گزارش تکراری کاربر ثبت نمی‌کنم.")
+            if name not in reported:
+                if any(a not in order for a,b in problem["dependencies"] if b==name):
+                    raise ValueError("ابتدا تکمیل پیشنیاز این کار را گزارش کن؛ تغییری ثبت نشد.")
+                reported.append(name);order.append(name);estimates.pop(name,None)
+        if action=="document_progress_undo":
+            if name in verified:raise ValueError(f"این کار رسید مستقل دارد؛ برای بازگشایی صریح «بازگشایی کار تاییدشده در برنامه {row['id']} کار {name}» را بنویس.")
             if name in reported:
-                raise ValueError("این کار تکمیل گزارش شده؛ ابتدا آن را بازگشایی کن.")
+                if any(a==name and b in order for a,b in problem["dependencies"]):
+                    raise ValueError("ابتدا گزارش تکمیل کار وابسته را اصلاح کن؛ تغییری ثبت نشد.")
+                reported.remove(name);order.remove(name);estimates.pop(name,None)
+        if action=="document_progress_reopen_verified":
+            if name not in verified:raise ValueError("تکمیل مستقل فعالی برای این کار وجود ندارد.")
+            if any(a==name and b in order for a,b in problem["dependencies"]):
+                raise ValueError("ابتدا تکمیل کار وابسته را اصلاح یا بازگشایی کن؛ تغییری ثبت نشد.")
+            del verified[name];order.remove(name);estimates.pop(name,None)
+        if action in {"document_progress_estimate","document_progress_reset"}:
+            if name in order:raise ValueError("این کار تکمیل گزارش شده؛ ابتدا آن را بازگشایی کن." if name in reported else "معیار مستقل این کار تکمیل شده؛ ابتدا آن را صریح بازگشایی کن.")
             if action=="document_progress_estimate":
                 if type(intent.minutes) is not int or not 1<=intent.minutes<=120:
                     raise ValueError("برآورد باید ۱ تا ۱۲۰ دقیقه باشد؛ صفر به معنای تکمیل نیست.")
                 estimates[name]=intent.minutes
             else:
                 estimates.pop(name,None)
-        _validate_reports(problem,reported)
-        _validate_estimates(problem,reported,estimates)
-        saved=runtime.goals.replace_document_progress(row["id"],params,reported,estimates,_progress_proof(params["proof"],reported,estimates))
+        _validate_reports(problem,order)
+        _validate_estimates(problem,order,estimates)
+        replacement=update_progress(params,reported,estimates,verified,order)
+        saved=runtime.goals.replace_document_progress(row["id"],params,reported,estimates,replacement.get("progress_proof"),replacement=replacement)
         if saved is None:raise ValueError("برنامه در این فاصله تغییر کرد؛ دوباره وضعیت را بررسی کن.")
         return _format(saved,saved["parameters"],problem,result,compact=compact,runtime=runtime),"NOT_VERIFIED",saved
     if action=="document_progress_priority":
         from runtime.priority_selection import explicit_weights,checked_selection,selection_text
-        remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
+        remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in order}
         if not remaining:
             return _format(row,params,problem,result,compact=compact,runtime=runtime)+"\nکار باقی‌مانده‌ای برای انتخاب نیست.","NOT_VERIFIED",row
-        updated=_remaining_problem(problem,reported,estimates,intent.workers,intent.deadline)
+        updated=_remaining_problem(problem,order,estimates,intent.workers,intent.deadline)
         weights=explicit_weights(updated,intent.priority_mode,intent.priorities)
         choice=checked_selection(updated,weights)
         return (_format(row,params,problem,result,compact=True,runtime=runtime)+"\n"+selection_text(updated,weights,choice,intent.priority_mode),
                 "NOT_VERIFIED",row)
     if action in {"document_progress_replan","document_progress_compare"}:
-        remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
+        remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in order}
         if not remaining:return _format(row,params,problem,result,compact=compact,runtime=runtime)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED",row
         variants=[(intent.workers,intent.deadline)]
         if action=="document_progress_compare":
             variants.append((intent.alternate_workers,intent.alternate_deadline))
         outcomes=[]
         for workers,deadline in variants:
-            updated=_remaining_problem(problem,reported,estimates,workers,deadline)
+            updated=_remaining_problem(problem,order,estimates,workers,deadline)
             next_result=checked_schedule(updated)
             outcomes.append((updated,next_result))
         prefix=_format(row,params,problem,result,compact=compact,runtime=runtime)
         if len(outcomes)==1:
-            output="برنامه پیشنهادی از اکنون بر اساس گزارش کاربر:\n"+schedule_text(*outcomes[0])
+            output=("برنامه پیشنهادی از اکنون بر اساس تکمیل‌های ثبت‌شده:\n" if "verified" in params else "برنامه پیشنهادی از اکنون بر اساس گزارش کاربر:\n")+schedule_text(*outcomes[0])
         else:
             output="مقایسه دو حالت با همان گزارش‌ها و برآوردهای فعلی:\n"
             for i,(p,r) in enumerate(outcomes,1):
@@ -394,7 +405,7 @@ def _context_from_row(runtime,row):
     params,_,_=_load(runtime,row)
     # Legacy receipts have no stored progress hash; replay and derive it.
     context={"version":1,"goal_id":gid,"receipt_proof":params["proof"],
-             "progress_proof":_progress_proof(params["proof"],params["reported"],params.get("estimates",{}))}
+             "progress_proof":verified_proof(params)}
     context["digest"]=_digest(context)
     return context
 

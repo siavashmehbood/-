@@ -67,6 +67,7 @@ class InspectionIntent:
     priority_mode: str = ""
     priorities: tuple[tuple[str,int],...] = ()
     declared_plan: object | None = None
+    complete_observation: bool = False
 
 def classify_inspection(text):
     raw=str(text or "").strip()
@@ -168,6 +169,9 @@ def classify_inspection(text):
     # The origin-neutral status alias is exact, not a generic question prefix.
     status_alias=re.fullmatch(r"وضعیت برنامه ([1-9][0-9]{0,8})",raw.translate(DIGITS))
     if status_alias:return InspectionIntent("document_progress_status",goal_id=int(status_alias[1]))
+    verified_reopen=re.fullmatch(r"بازگشایی کار ت(?:ا|أ)یید[ ‌]?شده در برنامه ([1-9][0-9]{0,8}) کار (.+)",raw.translate(DIGITS))
+    if verified_reopen and not ambiguous_action_text(raw) and valid_text_query(verified_reopen[2]):
+        return InspectionIntent("document_progress_reopen_verified",goal_id=int(verified_reopen[1]),subject=verified_reopen[2])
     if raw.startswith(("تکمیل کار در برنامه ","بازگشایی کار در برنامه ","بازبرنامه ریزی برنامه ","وضعیت برنامه مستند ","زمان باقی مانده کار در برنامه ","بازنشانی زمان کار در برنامه ","مقایسه برنامه مستند ")):
         if (ambiguous_action_text(raw) or len(raw)>240 or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
             return InspectionIntent("document_progress_invalid")
