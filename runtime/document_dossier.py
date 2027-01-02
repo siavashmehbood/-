@@ -109,11 +109,11 @@ def create_dossier(runtime,ids):
     return row,snapshots
 
 
-def report_dossier(runtime,gid,keys,*,internal_schedule=False,internal_quote=False):
-    limit=15 if internal_quote else 8 if internal_schedule else MAX_KEYS
+def report_dossier(runtime,gid,keys,*,internal_schedule=False,internal_quote=False,internal_grade=False):
+    limit=15 if internal_quote else 13 if internal_grade else 8 if internal_schedule else MAX_KEYS
     if (not 1<=len(keys)<=limit or not all(valid_text_query(k) for k in keys)
             or len({norm_key(k) for k in keys})!=len(keys)):
-        raise ValueError("کلیدهای برنامه باید معتبر و متفاوت باشند." if internal_schedule or internal_quote else "۱ تا ۵ کلید معتبر و متفاوت لازم است.")
+        raise ValueError("کلیدهای برنامه باید معتبر و متفاوت باشند." if internal_schedule or internal_quote or internal_grade else "۱ تا ۵ کلید معتبر و متفاوت لازم است.")
     _,snapshots=load_dossier(runtime,gid)
     fields=[]
     for key in keys:
@@ -131,6 +131,24 @@ def _format_dossier(row,snapshots):
         lines.append(f"• هدف {s.goal_id}: {s.scope}، واژه‌های «{s.query}»، {len(s.lines)} از {s.count} سطر، شاهد {s.digest[:16]}{note}")
     lines.append("پرونده به همین شواهد تاریخی محدود است؛ فایل تازه خوانده نشده و حقیقت یا تازگی مطالب تأیید نشده.")
     lines.append(f"برای پرسیدن بنویس: «پاسخ مستند پرونده {row['id']} کلیدهای نام کلید اول، نام کلید دوم».")
+    return "\n".join(lines)
+
+
+def format_field_sources(report):
+    # Avoid drowning a usable decision in repeated copies of the same
+    # disclaimer. Keep every distinct accepted field receipt, including
+    # conflicting alternatives and all missing/incomplete-source notices.
+    lines=[]
+    for key,result in report.fields:
+        if result.status not in {"SUPPORTED","AGREEMENT"}:
+            lines.append(format_answer(key,report.snapshots,result))
+            continue
+        seen=set()
+        for c in result.claims:
+            identity=(c.scope,c.digest,c.line,c.key,c.value)
+            if identity in seen:continue
+            seen.add(identity)
+            lines.append(f"• {c.scope}، سطر {c.line} (هدف {c.goal_id}؛ شاهد {c.digest[:16]}): {c.key}: {c.value}")
     return "\n".join(lines)
 
 
