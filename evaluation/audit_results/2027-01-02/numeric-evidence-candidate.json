@@ -1,0 +1,684 @@
+{
+  "base_commit": "21ebc6fd70156734f2b016d70826934f565a75eb",
+  "transcript": [
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ اختلاف جمع",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nاختلاف اول − دوم = 180 − (60) = 120 تومان.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 0054d47fd1ea40301aea6168387516fcf70c42c6ab0ec6944636fcb632d41d1c",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "difference",
+          "metric": "total",
+          "threshold": "",
+          "cost_increase": ""
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "difference": "120"
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "0054d47fd1ea40301aea6168387516fcf70c42c6ab0ec6944636fcb632d41d1c"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ نسبت جمع",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nنسبت اول به دوم = 180 ÷ 60 = 3 (بدون واحد).\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 4c6cec590bdc8b31b982b1e3fd3b299b68f095543403154c24c55697401da1d9",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "ratio",
+          "metric": "total",
+          "threshold": "",
+          "cost_increase": ""
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "ratio": "3"
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "4c6cec590bdc8b31b982b1e3fd3b299b68f095543403154c24c55697401da1d9"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ مقایسه میانگین",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: میانگین 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: میانگین 20 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nاختلاف اول − دوم = 60 − (20) = 40 تومان.\nمقدار اول بیشتر است.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 415772995008f66766ae5761081de1c4b62487f8eed93b8a6161b783c7c0666f",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "compare",
+          "metric": "mean",
+          "threshold": "",
+          "cost_increase": ""
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "mean",
+            "value": "60",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "mean",
+            "value": "20",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "difference": "40",
+          "relation": ">"
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "415772995008f66766ae5761081de1c4b62487f8eed93b8a6161b783c7c0666f"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه گروه دسته مقدار کتاب واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه گروه دسته مقدار کتاب واحد تومان؛ اختلاف جمع",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | گروه دسته = کتاب: جمع 130 تومان (از 2 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | گروه دسته = کتاب: جمع 40 تومان (از 2 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nاختلاف اول − دوم = 130 − (40) = 90 تومان.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 2bf728a92bff9a55a73eee379e6a1c14ee343e6d07bfae3d18fbfae2c6a21f01",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "دسته",
+            "group_label": "کتاب",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "دسته",
+            "group_label": "کتاب",
+            "unit": "تومان"
+          },
+          "operation": "difference",
+          "metric": "total",
+          "threshold": "",
+          "cost_increase": ""
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "دسته",
+            "group_label": "کتاب",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "130",
+            "count": 2,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "دسته",
+            "group_label": "کتاب",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "40",
+            "count": 2,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "difference": "90"
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "2bf728a92bff9a55a73eee379e6a1c14ee343e6d07bfae3d18fbfae2c6a21f01"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد ردیف؛ مشاهده ۳ ستون مبلغ دامنه کل واحد ردیف؛ مقایسه تعداد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: تعداد 3 ردیف (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: تعداد 3 ردیف (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nاختلاف اول − دوم = 3 − (3) = 0 ردیف.\nدو مقدار برابرند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: db5b387d0c22f00e15b4b76b8b2cd68e656b928c7c42c939a3762fc653a25acb",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "ردیف"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "ردیف"
+          },
+          "operation": "compare",
+          "metric": "count",
+          "threshold": "",
+          "cost_increase": ""
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "ردیف",
+            "metric": "count",
+            "value": "3",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "ردیف",
+            "metric": "count",
+            "value": "3",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "difference": "0",
+          "relation": "="
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "db5b387d0c22f00e15b4b76b8b2cd68e656b928c7c42c939a3762fc653a25acb"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد ریال؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ اختلاف جمع",
+      "answer": "واحد دو شاهد یکسان نیست؛ تبدیل یا هم‌ارزی را حدس نمی‌زنم.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون قیمت دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ اختلاف جمع",
+      "answer": "ستون در مشاهده 2 با انتخاب تو یکسان نیست؛ ستون ثبت‌شده: مبلغ.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه گروه دسته مقدار غایب واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ اختلاف جمع",
+      "answer": "گروه صریح در مشاهده 2 ثبت نشده؛ گروه غایب صفر نیست.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ اختلاف جمع",
+      "answer": "دو مشاهدهٔ مستقل متفاوت مشخص کن.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل ؛ مشاهده ۳ ستون مبلغ دامنه کل ؛ اختلاف جمع",
+      "answer": "دو رسید، ستون و دامنه و واحد را دقیق تعیین کن. مثال: «سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه گروه دسته مقدار کتاب واحد تومان؛ اختلاف جمع». سنجش درآمد/هزینه با فرض صریح هم‌دوره و هم‌دامنه و حداقل مازاد انجام می‌شود.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه گروه دسته مقدار کتاب واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰",
+      "answer": "دامنه‌های انتخابی درآمد و هزینه یکسان نیستند؛ گروه یا کل را هماهنگ مشخص کن.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nفرض انتخابی تو: اول درآمد، دوم هزینه، دوره و دامنه یکسان؛ واحد اعلام‌شده نه واحد کشف‌شده.\nنتیجه پایه:\nهزینه: 60 تومان | مازاد درآمد بر هزینه: 120 تومان\nنسبت مازاد به درآمد: 200/3 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: 20 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 20 تومان.\nسناریو با افزایش فرضی هزینه 50 درصد (درآمد ثابت):\nهزینه: 90 تومان | مازاد درآمد بر هزینه: 90 تومان\nنسبت مازاد به درآمد: 50 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: -10 تومان\nشرط عددی برقرار نیست؛ حداقل افزایش درآمد یا کاهش هزینه لازم: 10 تومان.\nمازاد محاسباتی لزوماً سود واقعی نیست؛ پوشش همه درآمدها، هزینه‌ها یا آینده را تأیید نمی‌کند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 7db9155f70d43f3aa41e3d1de0553a19d95c7ce0ea8929d272fb1de40d6211f2",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "net_threshold",
+          "metric": "total",
+          "threshold": "100",
+          "cost_increase": "50"
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "base": {
+            "cost": "60",
+            "net": "120",
+            "margin_percent": "200/3",
+            "threshold": "100",
+            "slack": "20",
+            "meets": true,
+            "additional_cost_capacity": "20",
+            "required_cost_reduction_or_revenue_increase": "0"
+          },
+          "scenario": {
+            "cost_increase_percent": "50",
+            "cost": "90",
+            "net": "90",
+            "margin_percent": "50",
+            "threshold": "100",
+            "slack": "-10",
+            "meets": false,
+            "additional_cost_capacity": "0",
+            "required_cost_reduction_or_revenue_increase": "10"
+          }
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "7db9155f70d43f3aa41e3d1de0553a19d95c7ce0ea8929d272fb1de40d6211f2"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nفرض انتخابی تو: اول درآمد، دوم هزینه، دوره و دامنه یکسان؛ واحد اعلام‌شده نه واحد کشف‌شده.\nنتیجه پایه:\nهزینه: 60 تومان | مازاد درآمد بر هزینه: 120 تومان\nنسبت مازاد به درآمد: 200/3 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: 20 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 20 تومان.\nسناریو با افزایش فرضی هزینه 50 درصد (درآمد ثابت):\nهزینه: 90 تومان | مازاد درآمد بر هزینه: 90 تومان\nنسبت مازاد به درآمد: 50 درصد\nحداقل مازاد انتخابی: 100 تومان | فاصله از حداقل: -10 تومان\nشرط عددی برقرار نیست؛ حداقل افزایش درآمد یا کاهش هزینه لازم: 10 تومان.\nمازاد محاسباتی لزوماً سود واقعی نیست؛ پوشش همه درآمدها، هزینه‌ها یا آینده را تأیید نمی‌کند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 7db9155f70d43f3aa41e3d1de0553a19d95c7ce0ea8929d272fb1de40d6211f2",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "net_threshold",
+          "metric": "total",
+          "threshold": "100",
+          "cost_increase": "50"
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "base": {
+            "cost": "60",
+            "net": "120",
+            "margin_percent": "200/3",
+            "threshold": "100",
+            "slack": "20",
+            "meets": true,
+            "additional_cost_capacity": "20",
+            "required_cost_reduction_or_revenue_increase": "0"
+          },
+          "scenario": {
+            "cost_increase_percent": "50",
+            "cost": "90",
+            "net": "90",
+            "margin_percent": "50",
+            "threshold": "100",
+            "slack": "-10",
+            "meets": false,
+            "additional_cost_capacity": "0",
+            "required_cost_reduction_or_revenue_increase": "10"
+          }
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "7db9155f70d43f3aa41e3d1de0553a19d95c7ce0ea8929d272fb1de40d6211f2"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۸۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "نتیجهٔ محاسبه از دو رسید عددی تاریخی (بدون خواندن تازه):\nمشاهده 2 | برنامه 1 | sales.csv | ستون مبلغ | کل: جمع 180 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: 931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33 | رسید: 323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8\nمشاهده 3 | برنامه 1 | costs.csv | ستون مبلغ | کل: جمع 60 تومان (از 3 سطر)\nSHA-256 فایل تاریخی: af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e | رسید: 9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1\nفرض انتخابی تو: اول درآمد، دوم هزینه، دوره و دامنه یکسان؛ واحد اعلام‌شده نه واحد کشف‌شده.\nنتیجه پایه:\nهزینه: 60 تومان | مازاد درآمد بر هزینه: 120 تومان\nنسبت مازاد به درآمد: 200/3 درصد\nحداقل مازاد انتخابی: 80 تومان | فاصله از حداقل: 40 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 40 تومان.\nسناریو با افزایش فرضی هزینه 50 درصد (درآمد ثابت):\nهزینه: 90 تومان | مازاد درآمد بر هزینه: 90 تومان\nنسبت مازاد به درآمد: 50 درصد\nحداقل مازاد انتخابی: 80 تومان | فاصله از حداقل: 10 تومان\nشرط عددی برقرار است؛ ظرفیت افزایش هزینه تا حداقل مازاد: 10 تومان.\nمازاد محاسباتی لزوماً سود واقعی نیست؛ پوشش همه درآمدها، هزینه‌ها یا آینده را تأیید نمی‌کند.\nواحدها فقط بر اساس اعلام تو هستند؛ نتیجه فقط محاسبه روی اعداد ثبت‌شده است، نه صحت یا تازگی فعلی منبع.\nهیچ فایل منبع، کار برنامه یا دادهٔ یادگیری تغییر نکرد.\nرسید محاسبه: 54c0751e9655af79906f3010f8f478a374a470c25084c1f9a5ff6bc38975722d",
+      "receipt": {
+        "version": 1,
+        "question": {
+          "first": {
+            "observation_id": 2,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "second": {
+            "observation_id": 3,
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit": "تومان"
+          },
+          "operation": "net_threshold",
+          "metric": "total",
+          "threshold": "80",
+          "cost_increase": "50"
+        },
+        "sources": [
+          {
+            "observation_id": 2,
+            "plan_id": 1,
+            "task": "جستجوی فروش",
+            "scope": "sales.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "180",
+            "count": 3,
+            "file_digest": "931cc77d9b4fedce2b963e4c02da394821c533a6b71a4cc83eeb3e0143f40d33",
+            "observation_proof": "323b9e39302e0076e3d519af06d4ae06522f156ff985032cf7b4c7b0867ea9b8",
+            "historical": true
+          },
+          {
+            "observation_id": 3,
+            "plan_id": 1,
+            "task": "جستجوی هزینه",
+            "scope": "costs.csv",
+            "column": "مبلغ",
+            "group_column": "",
+            "group_label": "",
+            "unit_declared": "تومان",
+            "metric": "total",
+            "value": "60",
+            "count": 3,
+            "file_digest": "af4d3e85cb7fb887762eca426ae9f0957164c51ade4968396b96aea312b3ae4e",
+            "observation_proof": "9162bbab486d9dd07863b16394f61700a33747d5a4e38b057e641b5ab7709ec1",
+            "historical": true
+          }
+        ],
+        "result": {
+          "base": {
+            "cost": "60",
+            "net": "120",
+            "margin_percent": "200/3",
+            "threshold": "80",
+            "slack": "40",
+            "meets": true,
+            "additional_cost_capacity": "40",
+            "required_cost_reduction_or_revenue_increase": "0"
+          },
+          "scenario": {
+            "cost_increase_percent": "50",
+            "cost": "90",
+            "net": "90",
+            "margin_percent": "50",
+            "threshold": "80",
+            "slack": "10",
+            "meets": true,
+            "additional_cost_capacity": "10",
+            "required_cost_reduction_or_revenue_increase": "0"
+          }
+        },
+        "unit_authority": "user_declared",
+        "freshness": "historical_only",
+        "proof": "54c0751e9655af79906f3010f8f478a374a470c25084c1f9a5ff6bc38975722d"
+      },
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    },
+    {
+      "input": "سنجش شواهد عددی مشاهده ۲ ستون مبلغ دامنه کل واحد تومان؛ مشاهده ۳ ستون مبلغ دامنه کل واحد تومان؛ فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد ۱۰۰؛ افزایش فرضی هزینه ۵۰ درصد",
+      "answer": "معیار مستقل مشاهده 3 دیگر فعال نیست؛ برای تصمیم تازه از رسید فعال استفاده کن.",
+      "receipt": null,
+      "tool_calls": [],
+      "unchanged_goals": true,
+      "passed": true
+    }
+  ],
+  "passed": true
+}
