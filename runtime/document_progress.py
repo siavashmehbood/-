@@ -1,0 +1,163 @@
+"""Track explicit user reports against an immutable historical schedule.
+
+No execution, no elapsed-time inference, no extra reads. The GoalStore is the
+only durable state. Replay validates the historical inputs and optimum before
+displaying or mutating reports.
+"""
+import hashlib
+import json
+
+from core.document_reasoning import norm_key
+from persistence import StateCorruptionError
+from runtime.document_dossier import _parameters
+from runtime.document_schedule import dossier_problem, checked_schedule, schedule_text
+
+KIND="historical_document_schedule"
+SCOPE="historical_schedule_tracking"
+VERSION=1
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
+
+def _receipt(runtime,gid,names,workers,deadline):
+    names=tuple(sorted(names,key=norm_key))
+    report,problem,issues=dossier_problem(runtime,gid,names,workers,deadline)
+    if issues:
+        raise ValueError("برنامه قابل پیگیری نیست؛ اطلاعات معتبر لازم است: "+ "، ".join(issues))
+    result=checked_schedule(problem)
+    if result.status!="FEASIBLE":
+        raise ValueError("فقط برنامه شدنی قابل پیگیری است. "+schedule_text(problem,result))
+    receipt={"version":VERSION,"dossier":gid,"names":list(names),"workers":workers,
+             "deadline":deadline,"dossier_binding":_parameters(report.snapshots),
+             "tasks":problem["tasks"],"dependencies":[list(edge) for edge in problem["dependencies"]],
+             "schedule":[list(row) for row in result.schedule],"makespan":result.makespan}
+    return receipt,problem,result
+
+
+def _title(receipt):
+    # Binding to precise selected source, constraints and schedule.
+    return f"پیگیری برنامه مستند پرونده {receipt['dossier']} | {_digest(receipt)}"
+
+
+def _validate_reports(problem,reported):
+    if (not isinstance(reported,list) or len(reported)>len(problem["tasks"])
+            or any(not isinstance(n,str) or n not in problem["tasks"] for n in reported)
+            or len(set(reported))!=len(reported)):
+        raise ValueError("گزارش پیشرفت معتبر نیست.")
+    observed=set()
+    for name in reported:
+        if any(a not in observed for a,b in problem["dependencies"] if b==name):
+            raise ValueError("گزارش پیشرفت با ترتیب پیشنیازها سازگار نیست.")
+        observed.add(name)
+
+
+def _load(runtime,row):
+    params=row.get("parameters")
+    if (row.get("kind")!=KIND or row.get("scope")!=SCOPE or row.get("status") not in {"interactive","cancelled"}
+            or not isinstance(params,dict) or set(params)!={"receipt","proof","reported"}):
+        raise ValueError("رسید برنامه معتبر نیست.")
+    original=params["receipt"]
+    if (not isinstance(original,dict) or params["proof"]!=_digest(original)
+            or row.get("title")!=_title(original)):
+        raise ValueError("رسید برنامه معتبر نیست.")
+    receipt,problem,result=_receipt(runtime,original["dossier"],original["names"],original["workers"],original["deadline"])
+    # Canonical serialized comparison also distinguishes bools from ints.
+    if _digest(receipt)!=_digest(original):
+        raise ValueError("شاهد اولیه یا رسید برنامه تغییر کرده است؛ نتیجه قابل تأیید نیست.")
+    _validate_reports(problem,params["reported"])
+    return params,problem,result
+
+
+def _format(row,params,problem,result):
+    reported=params["reported"]
+    remaining=[n for n in problem["tasks"] if n not in reported]
+    text=[f"برنامه مستند {row['id']} | پرونده {params['receipt']['dossier']} | {'لغو شده' if row['status']=='cancelled' else 'در حال پیگیری'}",
+          f"گزارش‌شده توسط کاربر: {len(reported)} از {len(problem['tasks'])} کار",
+          "تکمیل گزارش‌شده: "+("، ".join(reported) or "هیچ‌کدام"),
+          "باقی‌مانده: "+("، ".join(remaining) or "هیچ‌کدام؛ همه به گزارش کاربر تمام شده‌اند"),
+          "این گزارش تأیید مستقل اجرای کار نیست؛ زمان واقعی سپری‌شده را نمی‌دانم.",
+          "برنامه اولیه (بدون تغییر):",schedule_text(problem,result),
+          "رسید تاریخی: "+params["proof"][:16],
+          "شواهد اولیه: "+ "، ".join(f"هدف {m['goal_id']} ({m['scope']})" for m in params["receipt"]["dossier_binding"]["members"])]
+    return "\n".join(text)
+
+
+def _start(runtime,intent):
+    receipt,problem,result=_receipt(runtime,intent.goal_id,intent.keys,intent.workers,intent.deadline)
+    params={"receipt":receipt,"proof":_digest(receipt),"reported":[]}
+    # Same input, even different name order, must not silently reset progress;
+    # do not evade corrupted receipts by creating a second copy.
+    prior=[]
+    for row in runtime.goals.list():
+        if row.get("kind")!=KIND:continue
+        other=row.get("parameters")
+        old=other.get("receipt") if isinstance(other,dict) else None
+        same=isinstance(old,dict) and all(old.get(k)==receipt[k] for k in ("dossier","names","workers","deadline"))
+        if row.get("title")==_title(receipt) or same:prior.append(row)
+    if len(prior)>1:raise ValueError("چند برنامه مشابه وجود دارد؛ شناسه برنامه را مشخص کن.")
+    if prior:
+        row=prior[0];params,problem,result=_load(runtime,row)
+    else:
+        row=runtime.goals.add(_title(receipt),status="interactive",kind=KIND,scope=SCOPE,parameters=params)
+    return (_format(row,params,problem,result)+f"\nبرای گزارش: «تکمیل کار در برنامه {row['id']} کار نام‌کار»."
+            +f"\nبرای اصلاح: «بازگشایی کار در برنامه {row['id']} کار نام‌کار»."
+            +f"\nبرای برنامه تازه: «بازبرنامه ریزی برنامه {row['id']} با ۲ نفر و زمان باقی مانده ۴۰ دقیقه»."),"NOT_VERIFIED"
+
+
+def _existing(runtime,row,intent,action):
+    params,problem,result=_load(runtime,row)
+    if action in {"status","document_progress_status"}:
+        return _format(row,params,problem,result),"NOT_VERIFIED"
+    if row["status"]=="cancelled":
+        return "برنامه لغو شده است؛ تغییری ثبت نشد.","NOT_EXECUTED"
+    if action=="cancel":
+        runtime.goals.update(row["id"],status="cancelled")
+        return "پیگیری برنامه لغو شد؛ رسید و گزارش‌ها حفظ شدند.","NOT_EXECUTED"
+    if action in {"run","step"}:
+        return "این برنامه فقط پیگیری گزارش کاربر است؛ ایران کارها را اجرا نمی‌کند.","NOT_EXECUTED"
+    reported=list(params["reported"])
+    if action in {"document_progress_done","document_progress_undo"}:
+        name=next((n for n in problem["tasks"] if norm_key(n)==norm_key(intent.subject)),None)
+        if name is None:raise ValueError("نام کار در این برنامه وجود ندارد.")
+        if action=="document_progress_done" and name not in reported:
+            if any(a not in reported for a,b in problem["dependencies"] if b==name):
+                raise ValueError("ابتدا تکمیل پیشنیاز این کار را گزارش کن؛ تغییری ثبت نشد.")
+            reported.append(name)
+        if action=="document_progress_undo" and name in reported:
+            if any(a==name and b in reported for a,b in problem["dependencies"]):
+                raise ValueError("ابتدا گزارش تکمیل کار وابسته را اصلاح کن؛ تغییری ثبت نشد.")
+            reported.remove(name)
+        _validate_reports(problem,reported)
+        saved=runtime.goals.replace_document_progress(row["id"],params,reported)
+        if saved is None:raise ValueError("برنامه در این فاصله تغییر کرد؛ دوباره وضعیت را بررسی کن.")
+        return _format(saved,saved["parameters"],problem,result),"NOT_VERIFIED"
+    if action=="document_progress_replan":
+        remaining={n:t for n,t in problem["tasks"].items() if n not in reported}
+        if not remaining:return _format(row,params,problem,result)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED"
+        updated={"tasks":remaining,"dependencies":[(a,b) for a,b in problem["dependencies"] if a in remaining and b in remaining],
+                 "workers":intent.workers,"deadline":intent.deadline}
+        next_result=checked_schedule(updated)
+        return (_format(row,params,problem,result)+"\nبرنامه پیشنهادی از اکنون بر اساس گزارش کاربر:\n"
+                +schedule_text(updated,next_result)
+                +"\nبرای کارهای باقی‌مانده کل مدت مستند را لحاظ کردم؛ پیشرفت جزئی و زمان سپری‌شده معلوم نیست. برنامه اولیه و گزارش‌ها تغییر نکردند."),"NOT_VERIFIED"
+    return None
+
+
+def handle_document_progress(runtime,intent):
+    action=intent.action
+    if action=="document_progress_invalid":
+        return "شناسه و نام دقیق کار یا زمان باقی‌مانده را مشخص کن.","NOT_EXECUTED"
+    try:
+        if action=="document_schedule_start":return _start(runtime,intent)
+        explicit=action.startswith("document_progress_")
+        if not explicit and action not in {"status","run","step","cancel"}:return None
+        all_rows=[r for r in runtime.goals.list() if r.get("id")==intent.goal_id]
+        rows=[r for r in all_rows if r.get("kind")==KIND]
+        if not rows:return ("برنامه مستند با این شناسه وجود ندارد.","NOT_EXECUTED") if explicit else None
+        if len(all_rows)!=1:raise ValueError("شناسه برنامه یکتا نیست.")
+        return _existing(runtime,rows[0],intent,action)
+    except ValueError as exc:return str(exc),"NOT_EXECUTED"
+    except (ArithmeticError,TypeError,KeyError,StateCorruptionError):
+        return "رسید یا پیشرفت برنامه قابل تأیید نیست؛ تغییری ثبت نشد.","UNKNOWN"

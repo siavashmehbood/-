@@ -75,7 +75,7 @@ def evidence_problem(report, names, workers, deadline):
     return {"tasks": tasks, "dependencies": deps, "workers": workers, "deadline": deadline}, issues
 
 
-def plan_dossier(runtime, gid, names, workers, deadline):
+def dossier_problem(runtime, gid, names, workers, deadline):
     if (not 2 <= len(names) <= 4 or len({norm_key(n) for n in names}) != len(names)
             or not all(valid_text_query(n) and norm_key(n) not in NO_PREREQUISITE for n in names)
             or type(workers) is not int or not 1 <= workers <= 4
@@ -84,34 +84,50 @@ def plan_dossier(runtime, gid, names, workers, deadline):
     keys = tuple(key for name in names for key in ("مدت کار "+name, "پیشنیاز کار "+name))
     report = report_dossier(runtime, gid, keys, internal_schedule=True)
     problem, issues = evidence_problem(report, names, workers, deadline)
+    return report, problem, issues
+
+
+def checked_schedule(problem):
+    """Return solver result only after independent verification."""
+    minimum = independent_minimum(problem)
+    result = solve(deepcopy(problem))
+    if result.status == "LIMIT" and not result.schedule and result.makespan is None:
+        return result
+    if minimum is None and result.status == "CYCLE" and not result.schedule and result.makespan is None:
+        return result
+    if (minimum is not None and type(result.makespan) is int and result.makespan == minimum
+            and result.status == ("FEASIBLE" if minimum <= problem["deadline"] else "INFEASIBLE")
+            and result.problem == problem
+            and isinstance(result.schedule, tuple)
+            and all(isinstance(row,tuple) and len(row)==4 and all(type(v) is int for v in row[1:]) for row in result.schedule)
+            and verify_schedule(problem, result.schedule)
+            and max(row[3] for row in result.schedule) == minimum):
+        return result
+    raise ArithmeticError("unverified_document_schedule")
+
+
+def schedule_text(problem,result):
+    workers,deadline=problem["workers"],problem["deadline"]
+    if result.status=="LIMIT":return "سقف جستجو؛ برنامه قطعی اعلام نمی‌کنم."
+    if result.status=="CYCLE":return "برنامه شدنی نیست: پیش‌نیازها چرخه دارند."
+    minimum=result.makespan
+    if result.status == "FEASIBLE":
+        headline = f"برنامه پیشنهادی با {workers} نفر: حداقل زمان {minimum} دقیقه؛ مهلت {deadline} دقیقه شدنی است."
+    else:
+        headline = f"با {workers} نفر، مهلت {deadline} دقیقه شدنی نیست؛ حداقل زمان {minimum} دقیقه است."
+    return headline + "\n" + "\n".join(f"کار {name}: دقیقه {start} تا {end} (نفر {worker})" for name,worker,start,end in result.schedule)
+
+
+def plan_dossier(runtime, gid, names, workers, deadline):
+    report,problem,issues=dossier_problem(runtime,gid,names,workers,deadline)
     sources = "\n\n".join(format_answer(key, report.snapshots, result) for key,result in report.fields)
     status = "UNKNOWN"
     if issues:
         headline = "برنامه کامل نمی‌سازم؛ اطلاعات معتبر یا دقیق برای این کلیدها لازم است:\n" + "\n".join(issues)
     else:
-        minimum = independent_minimum(problem)
-        result = solve(deepcopy(problem))
-        if result.status == "LIMIT":
-            headline = "سقف جستجو؛ برنامه قطعی اعلام نمی‌کنم."
-        elif minimum is None and result.status == "CYCLE" and not result.schedule and result.makespan is None:
-            headline = "برنامه شدنی نیست: پیش‌نیازها چرخه دارند."
-            status = "PASS"
-        elif (minimum is not None and type(result.makespan) is int and result.makespan == minimum
-              and result.status == ("FEASIBLE" if minimum <= deadline else "INFEASIBLE")
-              and result.problem == problem
-              and isinstance(result.schedule, tuple)
-              and all(isinstance(row,tuple) and len(row)==4 and all(type(v) is int for v in row[1:]) for row in result.schedule)
-              and verify_schedule(problem, result.schedule)
-              and max(row[3] for row in result.schedule) == minimum):
-            if result.status == "FEASIBLE":
-                headline = f"برنامه پیشنهادی با {workers} نفر: حداقل زمان {minimum} دقیقه؛ مهلت {deadline} دقیقه شدنی است."
-            else:
-                headline = f"با {workers} نفر، مهلت {deadline} دقیقه شدنی نیست؛ حداقل زمان {minimum} دقیقه است."
-            headline += "\n" + "\n".join(f"کار {name}: دقیقه {start} تا {end} (نفر {worker})"
-                for name,worker,start,end in result.schedule)
-            status = "PASS"
-        else:
-            raise ArithmeticError("unverified_document_schedule")
+        result=checked_schedule(problem)
+        headline=schedule_text(problem,result)
+        status="UNKNOWN" if result.status=="LIMIT" else "PASS"
     output = (f"برنامه از پرونده مستند {gid} | فقط بر اساس مقادیر تاریخی انتخابی\n"
               + headline + "\nاین برنامه یا مانع محاسبه‌شده توصیه است، نه اجرای کار؛ حقیقت و تازگی منابع تأیید نشده.\n"
               + "\nمنشأ مدت‌ها و پیش‌نیازها:\n" + sources)
