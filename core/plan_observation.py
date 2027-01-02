@@ -7,6 +7,7 @@ from core.inspection_goal import valid_text_query, valid_text_scope
 KEY="plan_observation_preview"
 PREVIEW=("پیش نمایش مشاهده برنامه ","پیش‌نمایش مشاهده برنامه ")
 CONFIRM=("تایید مشاهده برنامه ","تأیید مشاهده برنامه ")
+COMPLETION_SUFFIX="؛ معیار تکمیل همین کار: همین جستجو"
 
 
 def classify_observation(raw):
@@ -17,10 +18,12 @@ def classify_observation(raw):
         return bad
     if raw.startswith(PREVIEW):
         # Translate only the numeric ID, never change the literal pathname.
-        original=re.fullmatch(r"پیش[ ‌]نمایش مشاهده برنامه ([0-9۰-۹٠-٩]{1,9}) کار (.+?)؛ جستجوی واژه(?:‌| )?های (.+?) در فایل (.+)",raw)
+        full=raw.endswith(COMPLETION_SUFFIX)
+        query_text=raw[:-len(COMPLETION_SUFFIX)] if full else raw
+        original=re.fullmatch(r"پیش[ ‌]نمایش مشاهده برنامه ([0-9۰-۹٠-٩]{1,9}) کار (.+?)؛ جستجوی واژه(?:‌| )?های (.+?) در فایل (.+)",query_text)
         if (original and not original[1].translate(DIGITS).startswith("0") and valid_text_query(original[2]) and valid_text_query(original[3])
                 and valid_text_scope(original[4])):
-            return InspectionIntent("plan_observation_preview",goal_id=int(original[1].translate(DIGITS)),subject=original[2],query=original[3],scope=original[4])
+            return InspectionIntent("plan_observation_preview",goal_id=int(original[1].translate(DIGITS)),subject=original[2],query=original[3],scope=original[4],complete_observation=full)
     elif raw.startswith(CONFIRM):
         m=re.fullmatch(r"ت(?:ا|أ)یید مشاهده برنامه ([0-9a-f]{32})",raw)
         if m:return InspectionIntent("plan_observation_confirm",query=m[1])
