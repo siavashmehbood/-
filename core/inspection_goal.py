@@ -53,9 +53,24 @@ class InspectionIntent:
     line_refs: tuple[tuple[int,int],...] = ()
     goal_ids: tuple[int,...] = ()
     keys: tuple[str,...] = ()
+    workers: int = 0
+    deadline: int = 0
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    # Explicit schedule from a previously validated historical dossier.
+    if raw.startswith("برنامه کارها از پرونده "):
+        if (ambiguous_action_text(raw) or len(raw)>600
+                or any(c in raw for c in ("«","»",'"',"'",";","؛","؟","?","\n","\r"))):
+            return InspectionIntent("document_schedule_invalid")
+        m=re.fullmatch(r"برنامه کارها از پرونده ([1-9][0-9]{0,8}) کارهای (.+) با ([1-4]) نفر و مهلت ([1-9][0-9]{0,3}) دقیقه",raw.translate(DIGITS))
+        if m:
+            tasks=tuple(k.strip() for k in re.split(r"[،,]",m[2]))
+            if (2<=len(tasks)<=4 and all(valid_text_query("پیشنیاز کار "+k)
+                    and valid_text_query(k) for k in tasks) and int(m[4])<=1440):
+                return InspectionIntent("document_schedule",goal_id=int(m[1]),keys=tasks,
+                                        workers=int(m[3]),deadline=int(m[4]))
+        return InspectionIntent("document_schedule_invalid")
     # Explicit immutable historical document collection. Inputs are
     # bounded, and no file access follows from this recognition.
     if raw.startswith(("ساخت پرونده مستند از هدف ","پاسخ مستند پرونده ","وضعیت پرونده مستند ")):
