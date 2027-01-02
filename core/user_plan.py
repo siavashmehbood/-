@@ -121,9 +121,19 @@ def parse_request(raw):
 
 def classify_user_plan(raw):
     from core.inspection_goal import InspectionIntent
+    from core.user_plan_draft import OPENINGS, parse_partial, missing
+    if raw.startswith(OPENINGS):
+        try:return InspectionIntent("user_plan_draft_start",declared_plan=parse_partial(raw))
+        except ValueError as exc:return InspectionIntent("user_plan_invalid",query=str(exc))
     if raw.startswith(_OPENINGS):
         try:plan=parse_request(raw)
-        except ValueError as exc:return InspectionIntent("user_plan_invalid",query=str(exc))
+        except ValueError as exc:
+            # Retain only a structurally valid genuinely incomplete request.
+            # Malformed/contradictory full input must not be reinterpreted.
+            try:draft=parse_partial(raw)
+            except ValueError:return InspectionIntent("user_plan_invalid",query=str(exc))
+            if missing(draft):return InspectionIntent("user_plan_draft_start",declared_plan=draft)
+            return InspectionIntent("user_plan_invalid",query=str(exc))
         return InspectionIntent("user_plan_preview",declared_plan=plan)
     if raw.startswith(_CONFIRM):
         if len(raw)<=100 and not ambiguous_action_text(raw) and not hidden_numeric_boundary(raw):
