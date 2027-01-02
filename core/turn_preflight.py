@@ -35,7 +35,9 @@ from core.report_export import KEY as EXPORT_KEY
 
 from core.user_plan import KEY as USER_PLAN_KEY
 
-SCOPE_KEYS = (USER_PLAN_KEY, EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+from core.user_plan_draft import KEY as DRAFT_KEY
+
+SCOPE_KEYS = (DRAFT_KEY, USER_PLAN_KEY, EXPORT_KEY, DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 
@@ -113,6 +115,13 @@ def prepare_turn(pipeline, text):
     inspection = classify_inspection(raw)
     if inspection is not None:
         return TurnPreflight(*identity, action=action, request=request, question=question, read=read, calculation=calculation, inspection=inspection)
+    from core.user_plan_draft import patch_reply
+    draft_patch=patch_reply(raw,active=refs[DRAFT_KEY] is not None or refs[USER_PLAN_KEY] is not None,
+                            explicit_only=refs[DRAFT_KEY] is None)
+    if draft_patch is not None:
+        from core.inspection_goal import InspectionIntent
+        return TurnPreflight(*identity,action=action,request=request,question=question,read=read,
+                             calculation=calculation,inspection=InspectionIntent("user_plan_draft_patch",declared_plan=draft_patch))
     from core.progress_followup import classify_progress
     progress=classify_progress(raw,active=refs[PROGRESS_KEY] is not None)
     if progress is not None:
