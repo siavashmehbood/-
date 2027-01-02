@@ -123,6 +123,8 @@ def plan_academic(runtime,intent):
           "فقط توصیه و محاسبه بر پایهٔ شواهد تاریخی انتخابی است. هیچ کار، تغییر نمره، خواندن تازه یا یادگیری انجام نشد."
           +"\n\nمنشأ زمان و پیش‌نیازها:\n"+format_field_sources(result.time.report)
           +"\n\nمنشأ مقادیر نمره:\n"+format_field_sources(result.grade.report))
+    if result.joint_status=="BOTH_FEASIBLE":
+        text+="\nبرای پیش‌نمایش پیگیری همین هدف (بدون ثبت یا اجرا) بنویس: «آماده سازی پیگیری هدف مطالعه»."
     if len(text)>MAX_REPORT_CHARS:raise ValueError("گزارش مشترک بیش از حد طولانی است؛ بخش‌ها و کارهای دقیق‌تری انتخاب کن.")
     status="UNKNOWN" if "UNKNOWN" in (result.time_status,result.grade_status) else "PASS"
     return text,status

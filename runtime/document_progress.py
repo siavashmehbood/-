@@ -4,6 +4,8 @@ No execution, no elapsed-time inference, no extra reads. The GoalStore is the
 only durable state. Replay validates the historical inputs and optimum before
 displaying or mutating reports.
 """
+from dataclasses import replace
+from fractions import Fraction
 import hashlib
 import json
 
@@ -34,6 +36,59 @@ def _receipt(runtime,gid,names,workers,deadline):
              "tasks":problem["tasks"],"dependencies":[list(edge) for edge in problem["dependencies"]],
              "schedule":[list(row) for row in result.schedule],"makespan":result.makespan}
     return receipt,problem,result
+
+
+def _academic_receipt(runtime,context):
+    """Convert a previously verified, feasible joint decision to the existing
+    schedule receipt. Recheck both ordered historical roles every time.
+    No new source reads, task execution, or change to the grade record.
+    """
+    from runtime.decision_revision import restore_context, retain_context
+    from runtime.document_academic_plan import assess_academic, joint_text, next_constraints
+    from runtime.document_grade_target import fmt
+    intent=restore_context(runtime,context)
+    if intent.action!="document_academic_plan":
+        raise ValueError("ابتدا یک سنجش مشترک هدف مطالعه را درخواست کن.")
+    # Canonicalize unordered selections and equivalent finite decimals so
+    # a rephrased, otherwise identical academic plan cannot reset progress.
+    names=tuple(sorted(intent.keys,key=norm_key))
+    fixed_name=intent.grade_fixed_component
+    if fixed_name:
+        fixed_name=next((n for n in names if norm_key(n)==norm_key(fixed_name)),fixed_name)
+    intent=replace(intent,keys=names,task_keys=tuple(sorted(intent.task_keys,key=norm_key)),
+                   grade_target=fmt(Fraction(intent.grade_target)),grade_fixed_component=fixed_name,
+                   grade_fixed_score=fmt(Fraction(intent.grade_fixed_score)) if intent.grade_fixed_score else "")
+    canonical=retain_context(runtime,intent)
+    if canonical is None or canonical["proof"]!=context["proof"]:
+        raise ArithmeticError("academic scope canonicalization failed")
+    joint=assess_academic(runtime,intent)
+    if joint.joint_status!="BOTH_FEASIBLE":
+        raise ValueError("پیگیری هدف مطالعه آغاز نشد؛ هر دو شرط باید شدنی و دارای شواهد معتبر باشند. "+joint_text(joint)+"\n"+next_constraints(joint))
+    receipt,problem,result=_receipt(runtime,intent.second_goal_id,intent.task_keys,intent.workers,intent.deadline)
+    if (result.makespan!=joint.time.result.makespan
+            or receipt["dossier_binding"]!=_parameters(joint.time.report.snapshots)):
+        raise ArithmeticError("academic schedule source changed")
+    # Store a small typed result, never treat a formatted answer as evidence.
+    p=joint.grade.problem
+    g=joint.grade.result
+    receipt["academic"]={"context":canonical,"course":intent.subject,"grade_dossier":intent.goal_id,
+        "grade_binding":_parameters(joint.grade.report.snapshots),
+        "target":fmt(p.target),"grid":fmt(p.step),"scores":[[name,fmt(score)] for name,score in g.scores],
+        "total":fmt(g.total),"fixed":([p.fixed[0],fmt(p.fixed[1])] if p.fixed else None)}
+    return receipt,problem,result
+
+
+def _academic_text(receipt):
+    a=receipt.get("academic")
+    if a is None:return ""
+    lines=[f"هدف مطالعه | درس {a['course']}، پرونده نمره {a['grade_dossier']} و پرونده کارها {receipt['dossier']}",
+           f"هدف نمره ثبت‌شده برای سناریو: {a['target']} از 20؛ گام {a['grid']}.",
+           "نمره‌های لازم در برنامهٔ محاسباتی اولیه: "+("، ".join(f"{n}: {v} از 20" for n,v in a["scores"]) or "بخش مجهول دیگری در سناریو نمانده"),
+           f"نمره کل محاسباتی سناریوی اولیه = {a['total']} از 20."]
+    if a["fixed"] is not None:lines.append(f"فرض انتخابی نمره (نه ثبت واقعی): {a['fixed'][0]}: {a['fixed'][1]} از 20.")
+    lines.extend(("پیشرفت کارها، برآورد زمان و تکمیل گزارش‌شده نمره را تغییر نمی‌دهند و نشانهٔ کسب آن نیستند.",
+                  "شواهد نمره: "+ "، ".join(f"هدف {m['goal_id']} ({m['scope']})" for m in a["grade_binding"]["members"])))
+    return "\n".join(lines)
 
 
 def _title(receipt):
@@ -76,7 +131,10 @@ def _load(runtime,row):
     if (not isinstance(original,dict) or params["proof"]!=_digest(original)
             or row.get("title")!=_title(original)):
         raise ValueError("رسید برنامه معتبر نیست.")
-    receipt,problem,result=_receipt(runtime,original["dossier"],original["names"],original["workers"],original["deadline"])
+    if "academic" in original:
+        receipt,problem,result=_academic_receipt(runtime,original["academic"]["context"])
+    else:
+        receipt,problem,result=_receipt(runtime,original["dossier"],original["names"],original["workers"],original["deadline"])
     # Canonical serialized comparison also distinguishes bools from ints.
     if _digest(receipt)!=_digest(original):
         raise ValueError("شاهد اولیه یا رسید برنامه تغییر کرده است؛ نتیجه قابل تأیید نیست.")
@@ -99,6 +157,10 @@ def _format(row,params,problem,result):
           "رسید تاریخی: "+params["proof"][:16],
           "شواهد اولیه: "+ "، ".join(f"هدف {m['goal_id']} ({m['scope']})" for m in params["receipt"]["dossier_binding"]["members"])]
     estimates=params.get("estimates",{})
+    if row["status"]!="cancelled":
+        ready=[n for n in remaining if all(a in reported for a,b in problem["dependencies"] if b==n)]
+        text.append("کارهای آمادهٔ شروع بر اساس گزارش پیش‌نیازها: "+("، ".join(ready) or "هیچ‌کدام"))
+    if "academic" in params["receipt"]:text.append(_academic_text(params["receipt"]))
     text.append("مبنای زمان باقی‌مانده (نه زمان سپری‌شده):")
     for n in remaining:
         if n in estimates:
@@ -110,8 +172,21 @@ def _format(row,params,problem,result):
 
 def _start(runtime,intent):
     receipt,problem,result=_receipt(runtime,intent.goal_id,intent.keys,intent.workers,intent.deadline)
-    proof=_digest(receipt)
-    params={"receipt":receipt,"proof":proof,"reported":[],"estimates":{},"progress_proof":_progress_proof(proof,[],{})}
+    return _start_receipt(runtime,receipt,problem,result)
+
+
+def _identity(receipt):
+    identity={key:receipt.get(key) for key in ("dossier","names","workers","deadline")}
+    academic=receipt.get("academic")
+    if isinstance(academic,dict):
+        # Identify the exact academic scenario even if its proof was corrupted.
+        context=academic.get("context")
+        identity["academic_query"]=context.get("query") if isinstance(context,dict) else None
+    elif "academic" in receipt:identity["academic_query"]=None
+    return identity
+
+
+def _matching_rows(runtime,receipt):
     # Same input, even different name order, must not silently reset progress;
     # do not evade corrupted receipts by creating a second copy.
     prior=[]
@@ -119,9 +194,16 @@ def _start(runtime,intent):
         if row.get("kind")!=KIND:continue
         other=row.get("parameters")
         old=other.get("receipt") if isinstance(other,dict) else None
-        same=isinstance(old,dict) and all(old.get(k)==receipt[k] for k in ("dossier","names","workers","deadline"))
+        same=isinstance(old,dict) and _identity(old)==_identity(receipt)
         if row.get("title")==_title(receipt) or same:prior.append(row)
     if len(prior)>1:raise ValueError("چند برنامه مشابه وجود دارد؛ شناسه برنامه را مشخص کن.")
+    return prior
+
+
+def _start_receipt(runtime,receipt,problem,result):
+    proof=_digest(receipt)
+    params={"receipt":receipt,"proof":proof,"reported":[],"estimates":{},"progress_proof":_progress_proof(proof,[],{})}
+    prior=_matching_rows(runtime,receipt)
     if prior:
         row=prior[0];params,problem,result=_load(runtime,row)
     else:
@@ -130,6 +212,42 @@ def _start(runtime,intent):
             +f"\nبرای اصلاح: «بازگشایی کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای برآورد: «زمان باقی مانده کار در برنامه {row['id']} کار نام‌کار ۱۵ دقیقه»."
             +f"\nبرای برنامه تازه: «بازبرنامه ریزی برنامه {row['id']} با ۲ نفر و زمان باقی مانده ۴۰ دقیقه»."),"NOT_VERIFIED"
+
+
+def academic_tracking_transition(runtime,intent,decision_context,preview):
+    """CognitiveSystem provides request-local, consumed scope; it alone
+    decides whether this typed transition is allowed. Preview never mutates
+    GoalStore. Confirmation is bound to the exact immutable receipt."""
+    try:
+        if intent.action=="document_academic_tracking_preview":
+            receipt,problem,result=_academic_receipt(runtime,decision_context)
+            proof=_digest(receipt)
+            prior=_matching_rows(runtime,receipt)
+            if prior:
+                _load(runtime,prior[0])
+            pending={"version":1,"context":receipt["academic"]["context"],"receipt_proof":proof}
+            previous=(f"برنامه مستند {prior[0]['id']} قبلاً ثبت شده؛ تأیید فقط همان رسید و گزارش‌ها را بازیابی می‌کند."
+                      if prior else "هنوز هیچ برنامه‌ای برای این هدف ثبت نشده.")
+            text=("پیش‌نمایش پیگیری هدف مطالعه؛ این پیش‌نمایش برنامهٔ تازه‌ای ثبت نکرده. "+previous+"\n"
+                  +_academic_text(receipt)+"\nبرنامه اولیهٔ قابل پیگیری:\n"+schedule_text(problem,result)
+                  +"\nفقط گزارش‌های صریح تکمیل یا برآورد باقی‌مانده را ثبت می‌کنم؛ هیچ کاری خودکار اجرا نمی‌شود."
+                  +f"\nبرای تأیید همین برنامه تایپ کن: «تایید پیگیری هدف مطالعه {proof[:24]}».")
+            return text,"NOT_EXECUTED",pending
+        if intent.action=="document_academic_tracking_confirm":
+            if (not isinstance(preview,dict) or set(preview)!={"version","context","receipt_proof"}
+                    or type(preview["version"]) is not int or preview["version"]!=1
+                    or not isinstance(preview["receipt_proof"],str)
+                    or intent.query!=preview["receipt_proof"][:24]):
+                raise ValueError("تأیید معتبر یا پیش‌نمایش فعال نیست؛ دوباره سنجش و پیش‌نمایش را درخواست کن.")
+            receipt,problem,result=_academic_receipt(runtime,preview["context"])
+            if _digest(receipt)!=preview["receipt_proof"]:
+                raise ValueError("رسید پیش‌نمایش تغییر کرده؛ برای پیگیری باید دوباره تأیید کنی.")
+            answer,status=_start_receipt(runtime,receipt,problem,result)
+            return answer,status,None
+        return "برای آماده‌سازی یا تأیید دقیق هدف مطالعه، دستور کامل نمایش‌داده‌شده را تایپ کن.","NOT_EXECUTED",None
+    except ValueError as exc:return str(exc),"NOT_EXECUTED",None
+    except (ArithmeticError,TypeError,KeyError,StateCorruptionError):
+        return "رسید هدف مطالعه قابل تأیید نیست؛ برنامه‌ای ثبت نشد.","UNKNOWN",None
 
 
 def _existing(runtime,row,intent,action):

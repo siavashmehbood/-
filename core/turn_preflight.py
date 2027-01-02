@@ -28,9 +28,9 @@ from core.statistics_reasoning import KEY as STATS_KEY
 from core.algebra_reasoning import KEY as ALGEBRA_KEY
 from core.probability_reasoning import KEY as PROBABILITY_KEY
 
-from core.decision_revision import KEY as DECISION_KEY
+from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
 
-SCOPE_KEYS = (DECISION_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+SCOPE_KEYS = (DECISION_KEY, ACADEMIC_PREVIEW_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 

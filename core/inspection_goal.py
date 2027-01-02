@@ -67,6 +67,17 @@ class InspectionIntent:
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    if raw.startswith(("آماده سازی پیگیری هدف مطالعه","آماده‌سازی پیگیری هدف مطالعه",
+                       "تایید پیگیری هدف مطالعه","تأیید پیگیری هدف مطالعه")):
+        from core.persian_text import hidden_numeric_boundary
+        if ambiguous_action_text(raw) or hidden_numeric_boundary(raw) or len(raw)>100:
+            return InspectionIntent("document_academic_tracking_invalid")
+        q=normalize_prose(raw,joiners="space")
+        if q=="آماده سازی پیگیری هدف مطالعه":
+            return InspectionIntent("document_academic_tracking_preview")
+        m=re.fullmatch(r"ت(?:ا|أ)یید پیگیری هدف مطالعه ([0-9a-f]{24})",q)
+        if m:return InspectionIntent("document_academic_tracking_confirm",query=m[1])
+        return InspectionIntent("document_academic_tracking_invalid")
     # Compose two existing validated grammars over explicitly selected
     # historical dossiers. Membership is not inferred from keyword matches.
     composite="سنجش هدف مطالعه از پرونده "
