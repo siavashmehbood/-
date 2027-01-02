@@ -1594,6 +1594,9 @@ class IranRuntime:
         from runtime.document_logic import handle_document_logic
         logic_reply=handle_document_logic(self,intent)
         if logic_reply is not None:return logic_reply
+        from runtime.document_dossier import handle_document_dossier
+        dossier_reply=handle_document_dossier(self,intent)
+        if dossier_reply is not None:return dossier_reply
         from runtime.document_answers import handle_document_answer
         doc_reply=handle_document_answer(self,intent)
         if doc_reply is not None:return doc_reply
