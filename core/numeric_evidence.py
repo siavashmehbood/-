@@ -71,6 +71,37 @@ def classify_numeric_evidence(raw):
     return bad
 
 
+def decimal_text(value):
+    """Canonical exact finite decimal accepted by the full question grammar."""
+    f=Fraction(value)
+    if f<0:raise ValueError("مقدار باید نامنفی باشد.")
+    scale=1
+    for places in range(7):
+        n=f*scale
+        if n.denominator==1:
+            digits=str(n.numerator).zfill(places+1)
+            out=digits[:-places]+"."+digits[-places:] if places else digits
+            if not re.fullmatch(NUMBER,out):raise ValueError("مقدار از دامنه معتبر خارج است.")
+            return out
+        scale*=10
+    raise ValueError("مقدار اعشاری دقیق از دامنه معتبر خارج است.")
+
+
+def canonical_question(q):
+    if not isinstance(q,Question):raise ValueError("پرسش عددی معتبر نیست.")
+    def operand(o):
+        group=f"گروه {o.group_column} مقدار {o.group_label}" if o.group_column else "کل"
+        return f"مشاهده {o.observation_id} ستون {o.column} دامنه {group} واحد {o.unit}"
+    prefix=PREFIX+operand(q.first)+"؛ "+operand(q.second)+"؛ "
+    if q.operation=="net_threshold":
+        text=prefix+"فرض اول درآمد و دوم هزینه هم دوره و هم دامنه، حداقل مازاد "+decimal_text(q.threshold)
+        if q.cost_increase:text+="؛ افزایش فرضی هزینه "+decimal_text(q.cost_increase)+" درصد"
+        return text
+    op={"difference":"اختلاف","ratio":"نسبت","compare":"مقایسه"}[q.operation]
+    metric=next(k for k,v in METRICS.items() if v==q.metric)
+    return prefix+op+" "+metric
+
+
 def _scenario(revenue,cost,threshold):
     diff=revenue-cost
     slack=diff-threshold

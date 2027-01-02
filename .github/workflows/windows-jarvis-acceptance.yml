@@ -31,7 +31,7 @@ jobs:
       - name: Final delivery regressions
         run: python -m pytest -q tests/test_final_delivery_regressions.py tests/test_remaining_tool_acceptance.py tests/test_tool_receipt_authority.py tests/test_feedback_turn_authority.py
       - name: Consented local report export acceptance
-        run: python -m pytest -q tests/test_document_report_export.py tests/test_user_plan.py tests/test_user_plan_draft.py tests/test_plan_observation.py tests/test_verified_task_completion.py tests/test_plan_chain.py tests/test_plan_csv.py tests/test_plan_report_criterion.py tests/test_numeric_evidence.py
+        run: python -m pytest -q tests/test_document_report_export.py tests/test_user_plan.py tests/test_user_plan_draft.py tests/test_plan_observation.py tests/test_verified_task_completion.py tests/test_plan_chain.py tests/test_plan_csv.py tests/test_plan_report_criterion.py tests/test_numeric_evidence.py tests/test_numeric_revision.py
       - name: Real Windows acceptance
         run: python -m pytest -q tests/test_windows_jarvis_acceptance.py
       - name: Legacy-regression recovery Windows acceptance

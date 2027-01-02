@@ -132,7 +132,9 @@ def prepare_turn(pipeline, text):
         return TurnPreflight(*identity,action=action,request=request,question=question,read=read,
                              calculation=calculation,progress_followup=progress)
     from core.decision_revision import classify_patch
-    decision_patch = classify_patch(raw, active=refs[DECISION_KEY] is not None)
+    decision_scope=refs[DECISION_KEY]
+    decision_patch=classify_patch(raw,active=decision_scope is not None,
+                                 active_numeric=isinstance(decision_scope,dict) and decision_scope.get("version")==2)
     if decision_patch is not None:
         return TurnPreflight(*identity, action=action, request=request, question=question, read=read,
                              calculation=calculation, decision_patch=decision_patch)

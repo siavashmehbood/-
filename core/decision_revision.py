@@ -5,6 +5,7 @@ A patch names only parameters; it cannot modify source identity or facts.
 """
 from dataclasses import dataclass, replace
 import re
+from fractions import Fraction
 from core.inspection_goal import InspectionIntent, classify_inspection
 from core.persian_numbers import DIGITS, WORD, parse_word_number
 from core.persian_text import ambiguous_action_text, hidden_numeric_boundary, normalize_prose, literal_spans
@@ -16,6 +17,7 @@ DOMAINS = {
     "document_grade_target": ("grade_target", "grade_step", "grade_fixed_component", "grade_fixed_score"),
     "document_schedule": ("workers", "deadline"),
 }
+DOMAINS["numeric_evidence"]=("threshold","cost_increase")
 DOMAINS["document_academic_plan"]=DOMAINS["document_grade_target"]+DOMAINS["document_schedule"]
 N = rf"(?:[0-9]{{1,10}}(?:\.[0-9]{{1,3}})?|{WORD}(?: و {WORD}){{0,2}})"
 LABELS = {"quantity":"تعداد (عدد)", "budget":"بودجه (تومان)", "deadline":"مهلت",
@@ -27,6 +29,7 @@ LABELS = {"quantity":"تعداد (عدد)", "budget":"بودجه (تومان)", 
 class DecisionPatch:
     domain: str
     changes: tuple[tuple[str, str | int], ...]
+    unit: str = ""
 
 
 def numeric(token):
@@ -35,7 +38,7 @@ def numeric(token):
     return parse_word_number(token)
 
 
-def classify_patch(raw, *, active=False):
+def classify_patch(raw, *, active=False, active_numeric=False):
     if (len(raw)>240 or ambiguous_action_text(raw) or hidden_numeric_boundary(raw)
             or literal_spans(raw) or any(c in raw for c in ("؛", ";", "\n", "\r"))):
         return None
@@ -53,6 +56,23 @@ def classify_patch(raw, *, active=False):
             if not m:return None
             body=m[1]
             hypothetical=True
+    # Numeric decision edits name the precise hypothetical parameter.
+    # A money unit, if included, constrains the inherited unit; no conversion.
+    from core.numeric_evidence import NUMBER, MONEY
+    n=rf"(?:{NUMBER}|{WORD}(?: و {WORD}){{0,2}})"
+    m=re.fullmatch(rf"حداقل مازاد ({n})(?: ({'|'.join(sorted(MONEY|{'تومن'}))}))?",body)
+    if m:
+        v=numeric(m[1])
+        if v is not None:return DecisionPatch("numeric_evidence",(("threshold",str(Fraction(v))),),"تومان" if m[2]=="تومن" else m[2] or "")
+    m=re.fullmatch(rf"(?:افزایش (?:فرضی )?هزینه ({n}) (?:درصد|%|٪)|هزینه ({n}) (?:درصد|%|٪) بیشتر)(?: شه)?",body)
+    if m:
+        v=numeric(m[1] or m[2])
+        if v is not None:return DecisionPatch("numeric_evidence",(("cost_increase",str(Fraction(v))),))
+    if hypothetical and body in {"بدون افزایش هزینه","بدون افزایش فرضی هزینه"}:
+        return DecisionPatch("numeric_evidence",(("cost_increase",""),))
+    if active_numeric and (re.fullmatch(rf"(?:هزینه|افزایش هزینه|حداقل مازاد|درآمد)(?: {n})?(?: (?:درصد|تومان|تومن|ریال|دلار|یورو))?(?: (?:کمتر|بیشتر))?",body)
+                           or re.fullmatch(rf"{n} درصد (?:کمتر|بیشتر)",body)):
+        return DecisionPatch("ambiguous",())
     # Full grammar, not substring scanning. Units bind the field to a domain;
     # one linked pair or one value is allowed, not arbitrary mixed clauses.
     patterns=(
@@ -93,6 +113,9 @@ def classify_patch(raw, *, active=False):
 
 def canonical_query(i):
     """Round-trip through the existing exact full-decision grammar."""
+    if i.action=="numeric_evidence":
+        from core.numeric_evidence import canonical_question
+        return canonical_question(i.numeric_question)
     keys="، ".join(i.keys)
     if i.action=="document_quote_decision":
         mode={"single":"تک فروشنده","split":"ترکیبی"}[i.allocation_mode]
@@ -119,7 +142,17 @@ def apply_patch(intent,patch):
     if (not compatible or not fields or len(fields)!=len(patch.changes)
             or not set(fields)<=set(DOMAINS[patch.domain])):
         raise ValueError("تغییر با نوع تصمیم قبلی سازگار نیست.")
-    new=replace(intent,**fields)
+    if patch.domain=="numeric_evidence":
+        from core.numeric_evidence import Question
+        q=intent.numeric_question
+        if not isinstance(q,Question) or q.operation!="net_threshold":
+            raise ValueError("تصمیم قبلی سناریوی درآمد و هزینه نیست.")
+        if patch.unit and patch.unit!=q.first.unit:
+            raise ValueError("واحد هدف با واحد انتخاب‌شدهٔ تصمیم قبلی سازگار نیست؛ تبدیل را حدس نمی‌زنم.")
+        new=replace(intent,numeric_question=replace(q,**fields))
+    else:
+        if patch.unit:raise ValueError("واحد تغییر با تصمیم قبلی سازگار نیست.")
+        new=replace(intent,**fields)
     # Round trip enforces the exact existing domain grammar and named source.
     if classify_inspection(canonical_query(new))!=new:
         raise ValueError("مقدار یا واحد تغییر در محدودهٔ معتبر این تصمیم نیست.")
@@ -127,6 +160,10 @@ def apply_patch(intent,patch):
 
 
 def describe_changes(old,new,patch):
+    if patch.domain=="numeric_evidence":
+        q,r=old.numeric_question,new.numeric_question
+        labels={"threshold":f"حداقل مازاد ({q.first.unit})","cost_increase":"افزایش فرضی هزینه نسبت به هزینه پایه (درصد)"}
+        return "؛ ".join(f"{labels[k]}: {getattr(q,k) or 'بدون افزایش'} به {getattr(r,k) or 'بدون افزایش'}" for k,_ in patch.changes)
     def label(k,v):
         if k=="allocation_mode":return {"single":"تک فروشنده","split":"ترکیبی"}[v]
         return str(v) if v!="" else "بدون فرض"
