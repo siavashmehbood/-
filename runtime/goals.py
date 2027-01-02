@@ -77,5 +77,21 @@ class GoalStore:
                 return item
         return None
 
+    def complete_linked_observation(self,goal_id,expected,parent,completion):
+        """Atomic final receipt, only for the exact linked row/current parent."""
+        items=self._load()
+        parents=[i for i in items if i.get("id")==parent.get("id")]
+        children=[i for i in items if i.get("id")==goal_id]
+        if len(parents)!=1 or parents[0]!=parent or len(children)!=1:return None
+        row=children[0]
+        if (row.get("kind")!="plan_task_text_evidence" or row.get("status")!="interactive"
+                or row.get("parameters")!=expected or expected.get("completion") is not None):
+            return None
+        row["parameters"]={**expected,"completion":completion}
+        row["status"]="completed"
+        row["updated_at"]=datetime.now().isoformat(timespec="seconds")
+        self._save(items)
+        return row
+
     def complete(self, goal_id):
         return self.update(goal_id, status='completed')

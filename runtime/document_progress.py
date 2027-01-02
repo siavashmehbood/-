@@ -163,7 +163,7 @@ def _load(runtime,row):
     return params,problem,result
 
 
-def _format(row,params,problem,result,*,compact=False):
+def _format(row,params,problem,result,*,compact=False,runtime=None):
     reported=params["reported"]
     remaining=[n for n in problem["tasks"] if n not in reported]
     receipt=params["receipt"]
@@ -200,6 +200,10 @@ def _format(row,params,problem,result,*,compact=False):
             text.append(f"• {n}: {estimates[n]} دقیقه برآورد کاربر؛ {duration_label} {problem['tasks'][n]} دقیقه.")
         else:
             text.append(f"• {n}: {problem['tasks'][n]} دقیقه {duration_label}؛ برآورد جدید ندارم.")
+    if runtime is not None:
+        from runtime.plan_observation import plan_observation_summary
+        summary=plan_observation_summary(runtime,row,params,problem)
+        if summary:text.append(summary)
     return "\n".join(text)
 
 
@@ -243,7 +247,7 @@ def _start_receipt(runtime,receipt,problem,result):
     else:
         kind,scope=_kind_scope(receipt)
         row=runtime.goals.add(_title(receipt),status="interactive",kind=kind,scope=scope,parameters=params)
-    return (_format(row,params,problem,result)+f"\nبرای گزارش: «تکمیل کار در برنامه {row['id']} کار نام‌کار»."
+    return (_format(row,params,problem,result,runtime=runtime)+f"\nبرای گزارش: «تکمیل کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای اصلاح: «بازگشایی کار در برنامه {row['id']} کار نام‌کار»."
             +f"\nبرای برآورد: «زمان باقی مانده کار در برنامه {row['id']} کار نام‌کار ۱۵ دقیقه»."
             +f"\nبرای برنامه تازه: «بازبرنامه ریزی برنامه {row['id']} با ۲ نفر و زمان باقی مانده ۴۰ دقیقه»."),"NOT_VERIFIED",row
@@ -296,7 +300,7 @@ def _remaining_problem(problem,reported,estimates,workers,deadline):
 def _existing(runtime,row,intent,action,*,compact=False):
     params,problem,result=_load(runtime,row)
     if action in {"status","document_progress_status"}:
-        return _format(row,params,problem,result,compact=compact),"NOT_VERIFIED",row
+        return _format(row,params,problem,result,compact=compact,runtime=runtime),"NOT_VERIFIED",row
     if row["status"]=="cancelled":
         return "برنامه لغو شده است؛ تغییری ثبت نشد.","NOT_EXECUTED",None
     if action=="cancel":
@@ -333,20 +337,20 @@ def _existing(runtime,row,intent,action,*,compact=False):
         _validate_estimates(problem,reported,estimates)
         saved=runtime.goals.replace_document_progress(row["id"],params,reported,estimates,_progress_proof(params["proof"],reported,estimates))
         if saved is None:raise ValueError("برنامه در این فاصله تغییر کرد؛ دوباره وضعیت را بررسی کن.")
-        return _format(saved,saved["parameters"],problem,result,compact=compact),"NOT_VERIFIED",saved
+        return _format(saved,saved["parameters"],problem,result,compact=compact,runtime=runtime),"NOT_VERIFIED",saved
     if action=="document_progress_priority":
         from runtime.priority_selection import explicit_weights,checked_selection,selection_text
         remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
         if not remaining:
-            return _format(row,params,problem,result,compact=compact)+"\nکار باقی‌مانده‌ای برای انتخاب نیست.","NOT_VERIFIED",row
+            return _format(row,params,problem,result,compact=compact,runtime=runtime)+"\nکار باقی‌مانده‌ای برای انتخاب نیست.","NOT_VERIFIED",row
         updated=_remaining_problem(problem,reported,estimates,intent.workers,intent.deadline)
         weights=explicit_weights(updated,intent.priority_mode,intent.priorities)
         choice=checked_selection(updated,weights)
-        return (_format(row,params,problem,result,compact=True)+"\n"+selection_text(updated,weights,choice,intent.priority_mode),
+        return (_format(row,params,problem,result,compact=True,runtime=runtime)+"\n"+selection_text(updated,weights,choice,intent.priority_mode),
                 "NOT_VERIFIED",row)
     if action in {"document_progress_replan","document_progress_compare"}:
         remaining={n:estimates.get(n,t) for n,t in problem["tasks"].items() if n not in reported}
-        if not remaining:return _format(row,params,problem,result,compact=compact)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED",row
+        if not remaining:return _format(row,params,problem,result,compact=compact,runtime=runtime)+"\nکار باقی‌مانده‌ای برای برنامه‌ریزی نیست.","NOT_VERIFIED",row
         variants=[(intent.workers,intent.deadline)]
         if action=="document_progress_compare":
             variants.append((intent.alternate_workers,intent.alternate_deadline))
@@ -355,7 +359,7 @@ def _existing(runtime,row,intent,action,*,compact=False):
             updated=_remaining_problem(problem,reported,estimates,workers,deadline)
             next_result=checked_schedule(updated)
             outcomes.append((updated,next_result))
-        prefix=_format(row,params,problem,result,compact=compact)
+        prefix=_format(row,params,problem,result,compact=compact,runtime=runtime)
         if len(outcomes)==1:
             output="برنامه پیشنهادی از اکنون بر اساس گزارش کاربر:\n"+schedule_text(*outcomes[0])
         else:

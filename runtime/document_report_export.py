@@ -38,7 +38,7 @@ def _snapshot(runtime, gid, scope):
     caveat=("این تصویر وضعیت از اطلاعات اعلام‌شده توسط کاربر است؛ سند یا منبع مستقلی بررسی نشده."
             if direct else "این تصویر وضعیت از رسید تاریخی است؛ فایل‌های منبع فعلی دوباره خوانده نشده‌اند.")
     body = (title+"\n\n"
-            + _format(row, params, problem, result)
+            + _format(row, params, problem, result, runtime=runtime)
             + "\n\n"+caveat
             + "\nرسید کامل برنامه: " + context["receipt_proof"]
             + "\nرسید وضعیت گزارش‌شده: " + context["progress_proof"] + "\n")
