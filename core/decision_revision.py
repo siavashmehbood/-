@@ -15,6 +15,7 @@ DOMAINS = {
     "document_grade_target": ("grade_target", "grade_step", "grade_fixed_component", "grade_fixed_score"),
     "document_schedule": ("workers", "deadline"),
 }
+DOMAINS["document_academic_plan"]=DOMAINS["document_grade_target"]+DOMAINS["document_schedule"]
 N = rf"(?:[0-9]{{1,10}}(?:\.[0-9]{{1,3}})?|{WORD}(?: و {WORD}){{0,2}})"
 LABELS = {"quantity":"تعداد (عدد)", "budget":"بودجه (تومان)", "deadline":"مهلت",
           "allocation_mode":"روش", "workers":"تعداد نفر", "grade_target":"هدف نمره",
@@ -97,10 +98,13 @@ def canonical_query(i):
         return f"انتخاب مستند خرید از پرونده {i.goal_id} پیشنهادهای {keys} برای کالای {i.subject} تعداد {i.quantity} عدد با بودجه {i.budget} تومان و مهلت {i.deadline} روز روش {mode}"
     if i.action=="document_schedule":
         return f"برنامه کارها از پرونده {i.goal_id} کارهای {keys} با {i.workers} نفر و مهلت {i.deadline} دقیقه"
-    if i.action=="document_grade_target":
-        q=f"برنامه مستند نمره از پرونده {i.goal_id} درس {i.subject} بخش های {keys} با هدف {i.grade_target} از 20 و گام {i.grade_step}"
+    if i.action in {"document_grade_target","document_academic_plan"}:
+        prefix="سنجش هدف مطالعه" if i.action=="document_academic_plan" else "برنامه مستند نمره"
+        q=f"{prefix} از پرونده {i.goal_id} درس {i.subject} بخش های {keys} با هدف {i.grade_target} از 20 و گام {i.grade_step}"
         if i.grade_fixed_component or i.grade_fixed_score:
             q+=f" با فرض نمره بخش {i.grade_fixed_component} {i.grade_fixed_score} از 20"
+        if i.action=="document_academic_plan":
+            q+=f" و از پرونده کارها {i.second_goal_id} کارهای {'، '.join(i.task_keys)} با {i.workers} نفر و مهلت {i.deadline} دقیقه"
         return q
     raise ValueError("unsupported decision")
 
@@ -109,8 +113,10 @@ def apply_patch(intent,patch):
     if patch.domain=="ambiguous":
         raise ValueError("مشخص کن کدام پارامتر و با چه واحدی تغییر می‌کند؛ مقدار را حدس نمی‌زنم.")
     fields=dict(patch.changes)
-    if (intent.action!=patch.domain or not fields or len(fields)!=len(patch.changes)
-            or not set(fields)<=set(DOMAINS[intent.action])):
+    compatible=(intent.action==patch.domain or
+                intent.action=="document_academic_plan" and patch.domain in {"document_schedule","document_grade_target"})
+    if (not compatible or not fields or len(fields)!=len(patch.changes)
+            or not set(fields)<=set(DOMAINS[patch.domain])):
         raise ValueError("تغییر با نوع تصمیم قبلی سازگار نیست.")
     new=replace(intent,**fields)
     # Round trip enforces the exact existing domain grammar and named source.

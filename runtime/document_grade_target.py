@@ -14,7 +14,7 @@ from core.document_reasoning import norm_key,norm_value
 from core.inspection_goal import valid_text_query
 from core.persian_text import ambiguous_action_text,hidden_numeric_boundary
 from persistence import StateCorruptionError
-from runtime.document_dossier import report_dossier,MAX_REPORT_CHARS,format_field_sources
+from runtime.document_dossier import DossierReport,report_dossier,MAX_REPORT_CHARS,format_field_sources
 
 GOOD={"SUPPORTED","AGREEMENT"}
 STEPS={Fraction("0.1"),Fraction("0.25"),Fraction("0.5"),Fraction(1)}
@@ -242,7 +242,15 @@ def plan_text(p,result):
     lines.append("وارسی مستقل: حدود نمره، کوچک‌ترین سقف شدنی در صورت امکان و مجموع وزن‌ها بررسی شدند. این هدف محاسباتی است، نه پیش‌بینی یا تغییر نمره.")
     return "\n".join(lines)
 
-def plan_grade(runtime,gid,course,names,target,step,fixed_name="",fixed_score=""):
+@dataclass(frozen=True)
+class GradeAssessment:
+    report:DossierReport
+    problem:Problem|None
+    result:Plan|None
+    issues:tuple[str,...]
+
+
+def assess_grade(runtime,gid,course,names,target,step,fixed_name="",fixed_score=""):
     keys=fields(course,names)
     if (not valid_text_query(course) or not 2<=len(names)<=4 or len({norm_key(n) for n in names})!=len(names)
             or not all(valid_text_query(n) for n in names) or not all(valid_text_query(k) for k in keys)):
@@ -252,7 +260,7 @@ def plan_grade(runtime,gid,course,names,target,step,fixed_name="",fixed_score=""
     report=report_dossier(runtime,gid,keys,internal_grade=True)
     components,issues=evidence_components(report,course,names)
     if issues:
-        headline="داده قطعی کافی نیست؛ برنامه نمره نمی‌سازم:\n"+"\n".join(issues);status="UNKNOWN"
+        return GradeAssessment(report,None,None,tuple(issues))
     else:
         fixed=None
         if fixed_name or fixed_score:
@@ -262,7 +270,21 @@ def plan_grade(runtime,gid,course,names,target,step,fixed_name="",fixed_score=""
             fixed=(match[0].name,_bound(fixed_score,20))
             if fixed[1]%step:raise ValueError("نمرهٔ فرضی باید روی گام انتخابی باشد")
         p=Problem(components,target,step,fixed)
-        result=checked_plan(p);headline=plan_text(p,result);status="PASS"
+        result=checked_plan(p)
+        return GradeAssessment(report,p,result,())
+
+
+def grade_assessment_text(assessment):
+    if assessment.issues:
+        return "داده قطعی کافی نیست؛ برنامه نمره نمی‌سازم:\n"+"\n".join(assessment.issues)
+    return plan_text(assessment.problem,assessment.result)
+
+
+def plan_grade(runtime,gid,course,names,target,step,fixed_name="",fixed_score=""):
+    assessment=assess_grade(runtime,gid,course,names,target,step,fixed_name,fixed_score)
+    headline=grade_assessment_text(assessment)
+    status="PASS" if assessment.result is not None else "UNKNOWN"
+    report=assessment.report
     output=(f"برنامه مستند نمره از پرونده {gid} | درس {course}\n"+headline+
         "\nفقط شواهد تاریخی انتخاب‌شده؛ حقیقت، تازه‌بودن نمرات یا مقررات آموزشی تأیید نشده است. هیچ نمره یا فایلی تغییر نکرد.\n\nمنشأ مقادیر:\n"+format_field_sources(report))
     if len(output)>MAX_REPORT_CHARS:raise ValueError("گزارش بیش از حد طولانی است؛ بخش‌های دقیق‌تری انتخاب کن تا منشأها حذف نشوند")

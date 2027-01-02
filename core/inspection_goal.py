@@ -2,7 +2,7 @@
 
 The CognitiveSystem owns dispatch. No tool is invoked by recognition.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from core.persian_text import ambiguous_action_text, normalize_prose
@@ -63,9 +63,28 @@ class InspectionIntent:
     grade_step: str = ""
     grade_fixed_component: str = ""
     grade_fixed_score: str = ""
+    task_keys: tuple[str,...] = ()
 
 def classify_inspection(text):
     raw=str(text or "").strip()
+    # Compose two existing validated grammars over explicitly selected
+    # historical dossiers. Membership is not inferred from keyword matches.
+    composite="سنجش هدف مطالعه از پرونده "
+    if raw.startswith(composite):
+        from core.persian_text import hidden_numeric_boundary, literal_spans
+        bad=InspectionIntent("document_academic_invalid")
+        if (ambiguous_action_text(raw) or hidden_numeric_boundary(raw) or literal_spans(raw)
+                or len(raw)>600 or any(c in raw for c in ("؛",";","؟","?","\n","\r"))):
+            return bad
+        q=normalize_prose(raw,joiners="space").translate(DIGITS).replace("٫",".")
+        parts=q[len(composite):].split(" و از پرونده کارها ")
+        if len(parts)!=2:return bad
+        grade=classify_inspection("برنامه مستند نمره از پرونده "+parts[0])
+        if grade is None or grade.action!="document_grade_target":return bad
+        schedule=classify_inspection("برنامه کارها از پرونده "+parts[1])
+        if schedule is None or schedule.action!="document_schedule":return bad
+        return replace(grade,action="document_academic_plan",second_goal_id=schedule.goal_id,task_keys=schedule.keys,
+                       workers=schedule.workers,deadline=schedule.deadline)
     # Bounded educational grade-target planning from selected historical
     # rubric and score receipts. No grade predictions or edits.
     if raw.startswith("برنامه مستند نمره از پرونده "):

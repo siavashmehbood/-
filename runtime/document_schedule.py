@@ -5,14 +5,15 @@ Every duration and dependency comes from a verified selected source field.
 No execution, new file reads, learning, or truth/freshness guarantee.
 """
 from copy import deepcopy
+from dataclasses import dataclass
 from itertools import permutations, product
 import re
 
-from core.constraint_planning import solve, verify_schedule
+from core.constraint_planning import ScheduleResult, solve, verify_schedule
 from core.document_reasoning import norm_key, norm_value, format_answer
 from core.inspection_goal import valid_text_query
 from persistence import StateCorruptionError
-from runtime.document_dossier import report_dossier, MAX_REPORT_CHARS
+from runtime.document_dossier import DossierReport, report_dossier, MAX_REPORT_CHARS
 
 GOOD = {"SUPPORTED", "AGREEMENT"}
 NO_PREREQUISITE = {norm_key(v) for v in ("بدون پیشنیاز", "بدون پیش نیاز", "بدون پیش‌نیاز")}
@@ -118,16 +119,32 @@ def schedule_text(problem,result):
     return headline + "\n" + "\n".join(f"کار {name}: دقیقه {start} تا {end} (نفر {worker})" for name,worker,start,end in result.schedule)
 
 
-def plan_dossier(runtime, gid, names, workers, deadline):
+@dataclass(frozen=True)
+class ScheduleAssessment:
+    report:DossierReport
+    problem:dict
+    result:ScheduleResult|None
+    issues:tuple[str,...]
+
+
+def assess_schedule(runtime,gid,names,workers,deadline):
     report,problem,issues=dossier_problem(runtime,gid,names,workers,deadline)
+    result=None if issues else checked_schedule(problem)
+    return ScheduleAssessment(report,problem,result,tuple(issues))
+
+
+def schedule_assessment_text(assessment):
+    if assessment.issues:
+        return "برنامه کامل نمی‌سازم؛ اطلاعات معتبر یا دقیق برای این کلیدها لازم است:\n"+"\n".join(assessment.issues)
+    return schedule_text(assessment.problem,assessment.result)
+
+
+def plan_dossier(runtime, gid, names, workers, deadline):
+    assessment=assess_schedule(runtime,gid,names,workers,deadline)
+    report=assessment.report
     sources = "\n\n".join(format_answer(key, report.snapshots, result) for key,result in report.fields)
-    status = "UNKNOWN"
-    if issues:
-        headline = "برنامه کامل نمی‌سازم؛ اطلاعات معتبر یا دقیق برای این کلیدها لازم است:\n" + "\n".join(issues)
-    else:
-        result=checked_schedule(problem)
-        headline=schedule_text(problem,result)
-        status="UNKNOWN" if result.status=="LIMIT" else "PASS"
+    headline=schedule_assessment_text(assessment)
+    status="PASS" if assessment.result is not None and assessment.result.status!="LIMIT" else "UNKNOWN"
     output = (f"برنامه از پرونده مستند {gid} | فقط بر اساس مقادیر تاریخی انتخابی\n"
               + headline + "\nاین برنامه یا مانع محاسبه‌شده توصیه است، نه اجرای کار؛ حقیقت و تازگی منابع تأیید نشده.\n"
               + "\nمنشأ مدت‌ها و پیش‌نیازها:\n" + sources)
