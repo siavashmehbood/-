@@ -1,0 +1,120 @@
+{
+  "base_commit": "412734728f9533e7c06a1912fb5dd5b8a48d5f71",
+  "transcript": [
+    {
+      "input": "رابطه بازگشتی a₁=4 و aₙ=aₙ₋₁+5 تا جمله 10 را مرحله به مرحله درس بده",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۱۰",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "چرا n-2",
+      "answer": "UNKNOWN: برای این «چرا» شاهد محلی کافی ندارم؛ اگر منظورت موضوع قبلی است، کوتاه‌تر مشخصش کن.",
+      "reasoning_status": "NOT_RUN",
+      "passed": false
+    },
+    {
+      "input": "۹",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۵۴",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۴۹",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "با یه مثال خیلی آسون توضیح بده",
+      "answer": "برای نمونه، نکتهٔ «پیامت رو گرفتم؛ ادامه بده.» را در یک مورد کوچک از موضوع «۴۹» به کار ببر و نتیجه را بررسی کن.",
+      "reasoning_status": "NOT_RUN",
+      "passed": false
+    },
+    {
+      "input": "چجوری به جواب رسیدیم",
+      "answer": "در ادامه موضوع «رابطه بازگشتی a₁=4 و aₙ=aₙ₋₁+5 تا جمله 10 را مرحله به مرحله درس بده»، سؤال جدیدت را با همان زمینه در نظر می‌گیرم.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "پایتخت ایران کجاست؟",
+      "answer": "ایران از نظر «پایتخت» به «تهران» مربوط است.",
+      "reasoning_status": "VERIFIED_CANDIDATE",
+      "passed": true
+    },
+    {
+      "input": "رابطه بازگشتی a1=2 و an=3*a(n-1)+2 تا جمله 4 را درس بده",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «رابطه بازگشتی a₁=4 و aₙ=aₙ₋₁+5 تا جمله 10 را مرحله به مرحله درس بده».",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۲",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۳",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۲۶",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۸۰",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "رابطه بازگشتی با جمله اول ۷ و ضریب ۲ و مقدار ثابت ۳ تا جمله ۵ را درس بده",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «رابطه بازگشتی a₁=4 و aₙ=aₙ₋₁+5 تا جمله 10 را مرحله به مرحله درس بده».",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۴",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "۱۵۷",
+      "answer": "پیامت رو گرفتم؛ ادامه بده.",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "فرق رابطه بازگشتی و فرمول صریح دنباله چیه؟",
+      "answer": "در حافظه مرتبط با این موضوع ثبت شده: «رابطه بازگشتی a₁=4 و aₙ=aₙ₋₁+5 تا جمله 10 را مرحله به مرحله درس بده».",
+      "reasoning_status": "UNKNOWN",
+      "passed": false
+    },
+    {
+      "input": "با یه مثال خیلی آسون توضیح بده",
+      "answer": "یک نمونهٔ مرتبط: مثلاً اگر بگویی «اسمم سیاوش است»، بعداً با پرسش «اسم من چیه؟» همان نام بازیابی می‌شود؛ خاطرهٔ پروژهٔ دیگری در این پاسخ نقشی ندارد.",
+      "reasoning_status": "NOT_RUN",
+      "passed": false
+    }
+  ],
+  "passed": false
+}

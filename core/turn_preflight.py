@@ -112,6 +112,12 @@ def prepare_turn(pipeline, text):
                              question=question, read=read, calculation=calculation, preamble=frame)
     support = support_reply(body, refs[STUDY_KEY])
     tutorial = None if support is not None else tutor_reply(body, refs[TUTOR_KEY], state.turns)
+    if tutorial is not None:
+        from core.persian_text import ambiguous_action_text, hidden_numeric_boundary
+        if ambiguous_action_text(raw) or hidden_numeric_boundary(raw):
+            from core.sequence_tutoring import TutorReply
+            tutorial=TutorReply("ورودی درس یا عدد نشانهٔ نامرئی یا چندخطی دارد؛ عبارت را روشن و جداگانه بنویس.",None,"CLARIFY")
+
 
     def acknowledge(reply):
         if reply is not None and frame is not None and frame.acknowledgement:

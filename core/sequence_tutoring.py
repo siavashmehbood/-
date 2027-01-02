@@ -8,9 +8,10 @@ import random
 import re
 
 from core.persian_numbers import DIGITS, NUMBER, parse_quantity_integer
+from core.sequence_derivation import Recurrence
 
 KEY = "sequence_tutor"
-TOPICS = {"arithmetic", "geometric", "compare", "index"}
+TOPICS = {"arithmetic", "geometric", "compare", "index", "explicit"}
 
 
 @dataclass(frozen=True)
@@ -61,9 +62,23 @@ def _exercise_valid(e):
 def _state(prior):
     if not isinstance(prior, dict) or prior.get("topic") not in TOPICS:
         return None
-    return {"topic": prior["topic"], "exercise": prior["exercise"] if _exercise_valid(prior.get("exercise")) else None,
+    st = {"topic": prior["topic"], "exercise": prior["exercise"] if _exercise_valid(prior.get("exercise")) else None,
             "attempts": min(100, max(0, prior.get("attempts", 0))) if type(prior.get("attempts")) is int else 0,
             "count": min(1000, max(0, prior.get("count", 0))) if type(prior.get("count")) is int else 0}
+    if "derivation" in prior:
+        try:
+            d=prior["derivation"]
+            if (not isinstance(d,dict) or set(d)!={"relation","phase"}
+                    or d["phase"] not in {"concept","moves","value","solved"} or st["topic"]!="explicit"
+                    or st["exercise"] is not None):
+                return None
+            relation=Recurrence.from_dict(d["relation"])
+            st["derivation"]={"relation":relation.as_dict(),"phase":d["phase"]}
+        except (ValueError,TypeError,KeyError):
+            return None
+    elif st["topic"]=="explicit":return None
+    return st
+
 
 
 def _label(kind):
@@ -114,11 +129,139 @@ _SOLUTION = re.compile(r"(?:جواب(?:ش| رو|ش رو| را|ش را)? (?:بگ�
 _ANSWER = re.compile(rf"(?:(?:جواب(?:م)?|پاسخ(?:م)?)(?: میشه| می شه| است| هست|:)? )?((?:-|\+|منفی )?(?:\d{{1,18}}|{NUMBER}))")
 
 
+
+# Explicit symbolic/word-labelled recurrence, never a generic equation
+# parser. No eval; bounded signed integers with a single previous term.
+_SYMBOLS=str.maketrans("₀₁₂₃₄₅₆₇₈₉ₙ₋−×","0123456789n--*")
+_RULE=r"a(?:_?n-1|\(n-1\)|_\{n-1\})"
+_NUMBER_SIGNED=r"[+-]?[0-9]{1,3}"
+_SYMBOLIC=re.compile(rf"رابطه بازگشتی a(?:_?1|\(1\))\s*=\s*({_NUMBER_SIGNED}) و a(?:_?n|\(n\))\s*=\s*"
+                     rf"(?:({_NUMBER_SIGNED})\s*\*\s*)?{_RULE}(?:\s*([+-])\s*([0-9]{{1,3}}))?"
+                     r"(?: تا جمله ([0-9]{1,2}))? (?:رو|را) (?:مرحله به مرحله )?(?:درس بده|توضیح بده|یاد بده)")
+_WORD_RULE=re.compile(r"رابطه بازگشتی با جمله اول (-?[0-9]{1,3}) و ضریب (-?[0-9]{1,3}) و مقدار ثابت (-?[0-9]{1,3})(?: تا جمله ([0-9]{1,2}))? (?:رو|را) (?:مرحله به مرحله )?(?:درس بده|توضیح بده|یاد بده)")
+_DIFF_RULE=re.compile(r"فرق (?:بین )?رابطه بازگشتی و (?:فرمول|رابطه) صریح(?: دنباله)? (?:چیه|چیست|رو توضیح بده|را توضیح بده)")
+_GUIDED_SIMPLER=re.compile(r"(?:با (?:یه|یک) مثال (?:خیلی )?(?:آسون|آسان|ساده) توضیح بده|با مثال خودمون توضیح بده|ساده تر بگو|نفهمیدم|متوجه نشدم)")
+_WHY_INDEX=re.compile(r"چرا n\s*[-−]\s*([1-9][0-9]?)")
+_DERIVE=re.compile(r"(?:فرمول صریحش رو (?:بگو|در بیار)|فرمول صریح را به دست بیار|چجوری به جواب رسیدیم|چطور به جواب آخر رسیدیم|این فرمول چجوری در اومد|جمله آخر چجوری در اومد)")
+
+
+def _parse_recurrence(s):
+    # Input was already normalized by shared preflight; remove whitespace
+    # only within the indexed symbol and preserve the surrounding request.
+    s=s.translate(_SYMBOLS)
+    m=_SYMBOLIC.fullmatch(s)
+    if m:
+        a=int(m[1]);p=int(m[2]) if m[2] is not None else 1
+        q=int(m[4])*(-1 if m[3]=="-" else 1) if m[4] else 0
+        n=int(m[5] or 4)
+    else:
+        m=_WORD_RULE.fullmatch(s)
+        if not m:return None
+        a,p,q,n=int(m[1]),int(m[2]),int(m[3]),int(m[4] or 4)
+    return Recurrence.from_dict(dict(first=a,multiplier=p,offset=q,target=n))
+
+
+def _guided_state(r,phase,count=1):
+    return {"topic":"explicit","exercise":None,"attempts":0,"count":count,
+            "derivation":{"relation":r.as_dict(),"phase":phase}}
+
+
+def _purpose(r):
+    return ("رابطهٔ بازگشتی مقدار هر جمله را از جملهٔ قبلی می‌سازد؛ فرمول صریح مقدار جملهٔ n را مستقیم، بدون حساب کردن تمام جمله‌های قبلی، می‌دهد. "
+            "شمارهٔ n با مقدار جمله فرق دارد.\n"
+            f"جملهٔ اول a₁={r.first}؛ {r.relation()}\n"
+            f"برای حرکت به جمله بعد، {r.operation()}.\n"+r.partial_example())
+
+
+def _guided_question(st,r):
+    phase=st["derivation"]["phase"]
+    if phase=="moves":
+        return f"از جمله شماره ۱ تا شماره {r.target} چند حرکت لازم است؟ فقط تعداد حرکت را بگو."
+    if phase=="value":
+        return f"حالا از {r.first} شروع کن و {r.target-1} بار {r.operation()}. مقدار جملهٔ شماره {r.target} چند است؟"
+    return ""
+
+
+def _start_guided(r,count=1):
+    r.values() # Verify before creating the scope.
+    st=_guided_state(r,"moves",count)
+    return TutorReply(_purpose(r)+"\n"+_guided_question(st,r),st,"PRACTICE")
+
+
+def _guided(s,st,r,rng):
+    phase=st["derivation"]["phase"]
+    if re.fullmatch(r"(?:اول )?(?:بگو )?(?:این رابطه|این فرمول|این درس|رابطه بازگشتی) (?:به چه درد می خوره|به چه درد میخوره|چه کاربردی داره|چه کاربردی دارد|چرا لازمه)",s):
+        return TutorReply("هدف این است که از یک مقدار شروع، قدم بعدی را حساب کنیم؛ اگر فقط جمله دهم لازم باشد، فرمول مستقیم به ما کمک می‌کند همه جمله‌های بین راه را جداگانه حساب نکنیم. فعلاً سراغ فرمول صریح نمی‌رویم.\n"+_guided_question(st,r),st,"EXAMPLE")
+    if _PRACTICE.fullmatch(s):
+        if phase in {"moves","value"} and not any(w in s for w in ("جدید","دیگه","دیگر","بعدی")):
+            return TutorReply(_guided_question(st,r),st,"PRACTICE")
+        # Rotate operation family so transfer is not merely the same numbers.
+        mode=st["count"]%3
+        p,q=(1,rng.choice([-5,2,4])) if mode==0 else (rng.randint(2,4),0) if mode==1 else (rng.randint(2,4),rng.choice([-2,1,3]))
+        fresh=Recurrence(rng.randint(2,9),p,q,rng.randint(4,7))
+        return _start_guided(fresh,st["count"]+1)
+    match=_WHY_INDEX.fullmatch(s)
+    if match:
+        return TutorReply(r.index_explanation(int(match[1]))+"\n"+_guided_question(st,r),st,"HINT")
+    if _GUIDED_SIMPLER.fullmatch(s) or _SIMPLER.fullmatch(s) or _HINT.fullmatch(s):
+        text=_purpose(r)
+        if phase=="moves":
+            text+="\nهر پیکان بین دو شماره یک حرکت است: "+" → ".join(map(str,range(1,r.target+1)))
+        elif phase=="value":text+="\n"+r.index_explanation()
+        elif phase in {"concept","solved"}:
+            # Same recurrence, smaller concrete worked example; no random
+            # replacement of the lesson or exercise, no new method.
+            v=r.values()
+            text=(f"همان مثال: از {r.first} شروع می‌کنیم. برای هر قدم، {r.operation()}.\n"
+                  +"شماره جمله: "+" → ".join(map(str,range(1,r.target+1)))+
+                  "\nمقدار جمله: "+" → ".join(map(str,v))+
+                  f"\nپس {r.target-1} حرکت داریم و مقدار جملهٔ {r.target} برابر {v[-1]} است. فرمول صریح همین نتیجه را مستقیم می‌دهد: {r.explicit()}.")
+        return TutorReply(text+"\n"+_guided_question(st,r),st,"HINT" if phase in {"moves","value"} else "EXAMPLE")
+    if _SOLUTION.fullmatch(s) or _DERIVE.fullmatch(s):
+        st["derivation"]["phase"]="solved"
+        return TutorReply(r.derivation(),st,"SOLUTION",_evidence(r.closed(r.target)))
+    match=_ANSWER.fullmatch(s)
+    if not match or phase not in {"moves","value"}:return None
+    guess=_int(match[1])
+    if guess is None:return None
+    expected=r.target-1 if phase=="moves" else r.closed(r.target)
+    if guess==expected:
+        if phase=="moves":
+            st["derivation"]["phase"]="value";st["attempts"]=0
+            return TutorReply(f"درسته! {r.target} شماره داریم ولی فقط {expected} حرکت بین آن‌هاست.\n"+_guided_question(st,r),st,"CORRECT")
+        st["derivation"]["phase"]="solved"
+        return TutorReply("درسته! حالا همان روش جایگذاری را به فرمول صریح می‌رسانیم.\n"+r.derivation(),st,"CORRECT",_evidence(expected))
+    st["attempts"]=min(100,st["attempts"]+1)
+    if phase=="moves":
+        detail=("خود شمارهٔ جمله را به جای تعداد حرکت گفتی." if guess==r.target else
+                "یک حرکت کمتر شمردی." if guess==r.target-2 else "تعداد حرکت‌ها درست نیست.")
+        return TutorReply(detail+"\nشماره‌ها: "+" → ".join(map(str,range(1,r.target+1)))+
+                          "\nفقط فاصله‌های بین شماره‌ها را بشمار.\n"+_guided_question(st,r),st,"RETRY")
+    values=r.values(min(13,r.target+1))
+    detail=("به نظر می‌رسد یک حرکت بیشتر رفتی." if guess==values[r.target] else
+            "به نظر می‌رسد یک حرکت کمتر رفتی." if guess==values[r.target-2] else
+            "شماره و تعداد حرکت درست‌اند؛ محاسبهٔ هر حرکت را دوباره بررسی کن.")
+    return TutorReply(detail+"\n"+r.partial_example()+"\n"+_guided_question(st,r),st,"RETRY")
+
+
 def respond(text, prior, turn_number):
     s = normalize(text)
     st = _state(prior)
     rng = random.Random(int(turn_number)+173)
     topic = _lesson_topic(s)
+    try:
+        recurrence=_parse_recurrence(s)
+        if recurrence is not None:return _start_guided(recurrence)
+        if re.fullmatch(r"رابطه بازگشتی a[0-9₀-₉ₙ₋a_n+−*×^/=(){} -]+ و a[0-9₀-₉ₙ₋a_n+−*×^/=(){} -]+(?: تا جمله [0-9]{1,2})? (?:رو|را) (?:مرحله به مرحله )?(?:درس بده|توضیح بده|یاد بده)",s):
+            return TutorReply("برای حل مرحله‌ای فعلاً فقط رابطه مرتبه اول aₙ=p×aₙ₋₁+q با جمله اول و اعداد صحیح را پشتیبانی می‌کنم؛ عبارت یا پارامترها را روشن‌تر بنویس.",None,"CLARIFY")
+        if _DIFF_RULE.fullmatch(s):
+            recurrence=Recurrence(3,1,2,4)
+            return TutorReply(_purpose(recurrence)+"\n"+recurrence.derivation()+"\nاگر آماده‌ای، یک تمرین حل کنیم.",
+                              _guided_state(recurrence,"concept",0),"LESSON",_evidence(recurrence.closed(4)))
+    except ValueError:
+        return TutorReply("این درس فقط اعداد صحیح: جمله اول و ثابت تا ۱۰۰، ضریب تا ۱۰ و شماره ۲ تا ۱۲ را پشتیبانی می‌کند.",None,"CLARIFY")
+    except ArithmeticError:
+        return TutorReply("محاسبهٔ دنباله قابل تأیید نیست.",None,"CLARIFY")
     custom = _CUSTOM.fullmatch(s)
     if custom:
         a,d,n = (_int(custom[i]) for i in (2,4,5))
@@ -135,6 +278,9 @@ def respond(text, prior, turn_number):
     if st is None: return None
     if s in {"درس رو تموم کن","پایان تمرین","درس را تمام کن","دیگه تمرین نده"}:
         return TutorReply("باشه، تمرین این درس را فعلاً می‌بندیم.",None,"END")
+    if "derivation" in st:
+        try:return _guided(s,st,Recurrence.from_dict(st["derivation"]["relation"]),rng)
+        except (ValueError,ArithmeticError):return TutorReply("درس یا محاسبه قابل تأیید نیست.",None,"CLARIFY")
     if _PRACTICE.fullmatch(s):
         if st["exercise"] and "جدید" not in s and "دیگه" not in s and "دیگر" not in s and "بعدی" not in s:
             return _prompt(st)
