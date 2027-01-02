@@ -165,6 +165,25 @@ class CognitiveSystem:
         preflight = prepare_turn(self.pipeline, request)
         from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
         from runtime.decision_revision import retain_context, revise
+        from core.progress_followup import KEY as PROGRESS_KEY
+        from runtime.document_progress import dispatch_document_progress, follow_progress
+        if preflight.progress_followup is not None:
+            follow=preflight.progress_followup
+            if request.modality=="voice" and not follow.read_only:
+                return self._defer_voice_action(preflight,"voice_progress_report")
+            context=refs.get(PROGRESS_KEY)
+            if expire_scopes(state) or receipt_cleared:
+                state.save(self.dialogue.state_path)
+            self._observe_side_route(preflight,"inspection_goal")
+            answer,verification,selected=follow_progress(self.runtime,follow,context)
+            if selected is not None:
+                refs[PROGRESS_KEY]=selected
+                state.save(self.dialogue.state_path)
+            self._record_side_outcome("INSPECTION_GOAL",verification)
+            self.last_answer=answer
+            self.last_output={"answer":answer,"inspection_goal":{"action":"progress_followup","id":selected["goal_id"] if selected else 0,
+                              "verification":verification}}
+            return answer
         if preflight.decision_patch is not None:
             if request.modality=="voice":
                 return self._defer_voice_action(preflight,"voice_decision_revision")
@@ -190,14 +209,23 @@ class CognitiveSystem:
             if expire_scopes(state) or receipt_cleared:
                 state.save(self.dialogue.state_path)
             self._observe_side_route(preflight,"inspection_goal")
+            selected=None
             if intent.action.startswith("document_academic_tracking_"):
                 from runtime.document_progress import academic_tracking_transition
-                answer,verification,pending=academic_tracking_transition(self.runtime,intent,decision,preview)
+                answer,verification,pending,selected=academic_tracking_transition(self.runtime,intent,decision,preview)
                 if pending is not None:
                     refs[ACADEMIC_PREVIEW_KEY]=pending
                     state.save(self.dialogue.state_path)
             else:
-                answer,verification=self.runtime.handle_inspection_goal(intent)
+                progress=dispatch_document_progress(self.runtime,intent)
+                if progress is not None:
+                    answer,verification,selected=progress
+                else:
+                    answer,verification=self.runtime.handle_inspection_goal(intent)
+            if selected is not None:
+                refs[PROGRESS_KEY]=selected
+                state.save(self.dialogue.state_path)
+                answer+="\nمی‌توانی در ادامه دربارهٔ همین برنامه بپرسی: «چی مونده؟» یا گزارش صریحی مثل «نام کار رو انجام دادم» بفرستی."
             if verification=="PASS":
                 retained=retain_context(self.runtime,intent)
                 if retained is not None:
@@ -205,7 +233,7 @@ class CognitiveSystem:
                     state.save(self.dialogue.state_path)
             self._record_side_outcome("INSPECTION_GOAL",verification)
             self.last_answer=answer
-            self.last_output={"answer":answer,"inspection_goal":{"action":intent.action,"id":intent.goal_id,"verification":verification}}
+            self.last_output={"answer":answer,"inspection_goal":{"action":intent.action,"id":selected["goal_id"] if selected else intent.goal_id,"verification":verification}}
             return answer
         if preflight.routes_to_conversation:
             return self.turn(clean_text, preflight=preflight)

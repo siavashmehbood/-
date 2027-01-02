@@ -29,8 +29,9 @@ from core.algebra_reasoning import KEY as ALGEBRA_KEY
 from core.probability_reasoning import KEY as PROBABILITY_KEY
 
 from core.decision_revision import KEY as DECISION_KEY, ACADEMIC_PREVIEW_KEY
+from core.progress_followup import KEY as PROGRESS_KEY
 
-SCOPE_KEYS = (DECISION_KEY, ACADEMIC_PREVIEW_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
+SCOPE_KEYS = (DECISION_KEY, ACADEMIC_PREVIEW_KEY, PROGRESS_KEY, STUDY_KEY, TUTOR_KEY, STATS_KEY, ALGEBRA_KEY, PROBABILITY_KEY, "quantity_context", "premise_context",
               "constraint_schedule", "active_owned_property_entity")
 
 
@@ -56,6 +57,7 @@ class TurnPreflight:
     preamble: SocialPreamble | None = None
     inspection: object | None = None
     decision_patch: object | None = None
+    progress_followup: object | None = None
     statistics: object | None = None
     algebra: object | None = None
     probability: object | None = None
@@ -107,6 +109,11 @@ def prepare_turn(pipeline, text):
     inspection = classify_inspection(raw)
     if inspection is not None:
         return TurnPreflight(*identity, action=action, request=request, question=question, read=read, calculation=calculation, inspection=inspection)
+    from core.progress_followup import classify_progress
+    progress=classify_progress(raw,active=refs[PROGRESS_KEY] is not None)
+    if progress is not None:
+        return TurnPreflight(*identity,action=action,request=request,question=question,read=read,
+                             calculation=calculation,progress_followup=progress)
     from core.decision_revision import classify_patch
     decision_patch = classify_patch(raw, active=refs[DECISION_KEY] is not None)
     if decision_patch is not None:
